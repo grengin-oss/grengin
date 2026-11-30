@@ -92,7 +92,7 @@ SPDX-License-Identifier: Apache-2.0
 
   function formatPercentage(num: number): string {
     const sign = num >= 0 ? "+" : "";
-    return sign + (num * 100).toFixed(1) + "%";
+    return sign + num.toFixed(1) + "%";
   }
 
   const PROVIDER_COLORS: Record<string, string> = {
