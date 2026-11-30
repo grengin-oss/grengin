@@ -444,8 +444,11 @@ export interface TopModel {
 export interface AnalyticsOverview {
   active_users: number;
   average_requests_per_user: number;
+  /** Percentage growth, already scaled (100 means 100%). */
   cost_growth_rate: number;
+  /** Percentage growth, already scaled (100 means 100%). */
   request_growth_rate: number;
+  /** Percentage growth, already scaled (100 means 100%). */
   token_growth_rate: number;
   top_models: TopModel[];
   total_cost: number;

@@ -55,9 +55,9 @@ router.get('/admin/analytics/overview', requireAuth, (req, res) => {
     total_tokens: totalTokens,
     total_cost: totalCost,
     average_requests_per_user: Number((totalRequests / 9).toFixed(1)),
-    request_growth_rate: 0.184,
-    token_growth_rate: 0.226,
-    cost_growth_rate: -0.072,
+    request_growth_rate: 18.4,
+    token_growth_rate: 22.6,
+    cost_growth_rate: -7.2,
     top_models: [
       { average_latency: 1180, model_name: 'gpt-5.5', model_provider: 'openai', total_requests: Math.round(totalRequests * 0.34), total_tokens: Math.round(totalTokens * 0.31), total_cost: Number((totalCost * 0.38).toFixed(2)) },
       { average_latency: 860, model_name: 'claude-sonnet-4-6', model_provider: 'anthropic', total_requests: Math.round(totalRequests * 0.27), total_tokens: Math.round(totalTokens * 0.3), total_cost: Number((totalCost * 0.29).toFixed(2)) },
