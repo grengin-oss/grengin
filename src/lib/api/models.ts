@@ -88,8 +88,25 @@ export interface GlobalAttachments {
   max_files_per_message: number;
 }
 
+/**
+ * The team's shared budget for the current period, in USD (grengin-api 0.9.15).
+ * Absent when the team has no budget, so the picker shows nothing.
+ */
+export interface TeamBudget {
+  period: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  limit: number;
+  used: number;
+  remaining: number;
+  resets_at: string;
+  status: 'healthy' | 'low' | 'exhausted';
+  /** `block` stops new chats once the budget is used up; `warn` only flags them. */
+  on_exceed: 'warn' | 'block';
+}
+
 export interface ModelsResponse {
   providers: ProviderInfo[];
+  /** The team's shared budget; absent when unlimited. */
+  budget?: TeamBudget;
   /** Specialty catalog (codes + English labels) for codes the webapp can't translate. */
   specialties?: SpecialtyInfo[];
   /** Price-tier catalog (codes + English labels). */

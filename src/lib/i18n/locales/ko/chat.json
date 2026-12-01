@@ -107,6 +107,15 @@
       "attachHint": "이미지, PDF, 문서, 스프레드시트",
       "searchModels": "모델 검색…",
       "recommendedGroup": "추천",
+      "teamBudgetLeft": {
+        "daily": "오늘 팀 남은 예산: {amount}",
+        "weekly": "이번 주 팀 남은 예산: {amount}",
+        "monthly": "이번 달 팀 남은 예산: {amount}",
+        "yearly": "올해 팀 남은 예산: {amount}"
+      },
+      "teamBudgetBlocked": "팀 예산이 소진되었습니다({date}에 초기화)",
+      "teamBudgetOver": "팀 예산을 초과했습니다({date}에 초기화)",
+      "teamBudgetMeter": "팀 남은 예산",
       "resultsGroup": "검색 결과",
       "noModelMatches": "검색과 일치하는 모델이 없습니다",
       "noModels": "사용할 수 있는 모델이 없습니다",

@@ -117,6 +117,15 @@
       "attachHint": "Images, PDFs, docs, spreadsheets",
       "searchModels": "Search models…",
       "recommendedGroup": "Recommended",
+      "teamBudgetLeft": {
+        "daily": "Your team has {amount} left today",
+        "weekly": "Your team has {amount} left this week",
+        "monthly": "Your team has {amount} left this month",
+        "yearly": "Your team has {amount} left this year"
+      },
+      "teamBudgetBlocked": "Your team's budget is used up until {date}",
+      "teamBudgetOver": "Your team is over budget until {date}",
+      "teamBudgetMeter": "Team budget remaining",
       "resultsGroup": "Results",
       "noModelMatches": "No models match your search",
       "noModels": "No models available",

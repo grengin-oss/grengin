@@ -107,6 +107,15 @@
       "attachHint": "画像、PDF、文書、スプレッドシート",
       "searchModels": "モデルを検索…",
       "recommendedGroup": "おすすめ",
+      "teamBudgetLeft": {
+        "daily": "本日のチーム残り予算: {amount}",
+        "weekly": "今週のチーム残り予算: {amount}",
+        "monthly": "今月のチーム残り予算: {amount}",
+        "yearly": "今年のチーム残り予算: {amount}"
+      },
+      "teamBudgetBlocked": "チームの予算を使い切りました（{date} にリセット）",
+      "teamBudgetOver": "チームの予算を超過しています（{date} にリセット）",
+      "teamBudgetMeter": "チームの残り予算",
       "resultsGroup": "検索結果",
       "noModelMatches": "検索に一致するモデルがありません",
       "noModels": "利用できるモデルがありません",

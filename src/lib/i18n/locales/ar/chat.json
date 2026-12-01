@@ -107,6 +107,15 @@
       "attachHint": "صور، ملفات PDF، مستندات، جداول بيانات",
       "searchModels": "البحث في النماذج…",
       "recommendedGroup": "موصى به",
+      "teamBudgetLeft": {
+        "daily": "متبقٍّ لفريقك {amount} اليوم",
+        "weekly": "متبقٍّ لفريقك {amount} هذا الأسبوع",
+        "monthly": "متبقٍّ لفريقك {amount} هذا الشهر",
+        "yearly": "متبقٍّ لفريقك {amount} هذا العام"
+      },
+      "teamBudgetBlocked": "نفدت ميزانية فريقك حتى {date}",
+      "teamBudgetOver": "تجاوز فريقك ميزانيته حتى {date}",
+      "teamBudgetMeter": "الميزانية المتبقية للفريق",
       "resultsGroup": "النتائج",
       "noModelMatches": "لا توجد نماذج تطابق بحثك",
       "noModels": "لا توجد نماذج متاحة",

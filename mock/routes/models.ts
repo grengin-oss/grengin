@@ -97,6 +97,16 @@ router.get('/models', requireAuth, (req, res) => {
       max_file_size_bytes: 26214400,
       max_files_per_message: 10,
     },
+    // The team's shared monthly pool (0.9.15); omit it to preview an unlimited team.
+    budget: {
+      period: 'monthly',
+      limit: 25,
+      used: 6.6,
+      remaining: 18.4,
+      resets_at: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1)).toISOString(),
+      status: 'healthy',
+      on_exceed: 'block',
+    },
   })
 })
 

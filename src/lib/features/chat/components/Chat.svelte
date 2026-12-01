@@ -43,6 +43,7 @@ SPDX-License-Identifier: Apache-2.0
     SpecialtyInfo,
     PriceTierInfo,
     GlobalAttachments,
+    TeamBudget,
   } from "../../../api/models";
   import { getModels, isImageModel, isSelectableChatModel, findModel, modelMissesEarlierFiles } from "../../../api/models";
   import {
@@ -421,6 +422,7 @@ SPDX-License-Identifier: Apache-2.0
   // Catalog metadata + attachment limits from GET /models (0.9.14).
   let specialties = $state<SpecialtyInfo[]>([]);
   let priceTiers = $state<PriceTierInfo[]>([]);
+  let teamBudget = $state<TeamBudget | undefined>(undefined);
   let globalAttachments = $state<GlobalAttachments | undefined>(undefined);
   let webSearchEnabled = $state(false);
   const webSearchSupported = $derived(findModel(providers, selectedModel, selectedProvider)?.model.supports_web_search !== false);
@@ -754,6 +756,7 @@ SPDX-License-Identifier: Apache-2.0
       providers = response.providers;
       specialties = response.specialties ?? [];
       priceTiers = response.price_tiers ?? [];
+      teamBudget = response.budget;
       globalAttachments = response.global_attachments;
       modelsLoaded = true;
       const hadPendingModel = pendingConversationModel !== null;
@@ -776,6 +779,16 @@ SPDX-License-Identifier: Apache-2.0
       loadingModels = false;
       // Release queued URL prompts only after the model/provider pair is ready.
       flushPendingInitialMessage();
+    }
+  }
+
+  // Spend moves with every message, so the picker re-reads the team budget each
+  // time it opens. Only the budget is replaced: the open list must not reshuffle.
+  async function refreshTeamBudget() {
+    try {
+      teamBudget = (await getModels(get(locale) ?? undefined)).budget;
+    } catch (error) {
+      console.error("Failed to refresh the team budget:", error);
     }
   }
 
@@ -2521,6 +2534,8 @@ SPDX-License-Identifier: Apache-2.0
           {providers}
           {specialties}
           {priceTiers}
+          {teamBudget}
+          onModelPickerOpen={refreshTeamBudget}
           {globalAttachments}
           {loadingModels}
           {modelReady}
@@ -2848,6 +2863,8 @@ SPDX-License-Identifier: Apache-2.0
           {providers}
           {specialties}
           {priceTiers}
+          {teamBudget}
+          onModelPickerOpen={refreshTeamBudget}
           {globalAttachments}
           {loadingModels}
           {modelReady}

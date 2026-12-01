@@ -107,6 +107,15 @@
       "attachHint": "Imagens, PDFs, documentos, planilhas",
       "searchModels": "Pesquisar modelos…",
       "recommendedGroup": "Recomendados",
+      "teamBudgetLeft": {
+        "daily": "Sua equipe tem {amount} restantes hoje",
+        "weekly": "Sua equipe tem {amount} restantes nesta semana",
+        "monthly": "Sua equipe tem {amount} restantes neste mês",
+        "yearly": "Sua equipe tem {amount} restantes neste ano"
+      },
+      "teamBudgetBlocked": "O orçamento da sua equipe está esgotado até {date}",
+      "teamBudgetOver": "Sua equipe excedeu o orçamento até {date}",
+      "teamBudgetMeter": "Orçamento restante da equipe",
       "resultsGroup": "Resultados",
       "noModelMatches": "Nenhum modelo corresponde à sua pesquisa",
       "noModels": "Nenhum modelo disponível",

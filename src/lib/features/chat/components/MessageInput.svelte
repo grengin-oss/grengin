@@ -11,6 +11,7 @@ SPDX-License-Identifier: Apache-2.0
     SpecialtyInfo,
     PriceTierInfo,
     GlobalAttachments,
+    TeamBudget,
     SpeechRecognition,
     SpeechRecognitionEvent,
     SpeechRecognitionErrorEvent,
@@ -28,10 +29,11 @@ SPDX-License-Identifier: Apache-2.0
     DEFAULT_GLOBAL_ATTACHMENTS,
   } from "../../../api/models";
   import { specialtyLabel, priceTierLabel, shouldShowSpecialtyBadge } from "../modelCatalog";
+  import { formatCurrency } from "../../../utils/format";
   import { uploadDocument, type UploadedFile } from "../../../api/chatApi";
   import { loadDraft, saveDraft, clearDraft } from "../../../utils/drafts";
   import type { MCPServer } from "../../../admin/types.js";
-  import { _ } from "svelte-i18n";
+  import { _, locale } from "svelte-i18n";
   import { navigate } from "svelte-routing";
   import { permissionsStore } from "../../auth/index.js";
   import SkillPicker from "./SkillPicker.svelte";
@@ -64,6 +66,10 @@ SPDX-License-Identifier: Apache-2.0
     specialties?: SpecialtyInfo[];
     /** Price-tier catalog from GET /models (0.9.14): codes + English labels. */
     priceTiers?: PriceTierInfo[];
+    /** The team's shared budget from GET /models (0.9.15); absent when unlimited. */
+    teamBudget?: TeamBudget;
+    /** Called each time the model picker opens, to refresh the team budget. */
+    onModelPickerOpen?: () => void;
     /** Attachment limits from GET /models → global_attachments (0.9.14). */
     globalAttachments?: GlobalAttachments;
     loadingModels?: boolean;
@@ -100,6 +106,8 @@ SPDX-License-Identifier: Apache-2.0
     providers = [],
     specialties = [],
     priceTiers = [],
+    teamBudget,
+    onModelPickerOpen,
     globalAttachments,
     loadingModels = false,
     modelReady = true,
@@ -254,7 +262,22 @@ SPDX-License-Identifier: Apache-2.0
 
   function toggleMenu(menu: ComposerMenu) {
     openMenu = openMenu === menu ? null : menu;
+    if (openMenu === "model") onModelPickerOpen?.();
   }
+
+  const budgetShare = $derived(
+    teamBudget && teamBudget.limit > 0
+      ? Math.min(100, Math.max(0, (teamBudget.remaining / teamBudget.limit) * 100))
+      : 0,
+  );
+  const budgetResetDate = $derived(
+    teamBudget
+      ? new Date(teamBudget.resets_at).toLocaleDateString($locale ?? undefined, {
+          month: "short",
+          day: "numeric",
+        })
+      : "",
+  );
 
   function closeMenus() {
     openMenu = null;
@@ -2178,6 +2201,40 @@ SPDX-License-Identifier: Apache-2.0
                   />
                 </div>
 
+                {#if teamBudget}
+                  <div
+                    class="model-budget"
+                    class:model-budget--low={teamBudget.status === "low"}
+                    class:model-budget--exhausted={teamBudget.status === "exhausted"}
+                  >
+                    <span class="model-budget__text">
+                      {#if teamBudget.status === "exhausted"}
+                        {$_(
+                          teamBudget.on_exceed === "block"
+                            ? "chat.messageInput.teamBudgetBlocked"
+                            : "chat.messageInput.teamBudgetOver",
+                          { values: { date: budgetResetDate } },
+                        )}
+                      {:else}
+                        {$_(`chat.messageInput.teamBudgetLeft.${teamBudget.period}`, {
+                          values: { amount: formatCurrency(teamBudget.remaining) },
+                        })}
+                      {/if}
+                    </span>
+                    <span
+                      class="model-budget__bar"
+                      role="meter"
+                      aria-label={$_("chat.messageInput.teamBudgetMeter")}
+                      aria-valuemin={0}
+                      aria-valuemax={teamBudget.limit}
+                      aria-valuenow={teamBudget.remaining}
+                      aria-valuetext={formatCurrency(teamBudget.remaining)}
+                    >
+                      <span class="model-budget__fill" style:width="{budgetShare}%"></span>
+                    </span>
+                  </div>
+                {/if}
+
                 <!-- The search field and the footer stay put; only the
                      registry list scrolls (see .model-picker__list). -->
                 <div class="model-picker__list">
@@ -3663,6 +3720,42 @@ SPDX-License-Identifier: Apache-2.0
     flex-direction: column;
     gap: 2px;
     padding: 6px 0;
+  }
+
+  .model-budget {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 4px;
+    flex-shrink: 0;
+    font-family: var(--gx-font);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gx-cx-ink);
+  }
+  .model-budget__text {
+    flex: 1;
+    min-width: 0;
+  }
+  .model-budget__bar {
+    width: 72px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--gx-cx-panel-ring);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .model-budget__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--gx-green-dot);
+  }
+  .model-budget--low .model-budget__fill {
+    background: var(--gx-amber);
+  }
+  .model-budget--exhausted .model-budget__text {
+    color: var(--gx-danger);
   }
 
   .model-group__label {
