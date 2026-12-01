@@ -236,6 +236,20 @@ SPDX-License-Identifier: Apache-2.0
     const maxH = `${Math.max(PANEL_MIN_H, Math.floor(available))}px`;
     anchor.style.setProperty("--dropdown-max-h", maxH);
     composerRoot?.style.setProperty("--dropdown-max-h", maxH);
+
+    // Keep the wider model picker inside the viewport, including when its
+    // trigger is inset by the attachment button on narrow screens.
+    const picker = anchor.querySelector<HTMLElement>(".model-picker");
+    if (picker) {
+      picker.style.left = "0px";
+      const panelRect = picker.getBoundingClientRect();
+      const gutter = 12;
+      const shift = Math.max(
+        gutter - panelRect.left,
+        Math.min(0, window.innerWidth - gutter - panelRect.right),
+      );
+      picker.style.left = `${shift}px`;
+    }
   }
 
   $effect(() => {
@@ -265,10 +279,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ===== Registry-derived model groupings =====
-  // The registry exposes no "latest" flag, so newest-first registry order is the
-  // convention (same rule as modelPreferences.ts): a provider's first text model
-  // is the one tagged LATEST, and everything past VISIBLE_MODELS_PER_BRAND is
-  // what the design folds away behind the "legacy models" link.
+  // Keep the registry's newest-first order (same convention as
+  // modelPreferences.ts); models past VISIBLE_MODELS_PER_BRAND are folded
+  // behind the "legacy models" link.
   const VISIBLE_MODELS_PER_BRAND = 2;
 
   interface BrandGroup {
@@ -287,8 +300,8 @@ SPDX-License-Identifier: Apache-2.0
    * than once (an org with two engines configured against one brand), and the
    * picker must still draw a single "Anthropic" row — a keyed `{#each}` over
    * raw positions throws `each_key_duplicate` on the repeat. Models are deduped
-   * by key for the same reason, and the first occurrence wins so registry order
-   * (newest first) still decides which model carries the LATEST tag.
+   * by key for the same reason, and the first occurrence wins to preserve the
+   * registry's newest-first order.
    */
   function groupByBrand(
     list: ProviderInfo[],
@@ -1492,87 +1505,119 @@ SPDX-License-Identifier: Apache-2.0
   {:else if iconUrl}
     <img src={iconUrl} alt="" class="brand-badge brand-badge--icon" />
   {:else}
-    <span class="brand-badge" aria-hidden="true"
+    <span class="brand-badge" data-provider={provider.key.toLowerCase()} aria-hidden="true"
       >{provider.name.charAt(0).toUpperCase()}</span
     >
   {/if}
 {/snippet}
 
-<!--
-  A flat model row: the RECOMMENDED group and the search results. Both mix
-  providers in one list, so each row carries its provider's badge — the same
-  ".brand-badge" the brand headers use. Nested child rows deliberately omit it:
-  they already sit under their brand's header.
--->
-<!-- Catalog badges (0.9.14): a specialty chip (hidden for "general") and a price
-     tier chip. Labels are translated when known, else the API's English label. -->
-{#snippet modelMeta(model: ModelInfo)}
+<!-- Stars are visual selection markers; the whole row retains its selection action. -->
+{#snippet modelStar(selected: boolean)}
+  <svg
+    class="model-row__star"
+    class:model-row__star--selected={selected}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width={selected ? 2.5 : 1.8}
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91L12 3Z" />
+  </svg>
+{/snippet}
+
+<!-- Keep catalog labels and unknown-code fallbacks while separating the two badges. -->
+{#snippet modelSpecialty(model: ModelInfo)}
   {#if shouldShowSpecialtyBadge(model.specialty)}
-    <span class="model-badge model-badge--specialty"
-      >{specialtyLabel(model.specialty, specialties, $_)}</span
-    >
-  {/if}
-  {#if model.price_tier}
-    <span class="model-badge model-badge--price"
-      >{priceTierLabel(model.price_tier, priceTiers, $_)}</span
-    >
+    <span class="model-badge model-badge--specialty" data-specialty={model.specialty}>
+      {#if model.specialty === "multimodal"}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6ZM14 2v6h6M7 18l3-3 2 2 3-4 2 5H7Z" />
+          <circle cx="8.5" cy="11.5" r="1" />
+        </svg>
+      {:else if model.specialty === "frontier"}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3ZM19 2v6m-3-3h6m-2 12v4m-2-2h4" />
+        </svg>
+      {:else if model.specialty === "agentic"}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="7" width="16" height="14" rx="3" />
+          <path d="M12 7V3H9M1 12v4m22-4v4M9 12v1m6-1v1m-6 4h6" />
+        </svg>
+      {:else if model.specialty === "fast-cheap"}
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.08" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.5999 1.2002L2.3999 6.6002H5.3999L4.7999 10.8002L8.9999 5.4002H5.9999L6.5999 1.2002Z" />
+        </svg>
+      {:else if model.specialty === "reasoning"}
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.08" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6.00015 1.79981C5.52276 1.79981 5.06493 1.98945 4.72736 2.32702C4.3898 2.66458 4.20015 3.12242 4.20015 3.59981C3.86471 3.62541 3.54316 3.7445 3.27196 3.94357C3.00077 4.14265 2.79079 4.41374 2.66585 4.72609C2.54091 5.03845 2.506 5.37956 2.56509 5.71075C2.62418 6.04194 2.7749 6.34994 3.00015 6.59981C2.90065 6.87968 2.87195 7.17983 2.91661 7.47349C2.96128 7.76715 3.07792 8.04519 3.25614 8.28282C3.43437 8.52045 3.66862 8.71028 3.93803 8.83538C4.20744 8.96049 4.50361 9.01697 4.80015 8.99981C4.96435 9.24734 5.18725 9.45039 5.44897 9.59085C5.7107 9.73131 6.00312 9.80482 6.30015 9.80482C6.59719 9.80482 6.88961 9.73131 7.15134 9.59085C7.41306 9.45039 7.63596 9.24734 7.80015 8.99981C8.09669 9.01697 8.39287 8.96049 8.66228 8.83538C8.93168 8.71028 9.16594 8.52045 9.34416 8.28282C9.52239 8.04519 9.63903 7.76715 9.6837 7.47349C9.72836 7.17983 9.69966 6.87968 9.60015 6.59981C9.82541 6.34994 9.97613 6.04194 10.0352 5.71075C10.0943 5.37956 10.0594 5.03845 9.93446 4.72609C9.80952 4.41374 9.59954 4.14265 9.32834 3.94357C9.05715 3.7445 8.7356 3.62541 8.40015 3.59981C8.41732 3.30327 8.36083 3.00709 8.23573 2.73769C8.11062 2.46828 7.92079 2.23402 7.68316 2.0558C7.44553 1.87758 7.16749 1.76093 6.87383 1.71627C6.58018 1.6716 6.28003 1.7003 6.00015 1.79981ZM6.00015 1.79981V9.59981" />
+        </svg>
+      {/if}
+      {specialtyLabel(model.specialty, specialties, $_)}
+    </span>
   {/if}
 {/snippet}
 
-{#snippet modelRow(provider: ProviderInfo, model: ModelInfo)}
+{#snippet modelPrice(model: ModelInfo)}
+  {#if model.price_tier}
+    <span class="model-badge model-badge--price" data-tier={model.price_tier}>
+      <span class="model-badge__dot" aria-hidden="true"></span>
+      {priceTierLabel(model.price_tier, priceTiers, $_)}
+    </span>
+  {/if}
+{/snippet}
+
+<!-- Recommendations are compact; search results retain summaries and specialties. -->
+{#snippet modelRow(provider: ProviderInfo, model: ModelInfo, compact = false)}
   {@const selected = isModelSelected(model, provider)}
   <button
     class="model-row"
+    class:model-row--compact={compact}
     class:model-row--selected={selected}
     type="button"
+    aria-pressed={selected}
     onclick={() => selectModel(provider, model)}
     title={model.summary || model.comment || `${provider.name} · ${model.name}`}
   >
-    {@render brandBadge(provider)}
+    {@render modelStar(selected)}
     <span class="model-row__text">
       <span class="model-row__name-line">
         <span class="model-row__name">{model.name}</span>
-        {@render modelMeta(model)}
+        {#if !compact}{@render modelSpecialty(model)}{/if}
       </span>
-      {#if model.summary}
+      {#if !compact && model.summary}
         <span class="model-row__summary">{model.summary}</span>
       {/if}
     </span>
-    {#if selected}
-      {@render checkMark("model-row__check")}
-    {/if}
+    {@render modelPrice(model)}
   </button>
 {/snippet}
 
-<!-- A model nested under its brand row. `latest` = first in registry order. -->
-{#snippet modelChildRow(
-  provider: ProviderInfo,
-  model: ModelInfo,
-  latest: boolean,
-)}
+{#snippet modelChildRow(provider: ProviderInfo, model: ModelInfo)}
   {@const selected = isModelSelected(model, provider)}
   <button
     class="model-row model-row--child"
     class:model-row--selected={selected}
     type="button"
+    aria-pressed={selected}
     onclick={() => selectModel(provider, model)}
     title={model.summary || model.comment || model.name}
   >
+    {@render modelStar(selected)}
     <span class="model-row__text">
       <span class="model-row__name-line">
         <span class="model-row__name">{model.name}</span>
-        {#if latest}
-          <span class="model-tag">{$_("chat.messageInput.latestTag")}</span>
-        {/if}
-        {@render modelMeta(model)}
+        {@render modelSpecialty(model)}
       </span>
       {#if model.summary}
         <span class="model-row__summary">{model.summary}</span>
       {/if}
     </span>
-    {#if selected}
-      {@render checkMark("model-row__check")}
-    {/if}
+    {@render modelPrice(model)}
   </button>
 {/snippet}
 
@@ -2214,7 +2259,7 @@ SPDX-License-Identifier: Apache-2.0
                           >{$_("chat.messageInput.recommendedGroup")}</span
                         >
                         {#each recommendedModels as entry (entry.provider.key + "/" + entry.model.key)}
-                          {@render modelRow(entry.provider, entry.model)}
+                          {@render modelRow(entry.provider, entry.model, true)}
                         {/each}
                       </div>
                     {/if}
@@ -2226,6 +2271,7 @@ SPDX-License-Identifier: Apache-2.0
                         )}
                         <button
                           class="model-brand-row"
+                          class:model-brand-row--open={brandOpen}
                           type="button"
                           onclick={(e) => {
                             e.stopPropagation();
@@ -2233,19 +2279,31 @@ SPDX-License-Identifier: Apache-2.0
                           }}
                           aria-expanded={brandOpen}
                         >
-                          <svg
-                            class="chev-toggle"
-                            class:chev-toggle--collapsed={!brandOpen}
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                          >
-                            <polyline points="6 9 12 15 18 9"></polyline>
-                          </svg>
+                          {#if brandOpen}
+                            <svg
+                              class="chev-toggle"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="8"
+                              height="6"
+                              viewBox="0 0 8 6"
+                              fill="none"
+                              aria-hidden="true"
+                            >
+                              <path d="M1 1L4 4L7 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                          {:else}
+                            <svg
+                              class="chev-toggle"
+                              xmlns="http://www.w3.org/2000/svg"
+                              width="6"
+                              height="8"
+                              viewBox="0 0 6 8"
+                              fill="none"
+                              aria-hidden="true"
+                            >
+                              <path d="M1 7L4 4L1 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                          {/if}
                           {@render brandBadge(brand.provider)}
                           <span class="model-brand-row__name"
                             >{brand.provider.name}</span
@@ -2259,11 +2317,10 @@ SPDX-License-Identifier: Apache-2.0
 
                         {#if brandOpen}
                           <div class="model-brand-children">
-                            {#each visibleBrandModels(brand) as model, index (model.key)}
+                            {#each visibleBrandModels(brand) as model (model.key)}
                               {@render modelChildRow(
                                 brand.provider,
                                 model,
-                                index === 0,
                               )}
                             {/each}
                             {#if hiddenBrandCount(brand) > 0}
@@ -3601,7 +3658,9 @@ SPDX-License-Identifier: Apache-2.0
      the search field and the "Manage Providers" footer stay put while a long
      registry scrolls between them. */
   .model-picker {
-    width: 360px;
+    width: min(460px, calc(100vw - 48px));
+    max-height: min(560px, var(--dropdown-max-h, calc(100vh - 160px)));
+    gap: 12px;
     overflow: hidden;
   }
 
@@ -3662,17 +3721,17 @@ SPDX-License-Identifier: Apache-2.0
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 6px 0;
+    padding: 0;
   }
 
   .model-group__label {
     font-family: var(--gx-font);
     font-weight: 700;
     font-size: 11px;
-    letter-spacing: 1px;
+    line-height: 16px;
     color: var(--gx-cx-sub);
     text-transform: uppercase;
-    padding: 0 4px 2px;
+    padding: 0;
   }
 
   .model-row {
@@ -3684,7 +3743,7 @@ SPDX-License-Identifier: Apache-2.0
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     padding: 8px;
     box-sizing: border-box;
     text-align: left;
@@ -3711,8 +3770,7 @@ SPDX-License-Identifier: Apache-2.0
     background: var(--gx-org-primary-tint);
   }
 
-  /* Name + optional summary stack (0.9.14). Takes the row's free width; the
-     check mark stays pinned right via the row's space-between. */
+  /* The model text flexes while the price stays aligned at the right edge. */
   .model-row__text {
     flex: 1;
     min-width: 0;
@@ -3746,24 +3804,44 @@ SPDX-License-Identifier: Apache-2.0
 
   /* One-line, already-localized model summary (hidden when the catalog omits it). */
   .model-row__summary {
-    font-family: var(--gx-font);
-    font-size: 11px;
-    line-height: 1.35;
-    color: var(--gx-cx-sub);
+    max-width: min(100%, 240px);
+    color: var(--Blue-Bayoux, var(--color-azure-42-2, #566380));
+    font-family: var(--font-family-Font-5, Inter);
+    font-size: var(--font-size-12_5, 12.5px);
+    font-style: normal;
+    font-weight: var(--font-weight-400, 400);
+    line-height: var(--line-height-18_75, 18.75px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Specialty / price-tier chips. */
+  .model-row--compact {
+    min-height: 32px;
+    padding: 7px 8px;
+  }
+
+  .model-row__star {
+    color: var(--gx-cx-sub);
+    flex: 0 0 18px;
+  }
+
+  .model-row__star--selected {
+    color: var(--gx-org-primary-500);
+  }
+
   .model-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     flex: 0 0 auto;
+    max-width: 100%;
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 10px;
-    line-height: 1;
+    font-size: 11px;
+    line-height: 14px;
     padding: 2px 6px;
-    border-radius: 999px;
+    border-radius: 5px;
     white-space: nowrap;
   }
 
@@ -3772,19 +3850,73 @@ SPDX-License-Identifier: Apache-2.0
     background: var(--gx-org-primary-tint);
   }
 
-  .model-badge--price {
-    color: var(--gx-cx-sub);
-    background: var(--gx-hair-soft, var(--gx-hover-soft));
-    text-transform: capitalize;
+  .model-badge--specialty[data-specialty="agentic"] {
+    background: #FFF0DF;
+    color: #7C3E12;
   }
 
-  .model-row__check {
-    color: var(--gx-tools-badge);
+  .model-badge--specialty[data-specialty="reasoning"],
+  .model-badge--specialty[data-specialty="fast-cheap"] {
+    display: flex;
+    width: max-content;
+    min-width: 89.25px;
+    padding: 3px 8px;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    border-radius: var(--corner-radius-7, 7px);
+    background: var(--color-grey-95, #EAF0FB);
+    color: #3D66AD;
+  }
+
+  .model-badge--specialty svg {
     flex-shrink: 0;
   }
 
+  .model-badge--price {
+    color: var(--gx-cx-sub);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    font-size: 10px;
+    line-height: 12px;
+    border-radius: 4px;
+    text-transform: capitalize;
+  }
+
+  .model-badge--price[data-tier="free"] {
+    background: #E3F3EB;
+    color: #216745;
+  }
+
+  .model-badge--price[data-tier="cheap"] {
+    background: #DDF5F9;
+    color: #0A6576;
+  }
+
+  .model-badge--price[data-tier="moderate"] {
+    background: #E4EBFB;
+    color: #2F539D;
+  }
+
+  .model-badge--price[data-tier="expensive"] {
+    background: #FDE6D6;
+    color: #9A3D0A;
+  }
+
+  .model-badge--price[data-tier="premium"] {
+    background: #EDE5FA;
+    color: #5B39A6;
+  }
+
+  .model-badge__dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
   .model-brand-row {
-    min-height: 34px;
+    min-height: 36px;
     display: flex;
     gap: 8px;
     padding: 6px 4px;
@@ -3807,11 +3939,6 @@ SPDX-License-Identifier: Apache-2.0
   .chev-toggle {
     color: var(--gx-cx-sub);
     flex-shrink: 0;
-    transition: transform 150ms ease;
-  }
-
-  .chev-toggle--collapsed {
-    transform: rotate(-90deg);
   }
 
   /* Real provider icons stand in for the design's letter tiles; the letter
@@ -3848,7 +3975,7 @@ SPDX-License-Identifier: Apache-2.0
   .model-brand-row__name {
     flex-grow: 1;
     font-family: var(--gx-font);
-    font-weight: 600;
+    font-weight: 400;
     font-size: 13px;
     color: var(--gx-cx-ink);
     text-align: left;
@@ -3864,46 +3991,40 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
+  .model-brand-row--open .model-brand-row__name {
+    font-weight: 600;
+  }
+
+  .brand-badge[data-provider="anthropic"] { background: #e85c3a; }
+  .brand-badge[data-provider="mistral"] { background: #ff8205; }
+  .brand-badge[data-provider="openrouter"] { background: #8338ec; }
+
   .model-brand-children {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding-left: 40px;
   }
 
   .model-row--child {
-    min-height: 24px;
-    padding: 4px 6px;
-    justify-content: flex-start;
-    gap: 6px;
+    min-height: 54px;
+    padding: 7px 8px;
+    gap: 8px;
   }
 
   .model-row--child .model-row__name {
-    font-weight: 400;
-    font-size: 13px;
-    color: var(--gx-slate-600);
+    font-weight: 600;
+    font-size: 14px;
   }
 
-  .model-row--child.model-row--selected .model-row__name {
-    font-weight: 600;
-    color: var(--gx-cx-ink);
-  }
-
-  .model-tag {
-    height: 16px;
-    border-radius: 4px;
-    background: var(--gx-cx-tag-bg);
-    padding: 2px 6px;
-    font-family: var(--gx-font);
-    font-weight: 600;
-    font-size: 10px;
-    line-height: 12px;
-    color: var(--gx-slate-600);
-    flex-shrink: 0;
+  .model-row--child .model-row__name-line {
+    flex-wrap: wrap;
+    column-gap: 6px;
+    row-gap: 3px;
   }
 
   .model-legacy-link {
     align-self: flex-start;
+    margin-left: 34px;
     border: none;
     background: none;
     box-shadow: none;
