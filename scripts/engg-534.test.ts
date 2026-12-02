@@ -12,6 +12,8 @@ import {
   modelAttachmentBlock,
   modelAllowsMultipleImages,
   modelMissesEarlierFiles,
+  modelAcceptAttribute,
+  type GlobalAttachments,
   type ModelInfo,
 } from '../src/lib/api/models.js';
 
@@ -109,5 +111,55 @@ assert.equal(modelAttachmentBlock(deepseekV4Pro, csv), null);
 assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [csv]), false);
 assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [png]), true);
 assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [pdf]), true);
+
+// ── modelAcceptAttribute: file picker narrows to what the model supports ─────
+const limits: GlobalAttachments = {
+  accepted_types: ['image/*', 'application/pdf', 'text/*', '.docx', '.xlsx', '.csv'],
+  max_file_size_bytes: 26214400,
+  max_files_per_message: 32,
+};
+const limitsOpen: GlobalAttachments = { ...limits, accepted_types: ['*/*'] };
+
+// Fully-capable / silent models leave the whole global list in place.
+assert.equal(
+  modelAcceptAttribute(limits, full),
+  'image/*,application/pdf,text/*,.docx,.xlsx,.csv',
+);
+assert.equal(
+  modelAcceptAttribute(limits, silent),
+  'image/*,application/pdf,text/*,.docx,.xlsx,.csv',
+);
+assert.equal(
+  modelAcceptAttribute(limits, undefined),
+  'image/*,application/pdf,text/*,.docx,.xlsx,.csv',
+);
+
+// No vision → image tokens dropped; PDF and documents stay.
+assert.equal(
+  modelAcceptAttribute(limits, noVision),
+  'application/pdf,text/*,.docx,.xlsx,.csv',
+);
+// No native PDF → the pdf token is dropped; images stay.
+assert.equal(
+  modelAcceptAttribute(limits, noPdf),
+  'image/*,text/*,.docx,.xlsx,.csv',
+);
+// Neither images nor PDFs (deepseekV4Pro) → both dropped.
+assert.equal(
+  modelAcceptAttribute(limits, deepseekV4Pro),
+  'text/*,.docx,.xlsx,.csv',
+);
+
+// An unrestricted global list can't be enumerated into a narrower set → stays
+// unrestricted (the post-selection block still guards it).
+assert.equal(modelAcceptAttribute(limitsOpen, noVision), undefined);
+
+// A global list that is only images + PDFs, with a model that takes neither →
+// nothing left to offer, so leave the picker unrestricted rather than block all.
+const imagesPdfOnly: GlobalAttachments = {
+  ...limits,
+  accepted_types: ['image/*', 'application/pdf', '.png', '.pdf'],
+};
+assert.equal(modelAcceptAttribute(imagesPdfOnly, deepseekV4Pro), undefined);
 
 console.log('engg-534.test.ts: all assertions passed');
