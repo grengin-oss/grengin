@@ -1539,25 +1539,6 @@ SPDX-License-Identifier: Apache-2.0
   {/if}
 {/snippet}
 
-<!-- Stars are visual selection markers; the whole row retains its selection action. -->
-{#snippet modelStar(selected: boolean)}
-  <svg
-    class="model-row__star"
-    class:model-row__star--selected={selected}
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width={selected ? 2.5 : 1.8}
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91L12 3Z" />
-  </svg>
-{/snippet}
-
 <!-- Keep catalog labels and unknown-code fallbacks while separating the two badges. -->
 {#snippet modelSpecialty(model: ModelInfo)}
   {#if shouldShowSpecialtyBadge(model.specialty)}
@@ -1611,7 +1592,6 @@ SPDX-License-Identifier: Apache-2.0
     onclick={() => selectModel(provider, model)}
     title={model.summary || model.comment || `${provider.name} · ${model.name}`}
   >
-    {@render modelStar(selected)}
     <span class="model-row__text">
       <span class="model-row__name-line">
         <span class="model-row__name">{model.name}</span>
@@ -1635,7 +1615,6 @@ SPDX-License-Identifier: Apache-2.0
     onclick={() => selectModel(provider, model)}
     title={model.summary || model.comment || model.name}
   >
-    {@render modelStar(selected)}
     <span class="model-row__text">
       <span class="model-row__name-line">
         <span class="model-row__name">{model.name}</span>
@@ -3799,7 +3778,7 @@ SPDX-License-Identifier: Apache-2.0
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    padding: 8px;
+    padding: 8px 8px 8px 16px;
     box-sizing: border-box;
     text-align: left;
     width: 100%;
@@ -3873,16 +3852,7 @@ SPDX-License-Identifier: Apache-2.0
 
   .model-row--compact {
     min-height: 32px;
-    padding: 7px 8px;
-  }
-
-  .model-row__star {
-    color: var(--gx-cx-sub);
-    flex: 0 0 18px;
-  }
-
-  .model-row__star--selected {
-    color: var(--gx-org-primary-500);
+    padding: 7px 8px 7px 16px;
   }
 
   .model-badge {
@@ -4062,7 +4032,7 @@ SPDX-License-Identifier: Apache-2.0
 
   .model-row--child {
     min-height: 54px;
-    padding: 7px 8px;
+    padding: 7px 8px 7px 16px;
     gap: 8px;
   }
 
@@ -4079,7 +4049,7 @@ SPDX-License-Identifier: Apache-2.0
 
   .model-legacy-link {
     align-self: flex-start;
-    margin-left: 34px;
+    margin-left: 16px;
     border: none;
     background: none;
     box-shadow: none;
