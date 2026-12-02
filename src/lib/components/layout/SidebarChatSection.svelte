@@ -360,7 +360,15 @@ SPDX-License-Identifier: Apache-2.0
       return;
     }
 
-    const isScrollable = chatContainerElement.scrollHeight > chatContainerElement.clientHeight;
+    // The chat list itself has no height bound — it stacks inside the sidebar's
+    // shared `.sb-scroll` container, which owns the scrollbar. Measuring the
+    // list box would always report "not scrollable" (its clientHeight always
+    // equals its scrollHeight) and page through every chat on first load. Fill
+    // only until the real scroller actually overflows.
+    const scroller = chatContainerElement.closest('.sb-scroll') as HTMLElement | null;
+    if (!scroller) return;
+
+    const isScrollable = scroller.scrollHeight > scroller.clientHeight;
     if (!isScrollable) {
       loadMoreChats();
     }
