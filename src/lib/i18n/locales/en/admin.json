@@ -1978,7 +1978,8 @@
         "pluginRequired": "Enter the plugin JSON for this engine.",
         "pluginInvalid": "The manifest is not a valid JSON object.",
         "parseAt": "Invalid JSON at line {line}, column {col}.",
-        "apiKeyRequired": "This manifest needs an API key — enter one before installing."
+        "apiKeyRequired": "This manifest needs an API key — enter one before installing.",
+        "idChanged": "The manifest id can't change after install. Keep the id, or add this as a new engine."
       },
       "toasts": {
         "added": "{name} added successfully",
