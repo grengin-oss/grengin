@@ -63,7 +63,7 @@ function manifestModels(
   manifest: Record<string, unknown>,
 ): Array<{ key: string; name: string }> {
   const list = manifest.models
-  if (Array.isArray(list)) {
+  if (Array.isArray(list) && list.length) {
     return list
       .map((m: any) => ({
         key: String(m?.key ?? m?.id ?? ''),

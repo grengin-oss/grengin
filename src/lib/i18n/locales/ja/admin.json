@@ -1833,7 +1833,8 @@
         "pluginRequired": "このエンジンのプラグイン JSON を入力してください。",
         "pluginInvalid": "プラグイン JSON が有効な JSON オブジェクトではありません。",
         "parseAt": "行 {line}、列 {col} に無効な JSON があります。",
-        "apiKeyRequired": "このマニフェストには API キーが必要です。インストール前に入力してください。"
+        "apiKeyRequired": "このマニフェストには API キーが必要です。インストール前に入力してください。",
+        "idChanged": "マニフェストの id はインストール後に変更できません。id を維持するか、別のエンジンとして追加してください。"
       },
       "toasts": {
         "added": "{name} を追加しました",

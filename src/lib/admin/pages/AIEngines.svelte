@@ -41,6 +41,7 @@ SPDX-License-Identifier: Apache-2.0
     categoryOrder,
     categoryLabel as categoryLabelFor,
   } from "../providerCategories.js";
+  import openaiCompatibleManifest from "../data/openai-compatible.provider.json";
   import { aiEnginesStore } from "../stores/index.js";
   import { permissionsStore } from "../../features/auth/index.js";
   import { PERMISSIONS } from "../../features/auth/permissions.js";
@@ -68,26 +69,17 @@ SPDX-License-Identifier: Apache-2.0
   const BROWSE_GROUP_PREVIEW = 3;
 
   /**
-   * Seed for the "Add Custom Engine" dialog's manifest editor. A minimal
-   * `openai-compatible`-shaped manifest carrying the top-level keys the schema
-   * requires (doc 05, §1): manifestVersion, id, version, name, baseUrl,
-   * capabilities, operations.
+   * Seed for the "Add Custom Engine" dialog's manifest editor: the backend's own
+   * reference manifest for OpenAI-compatible HTTP/SSE APIs
+   * (`llm-plugin/examples/openai-compatible.provider.json`), so an untouched
+   * dialog validates cleanly (doc 05, §1). `$schema` is stripped in the bundled
+   * copy because the backend rejects unknown top-level keys.
    */
-  const DEFAULT_PLUGIN_JSON = `{
-  "manifestVersion": "1.0",
-  "id": "acme-llm",
-  "version": "1.0",
-  "name": "Acme LLM",
-  "baseUrl": "https://llm.example.com/v1/",
-  "capabilities": {
-    "chat": { "streaming": true, "tools": true, "vision": false, "reasoning": false },
-    "modelListing": true
-  },
-  "operations": {
-    "chat": { "method": "POST", "path": "chat/completions" },
-    "listModels": { "method": "GET", "path": "models" }
-  }
-}`;
+  const DEFAULT_PLUGIN_JSON = JSON.stringify(
+    openaiCompatibleManifest,
+    null,
+    2,
+  );
 
   let query = $state("");
   // For now the page lists connected engines only; the status-filter pills
@@ -126,6 +118,8 @@ SPDX-License-Identifier: Apache-2.0
   /** The exact plugin_config that produced `validation` — install reuses it verbatim. */
   let validatedConfig = $state<PluginConfig | null>(null);
   let validateTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Monotonic tag so a superseded validate response can't overwrite a newer one. */
+  let validateSeq = 0;
 
   // Preview-phase model whitelist (prefilled from the validated models).
   let customWhitelist = $state<string[]>([]);
@@ -958,6 +952,13 @@ SPDX-License-Identifier: Apache-2.0
     err: unknown,
   ): { line: number; col: number } | null {
     const msg = err instanceof Error ? err.message : String(err);
+    // Firefox already reports "line 3 column 5"; use it directly.
+    const lineCol = /line\s+(\d+)\s+column\s+(\d+)/i.exec(msg);
+    if (lineCol) {
+      return { line: Number(lineCol[1]), col: Number(lineCol[2]) };
+    }
+    // Chrome reports a character "position N"; derive line/column from it.
+    // (Safari gives no location — callers fall back to the generic message.)
     const m = /position\s+(\d+)/i.exec(msg);
     if (!m) return null;
     const pos = Number(m[1]);
@@ -1015,9 +1016,13 @@ SPDX-License-Identifier: Apache-2.0
       customError = $_("aiEngines.custom.errors.pluginInvalid");
       return;
     }
+    // Tag this request so a slow, superseded response can't overwrite a newer
+    // one's result (debounced auto-validate fires on every edit).
+    const seq = ++validateSeq;
     validating = true;
     try {
       const result = await store.validatePlugin(config);
+      if (seq !== validateSeq) return; // a newer edit or request has taken over
       validation = result;
       if (result.valid) {
         validatedConfig = config;
@@ -1029,6 +1034,7 @@ SPDX-License-Identifier: Apache-2.0
         validatedConfig = null;
       }
     } catch (err: any) {
+      if (seq !== validateSeq) return;
       validation = null;
       validatedConfig = null;
       customError =
@@ -1036,7 +1042,7 @@ SPDX-License-Identifier: Apache-2.0
           ? getLocalizedError(err, "description", $_)
           : err?.message || $_("aiEngines.custom.toasts.validateFailed");
     } finally {
-      validating = false;
+      if (seq === validateSeq) validating = false;
     }
   }
 
@@ -1051,6 +1057,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /** Editing the manifest voids the prior validation (stay in the editor). */
   function onManifestInput() {
+    validateSeq++; // drop any validation still in flight for the old text
     validation = null;
     validatedConfig = null;
     customError = null;
@@ -1060,10 +1067,31 @@ SPDX-License-Identifier: Apache-2.0
 
   /** The endpoint override and the two allow-toggles also feed validate. */
   function onConfigOptionChange() {
+    validateSeq++;
     validation = null;
     validatedConfig = null;
     if (installedEngineKey) customDirty = true;
     scheduleAutoValidate();
+  }
+
+  /**
+   * Persist whitelist/default changes made after install. Before install these
+   * just feed the install payload; after it, the engine already exists, so a
+   * PUT keeps it in step with the editor (doc 05 review, item 3).
+   */
+  async function persistWhitelistIfInstalled() {
+    if (!installedEngineKey) return;
+    try {
+      await store.updateEngine(installedEngineKey, {
+        whitelisted_models: customWhitelist,
+        default_model: customDefaultModel,
+      });
+    } catch (err: any) {
+      customError =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message || $_("aiEngines.custom.toasts.failed");
+    }
   }
 
   function toggleCustomModel(id: string) {
@@ -1076,6 +1104,12 @@ SPDX-License-Identifier: Apache-2.0
       customWhitelist = [...customWhitelist, id];
       if (!customDefaultModel) customDefaultModel = id;
     }
+    void persistWhitelistIfInstalled();
+  }
+
+  function setCustomDefault(id: string) {
+    customDefaultModel = id;
+    void persistWhitelistIfInstalled();
   }
 
   /** Step 3 "Install": save the engine disabled, with the validated config. */
@@ -1168,6 +1202,12 @@ SPDX-License-Identifier: Apache-2.0
     if (!installedEngineKey) return;
     await runValidate();
     if (!validation?.valid || !validatedConfig) return;
+    // The engine key is derived from the manifest id and can't change after
+    // install — a changed id would no longer match the installed engine.
+    if (validation.engine_key && validation.engine_key !== installedEngineKey) {
+      customError = $_("aiEngines.custom.errors.idChanged");
+      return;
+    }
     const apiKey = customForm.api_key.trim();
     customError = null;
     try {
@@ -2890,9 +2930,6 @@ SPDX-License-Identifier: Apache-2.0
           {$_("aiEngines.custom.fields.plugin")}
         </label>
         <span class="ace-required" aria-hidden="true">*</span>
-        <span class="ace-compat-badge">
-          {$_("aiEngines.custom.fields.compatible")}
-        </span>
         <div class="ace-toolbar">
           <button
             class="ace-tool-btn"
@@ -3092,7 +3129,7 @@ SPDX-License-Identifier: Apache-2.0
                   class:ace-default-btn--on={customDefaultModel === model.id}
                   type="button"
                   disabled={!customWhitelistSet.has(model.id)}
-                  onclick={() => (customDefaultModel = model.id)}
+                  onclick={() => setCustomDefault(model.id)}
                 >
                   {customDefaultModel === model.id
                     ? $_("aiEngines.custom.defaultModel")
@@ -5394,22 +5431,6 @@ SPDX-License-Identifier: Apache-2.0
   .ace-input input::placeholder {
     color: var(--gx-an-sub);
     opacity: 1;
-  }
-
-  .ace-compat-badge {
-    border-radius: 999px;
-    background: color-mix(
-      in oklch,
-      var(--gx-org-primary-500) 10%,
-      var(--gx-card)
-    );
-    box-shadow: inset 0 0 0 1px var(--gx-org-primary-500);
-    padding: 3px 8px;
-    font-weight: 600;
-    font-size: 10px;
-    line-height: 100%;
-    color: var(--gx-org-primary-500);
-    white-space: nowrap;
   }
 
   .ace-json {

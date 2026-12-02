@@ -1833,7 +1833,8 @@
         "pluginRequired": "Introduce el JSON del complemento para este motor.",
         "pluginInvalid": "El JSON del complemento no es un objeto JSON válido.",
         "parseAt": "JSON no válido en la línea {line}, columna {col}.",
-        "apiKeyRequired": "Este manifiesto necesita una clave API: introdúcela antes de instalar."
+        "apiKeyRequired": "Este manifiesto necesita una clave API: introdúcela antes de instalar.",
+        "idChanged": "El id del manifiesto no puede cambiar tras la instalación. Mantén el id o añade esto como un nuevo motor."
       },
       "toasts": {
         "added": "{name} añadido correctamente",

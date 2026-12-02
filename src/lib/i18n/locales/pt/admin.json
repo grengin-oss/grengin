@@ -1833,7 +1833,8 @@
         "pluginRequired": "Informe o JSON do plugin para este motor.",
         "pluginInvalid": "O JSON do plugin não é um objeto JSON válido.",
         "parseAt": "JSON inválido na linha {line}, coluna {col}.",
-        "apiKeyRequired": "Este manifesto precisa de uma chave de API: informe uma antes de instalar."
+        "apiKeyRequired": "Este manifesto precisa de uma chave de API: informe uma antes de instalar.",
+        "idChanged": "O id do manifesto não pode mudar após a instalação. Mantenha o id ou adicione isto como um novo motor."
       },
       "toasts": {
         "added": "{name} adicionado com sucesso",

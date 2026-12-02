@@ -1833,7 +1833,8 @@
         "pluginRequired": "Saisissez le JSON du plugin pour ce moteur.",
         "pluginInvalid": "Le JSON du plugin n'est pas un objet JSON valide.",
         "parseAt": "JSON non valide à la ligne {line}, colonne {col}.",
-        "apiKeyRequired": "Ce manifeste nécessite une clé API : saisissez-en une avant d'installer."
+        "apiKeyRequired": "Ce manifeste nécessite une clé API : saisissez-en une avant d'installer.",
+        "idChanged": "L'id du manifeste ne peut pas changer après l'installation. Conservez l'id ou ajoutez-le comme un nouveau moteur."
       },
       "toasts": {
         "added": "{name} ajouté avec succès",
