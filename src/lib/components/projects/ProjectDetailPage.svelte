@@ -27,7 +27,13 @@ SPDX-License-Identifier: Apache-2.0
   import { resolveDefaultModel } from "../../features/chat/modelPreferences";
   import MessageInput from "../../features/chat/components/MessageInput.svelte";
   import { getModels, findModel } from "../../api/models";
-  import type { ProviderInfo, ModelInfo } from "../../api/models";
+  import type {
+    ProviderInfo,
+    ModelInfo,
+    SpecialtyInfo,
+    PriceTierInfo,
+    GlobalAttachments,
+  } from "../../api/models";
   import type { MCPServer } from "../../admin/types";
   import type {
     Project,
@@ -160,6 +166,9 @@ SPDX-License-Identifier: Apache-2.0
 
   // Models state
   let providers = $state<ProviderInfo[]>([]);
+  let specialties = $state<SpecialtyInfo[]>([]);
+  let priceTiers = $state<PriceTierInfo[]>([]);
+  let globalAttachments = $state<GlobalAttachments | undefined>(undefined);
   let loadingModels = $state(true);
   let modelsError = $state<string | null>(null);
   let selectedModel = $state("");
@@ -173,6 +182,9 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const response = await getModels();
       providers = response.providers;
+      specialties = response.specialties ?? [];
+      priceTiers = response.price_tiers ?? [];
+      globalAttachments = response.global_attachments;
       const model = resolveDefaultModel(providers);
       if (model) selectModel(model.provider, model.model);
     } catch (error) {
@@ -874,6 +886,9 @@ SPDX-License-Identifier: Apache-2.0
         onRemoveModel={handleRemoveModel}
         onModelSelect={selectModel}
         {providers}
+        {specialties}
+        {priceTiers}
+        {globalAttachments}
         {loadingModels}
         {modelsError}
       />

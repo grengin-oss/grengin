@@ -1810,7 +1810,7 @@
     "custom": {
       "cta": "Ajouter un moteur personnalisé",
       "title": "Ajouter un moteur personnalisé",
-      "subtitle": "Connectez un point de terminaison compatible OpenAI",
+      "subtitle": "Validez un manifeste de fournisseur, testez-le, puis activez-le",
       "submit": "Ajouter le moteur",
       "adding": "Ajout en cours…",
       "fields": {
@@ -1818,23 +1818,84 @@
         "nameHelper": "Affiché sur la carte du moteur et partout où ce moteur apparaît.",
         "namePlaceholder": "p. ex. Cluster vLLM interne",
         "baseUrl": "URL de base personnalisée",
-        "baseUrlHelper": "Le point de terminaison que Grengin appellera au lieu de l'URL par défaut du fournisseur.",
-        "plugin": "JSON du plugin",
-        "pluginHelper": "Configuration du fournisseur, liste de modèles et règles de routage au format de plugin OpenAI.",
+        "baseUrlHelper": "Point de terminaison à appeler à la place du baseUrl du manifeste, pour des points de terminaison auto-hébergés ou régionaux. Laissez vide pour conserver celui du manifeste.",
+        "plugin": "Manifeste du fournisseur",
+        "pluginHelper": "Le manifeste du plugin du fournisseur (JSON) : URL de base, capacités, opérations et mappages.",
         "compatible": "Compatible OpenAI",
         "optional": "Facultatif",
-        "apiKeyHelper": "Laissez vide si ce point de terminaison ne nécessite pas d'authentification."
+        "apiKeyHelper": "Laissez vide si ce point de terminaison ne nécessite pas d'authentification.",
+        "apiKeyRequiredHelper": "Ce manifeste déclare un emplacement d'identifiants : saisissez la clé API du fournisseur."
       },
       "errors": {
         "nameRequired": "Saisissez un nom d'affichage pour ce moteur.",
         "baseUrlRequired": "Saisissez l’URL de base que ce moteur doit appeler.",
         "baseUrlInvalid": "L’URL de base doit commencer par http:// ou https://.",
         "pluginRequired": "Saisissez le JSON du plugin pour ce moteur.",
-        "pluginInvalid": "Le JSON du plugin n'est pas un objet JSON valide."
+        "pluginInvalid": "Le JSON du plugin n'est pas un objet JSON valide.",
+        "parseAt": "JSON non valide à la ligne {line}, colonne {col}.",
+        "apiKeyRequired": "Ce manifeste nécessite une clé API : saisissez-en une avant d'installer."
       },
       "toasts": {
         "added": "{name} ajouté avec succès",
-        "failed": "Échec de l'ajout du moteur personnalisé"
+        "failed": "Échec de l'ajout du moteur personnalisé",
+        "installed": "{name} installé — testez-le avant de l'activer.",
+        "enabled": "{name} est activé et disponible pour les utilisateurs.",
+        "validateFailed": "Impossible de valider le manifeste. Réessayez.",
+        "testFailed": "Impossible d'exécuter le test. Réessayez.",
+        "enableFailed": "Impossible d'activer le moteur. Réessayez."
+      },
+      "format": "Formater",
+      "validate": "Valider",
+      "validating": "Validation…",
+      "installDisabled": "Installer (désactivé)",
+      "installing": "Installation…",
+      "testConnection": "Tester la connexion",
+      "testAgain": "Tester à nouveau",
+      "testing": "Test en cours…",
+      "saveRetest": "Enregistrer et retester",
+      "enableNow": "Activer maintenant",
+      "enabling": "Activation…",
+      "advanced": "Options avancées",
+      "schemaHint": "Requis : manifestVersion, id, version, name, baseUrl, capabilities, operations.",
+      "destination": "Cible",
+      "invalidTitle": "Le manifeste n'a pas été validé",
+      "whitelistLabel": "Modèles autorisés",
+      "whitelistHelper": "Choisissez les modèles proposés par ce moteur et lequel est le modèle par défaut.",
+      "setDefault": "Définir par défaut",
+      "defaultModel": "Par défaut",
+      "allowInsecureHttp": "Autoriser le http:// non chiffré (tests locaux de confiance uniquement)",
+      "allowPrivateNetwork": "Autoriser les réseaux privés (LAN, localhost)",
+      "allowWarning": "N'activez ces options que pour une destination de confiance : les prompts et les clés seront envoyés via une connexion non sécurisée ou interne.",
+      "steps": {
+        "label": "Étapes de configuration",
+        "validate": "Valider",
+        "install": "Installer",
+        "test": "Tester",
+        "enable": "Activer"
+      },
+      "caps": {
+        "chat": "Conversation",
+        "streaming": "Diffusion",
+        "tools": "Outils",
+        "vision": "Analyse d'image",
+        "reasoning": "Raisonnement",
+        "embeddings": "Plongements",
+        "imageGen": "Génération d'images",
+        "modelListing": "Liste des modèles"
+      },
+      "test": {
+        "okModels": "Connecté — le fournisseur a listé {count} modèles.",
+        "okConfig": "Configuration vérifiée.",
+        "okConfigHint": "Ce manifeste n'a pas d'opération de liste de modèles, aucun appel n'a donc été effectué. Essayez une conversation de test une fois activé.",
+        "failed": "Le test a échoué.",
+        "suggest": {
+          "httpStatus": "Le fournisseur a refusé l'appel. Vérifiez la clé, le point de terminaison et les accès du compte.",
+          "transport": "Impossible de joindre l'hôte. Vérifiez l'URL, le DNS et le pare-feu.",
+          "urlNotAllowed": "La destination est bloquée : réseau privé ou HTTP non chiffré sans l'option activée, ou une redirection hors de l'hôte.",
+          "responseMapping": "Le fournisseur a répondu dans un format que les mappages du manifeste n'attendent pas.",
+          "billing": "Problème de facturation côté fournisseur : vérifiez le quota ou le paiement.",
+          "generic": "Vérifiez le manifeste, le point de terminaison et la clé, puis testez à nouveau."
+        }
       }
     },
     "noKeys": {

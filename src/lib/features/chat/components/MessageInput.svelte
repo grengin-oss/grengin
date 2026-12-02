@@ -578,12 +578,16 @@ SPDX-License-Identifier: Apache-2.0
 
   // Composer actions offered by the "/" menu, alongside skills.
   const slashActions = $derived<ComposerSuggestion[]>([
-    {
-      id: "action:web-search",
-      title: $_("chat.messageInput.webSearch"),
-      icon: "🌐",
-      selected: effectiveWebSearch,
-    },
+    ...(webSearchSupported
+      ? [
+          {
+            id: "action:web-search",
+            title: $_("chat.messageInput.webSearch"),
+            icon: "🌐",
+            selected: effectiveWebSearch,
+          },
+        ]
+      : []),
     {
       id: "action:attach",
       title: $_("chat.messageInput.addPhotosAndFiles"),
@@ -699,23 +703,27 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  // Pasting an image (screenshot, copied picture) attaches it as a file instead
-  // of dropping a data URL into the text. Non-image clipboard content (plain
-  // text) falls through to the browser's default paste.
+  // Pasting files (screenshots, copied images, PDFs) attaches them via addFiles
+  // so model capability and attachment limits apply uniformly across picker,
+  // drop, and paste. Plain text falls through to the browser's default paste.
   function handlePaste(event: ClipboardEvent) {
+    if (disabled) return;
     const items = event.clipboardData?.items;
-    if (!items) return;
-    const images: File[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      if (item.kind === "file" && item.type.startsWith("image/")) {
-        const file = item.getAsFile();
-        if (file) images.push(file);
+    const files: File[] = [];
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.kind === "file") {
+          const file = item.getAsFile();
+          if (file) files.push(file);
+        }
       }
+    } else if (event.clipboardData?.files) {
+      files.push(...Array.from(event.clipboardData.files));
     }
-    if (images.length === 0) return;
+    if (files.length === 0) return;
     event.preventDefault();
-    addFiles(images);
+    addFiles(files);
   }
 
   let isUploading = $derived(uploadingFiles.size > 0);
@@ -726,6 +734,7 @@ SPDX-License-Identifier: Apache-2.0
   // enters vs leaves to know when the pointer has truly left the drop zone.
   let dragDepth = 0;
   let fileError = $state<string | null>(null);
+  let fileErrorIsCapability = $state(false);
 
   // Validate a file against the global attachment limits (0.9.14): size first,
   // then type against `accepted_types`. Returns a localized error, or null when
@@ -800,6 +809,7 @@ SPDX-License-Identifier: Apache-2.0
     );
     if (capabilityError) {
       fileError = capabilityError;
+      fileErrorIsCapability = true;
     } else if (
       accepted.length === 0 &&
       attachedFiles.length >= attachLimits.max_files_per_message
@@ -807,6 +817,7 @@ SPDX-License-Identifier: Apache-2.0
       fileError = $_("chat.messageInput.tooManyFiles", {
         values: { max: attachLimits.max_files_per_message },
       });
+      fileErrorIsCapability = false;
       return;
     } else {
       fileError =
@@ -815,6 +826,7 @@ SPDX-License-Identifier: Apache-2.0
               values: { names: rejected.join(", ") },
             })
           : null;
+      fileErrorIsCapability = false;
     }
 
     if (accepted.length === 0) return;
@@ -869,11 +881,11 @@ SPDX-License-Identifier: Apache-2.0
   // not yet sent, drop the unsupported ones and say why (ENGG-534). Images and
   // PDFs the new model can't read go entirely; when the model only caps images
   // at one per message, every image past the first is trimmed.
-  function pruneAttachmentsForModel(model: typeof activeModel) {
+  function pruneAttachmentsForModel(model: typeof activeModel): boolean {
     const noImages = model?.supports_vision === false;
     const noPdf = model?.supports_pdf_native === false;
     const singleImageOnly = !modelAllowsMultipleImages(model);
-    if (!noImages && !noPdf && !singleImageOnly) return;
+    if (!noImages && !noPdf && !singleImageOnly) return false;
 
     let removedImages = false;
     let removedPdfs = false;
@@ -900,14 +912,16 @@ SPDX-License-Identifier: Apache-2.0
       kept.push(file);
     }
 
-    if (kept.length === attachedFiles.length) return;
+    if (kept.length === attachedFiles.length) return false;
 
     for (const file of attachedFiles) {
       if (!kept.includes(file)) forgetFileState(file);
     }
     attachedFiles = kept;
 
-    if (removedImages && removedPdfs) {
+    const removedKinds =
+      (removedImages ? 1 : 0) + (removedPdfs ? 1 : 0) + (trimmedExtraImages ? 1 : 0);
+    if (removedKinds > 1) {
       fileError = $_("chat.messageInput.removedUnsupportedFiles");
     } else if (removedPdfs) {
       fileError = $_("chat.messageInput.removedUnsupportedPdfs");
@@ -916,6 +930,8 @@ SPDX-License-Identifier: Apache-2.0
     } else if (trimmedExtraImages) {
       fileError = $_("chat.messageInput.removedExtraImages");
     }
+    fileErrorIsCapability = true;
+    return true;
   }
 
   // Run the prune once the selected model actually changes — never on the first
@@ -930,8 +946,12 @@ SPDX-License-Identifier: Apache-2.0
     if (key === lastCapabilityModelKey) return;
     const isFirstResolve = lastCapabilityModelKey === undefined;
     lastCapabilityModelKey = key;
-    if (isFirstResolve || !model || attachedFiles.length === 0) return;
-    pruneAttachmentsForModel(model);
+    if (isFirstResolve || !model) return;
+    const pruned = attachedFiles.length > 0 && pruneAttachmentsForModel(model);
+    if (!pruned && fileErrorIsCapability) {
+      fileError = null;
+      fileErrorIsCapability = false;
+    }
   });
 
   // True when the drag payload contains OS files (vs. text/element drags).
@@ -980,12 +1000,14 @@ SPDX-License-Identifier: Apache-2.0
         file,
         provider: selectedProvider ?? "",
       });
+      if (!attachedFiles.includes(file)) return;
       uploadedFileResults.set(file.name, uploaded);
       uploadedFileResults = new Map(uploadedFileResults);
       failedUploads.delete(file.name);
       failedUploads = new Set(failedUploads);
     } catch (error) {
       console.error(`Failed to upload file: ${file.name}`, error);
+      if (!attachedFiles.includes(file)) return;
       failedUploads.add(file.name);
       failedUploads = new Set(failedUploads);
     } finally {
@@ -1021,6 +1043,7 @@ SPDX-License-Identifier: Apache-2.0
       uploadedFileResults = new Map();
       failedUploads = new Set();
       fileError = null;
+      fileErrorIsCapability = false;
 
       if (textarea) {
         textarea.style.height = "auto";
@@ -1685,7 +1708,10 @@ SPDX-License-Identifier: Apache-2.0
       <span class="file-error-text">{fileError}</span>
       <button
         class="file-error-dismiss"
-        onclick={() => (fileError = null)}
+        onclick={() => {
+          fileError = null;
+          fileErrorIsCapability = false;
+        }}
         aria-label={$_("chat.errors.dismissError")}
       >
         <svg
@@ -2608,57 +2634,65 @@ SPDX-License-Identifier: Apache-2.0
           {/if}
 
           <!-- ===== Web search ===== -->
-          <button
-            class="circle-btn"
-            class:circle-btn--active={effectiveWebSearch}
-            class:circle-btn--unsupported={!webSearchSupported}
-            type="button"
-            onclick={onWebSearchToggle}
-            disabled={!webSearchSupported}
-            title={!webSearchSupported ? $_("chat.messageInput.webSearchUnsupported") : effectiveWebSearch
-              ? $_("chat.messageInput.disableWebSearch")
-              : $_("chat.messageInput.enableWebSearch")}
-            aria-label={!webSearchSupported ? $_("chat.messageInput.webSearchUnsupported") : effectiveWebSearch
-              ? $_("chat.messageInput.disableWebSearch")
-              : $_("chat.messageInput.enableWebSearch")}
-            aria-pressed={effectiveWebSearch}
+          <span
+            class="circle-btn-wrap"
+            class:circle-btn-wrap--unsupported={!webSearchSupported}
+            title={!webSearchSupported ? $_("chat.messageInput.webSearchUnsupported") : undefined}
           >
-            <span class="circle-btn__icon">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <path d="M2 12h20" />
-                <path
-                  d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
-                />
-              </svg>
-              {#if !webSearchSupported}
-                <!-- Disabled badge (ENGG-543): a cross in the bottom-right
-                     corner makes "this model can't search the web" obvious. -->
-                <span class="circle-btn__badge" aria-hidden="true">
-                  <svg
-                    width="8"
-                    height="8"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="4"
-                    stroke-linecap="round"
-                  >
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                  </svg>
-                </span>
-              {/if}
-            </span>
-          </button>
+            <button
+              class="circle-btn"
+              class:circle-btn--active={effectiveWebSearch}
+              class:circle-btn--unsupported={!webSearchSupported}
+              type="button"
+              onclick={onWebSearchToggle}
+              disabled={!webSearchSupported}
+              title={webSearchSupported
+                ? effectiveWebSearch
+                  ? $_("chat.messageInput.disableWebSearch")
+                  : $_("chat.messageInput.enableWebSearch")
+                : undefined}
+              aria-label={!webSearchSupported ? $_("chat.messageInput.webSearchUnsupported") : effectiveWebSearch
+                ? $_("chat.messageInput.disableWebSearch")
+                : $_("chat.messageInput.enableWebSearch")}
+              aria-pressed={effectiveWebSearch}
+            >
+              <span class="circle-btn__icon">
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M2 12h20" />
+                  <path
+                    d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+                  />
+                </svg>
+                {#if !webSearchSupported}
+                  <!-- Disabled badge (ENGG-543): a cross in the bottom-right
+                       corner makes "this model can't search the web" obvious. -->
+                  <span class="circle-btn__badge" aria-hidden="true">
+                    <svg
+                      width="8"
+                      height="8"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="4"
+                      stroke-linecap="round"
+                    >
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                    </svg>
+                  </span>
+                {/if}
+              </span>
+            </button>
+          </span>
         </div>
 
         <!-- Center: Spacer -->
@@ -3497,8 +3531,24 @@ SPDX-License-Identifier: Apache-2.0
     box-shadow: inset 0 0 0 1px var(--gx-org-primary-500);
   }
 
+  .circle-btn-wrap {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .circle-btn-wrap--unsupported {
+    cursor: not-allowed;
+  }
+
+  .circle-btn-wrap--unsupported > .circle-btn:disabled {
+    pointer-events: none;
+    background: transparent;
+    opacity: 1;
+  }
+
   .circle-btn:disabled {
     cursor: not-allowed;
+    background: transparent;
   }
 
   .circle-btn__icon {

@@ -1810,7 +1810,7 @@
     "custom": {
       "cta": "사용자 지정 엔진 추가",
       "title": "사용자 지정 엔진 추가",
-      "subtitle": "OpenAI 호환 엔드포인트를 연결합니다",
+      "subtitle": "공급자 매니페스트를 검증하고 테스트한 뒤 활성화합니다",
       "submit": "엔진 추가",
       "adding": "추가하는 중…",
       "fields": {
@@ -1818,23 +1818,84 @@
         "nameHelper": "엔진 카드와 이 엔진이 표시되는 모든 곳에 사용됩니다.",
         "namePlaceholder": "예: 사내 vLLM 클러스터",
         "baseUrl": "기본 URL 재정의",
-        "baseUrlHelper": "Grengin이 공급자의 기본 URL 대신 호출할 엔드포인트입니다.",
-        "plugin": "플러그인 JSON",
-        "pluginHelper": "OpenAI 플러그인 스키마 형식의 공급자 설정, 모델 목록 및 라우팅 규칙입니다.",
+        "baseUrlHelper": "매니페스트의 baseUrl 대신 호출할 엔드포인트입니다(자체 호스팅 또는 지역별). 비워 두면 매니페스트의 값을 사용합니다.",
+        "plugin": "공급자 매니페스트",
+        "pluginHelper": "공급자 플러그인 매니페스트(JSON) — 기본 URL, 기능, 작업 및 매핑.",
         "compatible": "OpenAI 호환",
         "optional": "선택 사항",
-        "apiKeyHelper": "이 엔드포인트에 인증이 필요 없으면 비워 두세요."
+        "apiKeyHelper": "이 엔드포인트에 인증이 필요 없으면 비워 두세요.",
+        "apiKeyRequiredHelper": "이 매니페스트는 자격 증명 슬롯을 선언합니다 — 공급자 API 키를 입력하세요."
       },
       "errors": {
         "nameRequired": "이 엔진의 표시 이름을 입력하세요.",
         "baseUrlRequired": "이 엔진이 호출할 기본 URL을 입력하세요.",
         "baseUrlInvalid": "기본 URL은 http:// 또는 https://로 시작해야 합니다.",
         "pluginRequired": "이 엔진의 플러그인 JSON을 입력하세요.",
-        "pluginInvalid": "플러그인 JSON이 올바른 JSON 객체가 아닙니다."
+        "pluginInvalid": "플러그인 JSON이 올바른 JSON 객체가 아닙니다.",
+        "parseAt": "{line}행 {col}열에 잘못된 JSON이 있습니다.",
+        "apiKeyRequired": "이 매니페스트에는 API 키가 필요합니다 — 설치 전에 입력하세요."
       },
       "toasts": {
         "added": "{name}이(가) 추가되었습니다",
-        "failed": "사용자 지정 엔진을 추가하지 못했습니다"
+        "failed": "사용자 지정 엔진을 추가하지 못했습니다",
+        "installed": "{name}을(를) 설치했습니다 — 활성화하기 전에 테스트하세요.",
+        "enabled": "{name}이(가) 활성화되어 사용자에게 제공됩니다.",
+        "validateFailed": "매니페스트를 검증하지 못했습니다. 다시 시도하세요.",
+        "testFailed": "테스트를 실행하지 못했습니다. 다시 시도하세요.",
+        "enableFailed": "엔진을 활성화하지 못했습니다. 다시 시도하세요."
+      },
+      "format": "서식",
+      "validate": "검증",
+      "validating": "검증 중…",
+      "installDisabled": "설치(비활성)",
+      "installing": "설치 중…",
+      "testConnection": "연결 테스트",
+      "testAgain": "다시 테스트",
+      "testing": "테스트 중…",
+      "saveRetest": "저장 후 재테스트",
+      "enableNow": "지금 활성화",
+      "enabling": "활성화 중…",
+      "advanced": "고급 옵션",
+      "schemaHint": "필수: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
+      "destination": "대상",
+      "invalidTitle": "매니페스트 검증에 실패했습니다",
+      "whitelistLabel": "허용할 모델",
+      "whitelistHelper": "이 엔진이 제공할 모델과 기본 모델을 선택하세요.",
+      "setDefault": "기본으로 설정",
+      "defaultModel": "기본",
+      "allowInsecureHttp": "평문 http:// 허용(신뢰할 수 있는 로컬 테스트만)",
+      "allowPrivateNetwork": "사설 네트워크 허용(LAN, localhost)",
+      "allowWarning": "신뢰할 수 있는 대상에만 사용하세요. 프롬프트와 키가 암호화되지 않았거나 내부 연결로 전송됩니다.",
+      "steps": {
+        "label": "설정 단계",
+        "validate": "검증",
+        "install": "설치",
+        "test": "테스트",
+        "enable": "활성화"
+      },
+      "caps": {
+        "chat": "채팅",
+        "streaming": "스트리밍",
+        "tools": "도구",
+        "vision": "비전",
+        "reasoning": "추론",
+        "embeddings": "임베딩",
+        "imageGen": "이미지 생성",
+        "modelListing": "모델 목록"
+      },
+      "test": {
+        "okModels": "연결됨 — 공급자가 모델 {count}개를 반환했습니다.",
+        "okConfig": "구성을 확인했습니다.",
+        "okConfigHint": "이 매니페스트에는 모델 목록 작업이 없어 호출하지 않았습니다. 활성화 후 테스트 채팅을 해 보세요.",
+        "failed": "테스트를 통과하지 못했습니다.",
+        "suggest": {
+          "httpStatus": "공급자가 호출을 거부했습니다. 키, 엔드포인트, 계정 권한을 확인하세요.",
+          "transport": "호스트에 연결할 수 없습니다. URL, DNS, 방화벽을 확인하세요.",
+          "urlNotAllowed": "대상이 차단되었습니다 — 사설 네트워크, 옵트인 없는 평문 HTTP, 또는 호스트 밖으로의 리디렉션입니다.",
+          "responseMapping": "공급자의 응답이 매니페스트 매핑이 예상하지 않는 형식입니다.",
+          "billing": "공급자 측 결제 문제입니다 — 할당량 또는 결제를 확인하세요.",
+          "generic": "매니페스트, 엔드포인트, 키를 확인한 후 다시 테스트하세요."
+        }
       }
     },
     "noKeys": {

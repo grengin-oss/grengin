@@ -16,6 +16,7 @@ SPDX-License-Identifier: Apache-2.0
   import { toast } from "../../components/Toaster.svelte";
   import { ApiError } from "../../api/client.js";
   import { getAnalyticsOverview } from "../../api/admin/analytics.js";
+  import { getAIEngineModels } from "../../api/admin/AiEngines.js";
   import { getModels } from "../../api/models.js";
   import type { SpecialtyInfo, PriceTierInfo } from "../../api/models.js";
   import {
@@ -28,7 +29,13 @@ SPDX-License-Identifier: Apache-2.0
     providerIconSvg,
     providerIconUrl,
   } from "../../utils/providerIcon.js";
-  import type { AIEngine, AIEngineModel } from "../types.js";
+  import type {
+    AIEngine,
+    AIEngineModel,
+    PluginConfig,
+    PluginTestResponse,
+    PluginValidateResponse,
+  } from "../types.js";
   import {
     categoryForEngine,
     categoryOrder,
@@ -60,14 +67,25 @@ SPDX-License-Identifier: Apache-2.0
   /** Cards a ".bp-group" shows before its "+ Show N more". */
   const BROWSE_GROUP_PREVIEW = 3;
 
-  /** Seed for the "Add Custom Engine" dialog's Plugin JSON field. */
+  /**
+   * Seed for the "Add Custom Engine" dialog's manifest editor. A minimal
+   * `openai-compatible`-shaped manifest carrying the top-level keys the schema
+   * requires (doc 05, §1): manifestVersion, id, version, name, baseUrl,
+   * capabilities, operations.
+   */
   const DEFAULT_PLUGIN_JSON = `{
-  "provider": "openai-compatible",
-  "models": [
-    { "id": "llama-3-70b", "type": "text" }
-  ],
-  "headers": {
-    "Authorization": "Bearer {{api_key}}"
+  "manifestVersion": "1.0",
+  "id": "acme-llm",
+  "version": "1.0",
+  "name": "Acme LLM",
+  "baseUrl": "https://llm.example.com/v1/",
+  "capabilities": {
+    "chat": { "streaming": true, "tools": true, "vision": false, "reasoning": false },
+    "modelListing": true
+  },
+  "operations": {
+    "chat": { "method": "POST", "path": "chat/completions" },
+    "listModels": { "method": "GET", "path": "models" }
   }
 }`;
 
@@ -85,15 +103,124 @@ SPDX-License-Identifier: Apache-2.0
   /** Categories the reader expanded past their preview row. */
   let expandedGroups = $state<Record<string, boolean>>({});
 
-  // ---- "Add Custom Engine" dialog (.ace-modal) ----
+  // ---- "Add Custom Engine" dialog (.ace-modal) — the five-step plugin flow
+  //      from doc 05: Format → Validate → Install (disabled) → Test → Enable. ----
   let customForm = $state({
     display_name: "",
+    /** Optional endpoint override (plugin_config.baseUrlOverride). */
     base_url: "",
     plugin_json: DEFAULT_PLUGIN_JSON,
     api_key: "",
   });
   let customError = $state<string | null>(null);
   let customNameEl = $state<HTMLInputElement | null>(null);
+
+  // Advanced opt-ins that the validate/install payload carries.
+  let allowInsecureHttp = $state(false);
+  let allowPrivateNetwork = $state(false);
+  let showAdvanced = $state(false);
+
+  // Step 2 (Validate) — always a 200; `valid` drives the preview vs. error.
+  let validating = $state(false);
+  let validation = $state<PluginValidateResponse | null>(null);
+  /** The exact plugin_config that produced `validation` — install reuses it verbatim. */
+  let validatedConfig = $state<PluginConfig | null>(null);
+  let validateTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Preview-phase model whitelist (prefilled from the validated models).
+  let customWhitelist = $state<string[]>([]);
+  let customDefaultModel = $state<string | null>(null);
+
+  // Step 3 (Install) — the engine, installed disabled.
+  let installedEngineKey = $state<string | null>(null);
+
+  // Step 4 (Test) — the recorded key-status result.
+  let testing = $state(false);
+  let testResult = $state<PluginTestResponse | null>(null);
+
+  // Step 5 (Enable).
+  let enabling = $state(false);
+
+  const customWhitelistSet = $derived(new Set(customWhitelist));
+
+  /** True once the editor holds a parseable JSON object (gates Validate). */
+  const customJsonParses = $derived.by(() => {
+    try {
+      const parsed = JSON.parse(customForm.plugin_json);
+      return !!parsed && typeof parsed === "object" && !Array.isArray(parsed);
+    } catch {
+      return false;
+    }
+  });
+
+  /** Parse the editor text into a manifest object, or throw with line/column. */
+  function parseManifest(): Record<string, unknown> {
+    const parsed = JSON.parse(customForm.plugin_json);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("not an object");
+    }
+    return parsed as Record<string, unknown>;
+  }
+
+  /** The current editor state as a plugin_config payload (doc 05, §2/§3). */
+  function buildPluginConfig(): PluginConfig {
+    const baseUrl = customForm.base_url.trim();
+    return {
+      manifest: parseManifest(),
+      configuration: {},
+      baseUrlOverride: baseUrl ? baseUrl : null,
+      allowInsecureHttp,
+      allowPrivateNetwork,
+    };
+  }
+
+  /** Human label for a capability chip row from the validate response. */
+  const customCapabilityChips = $derived.by(() => {
+    const caps = validation?.capabilities;
+    if (!caps) return [] as string[];
+    const chips: string[] = [];
+    const chat = caps.chat;
+    if (chat && typeof chat === "object") {
+      chips.push($_("aiEngines.custom.caps.chat"));
+      if (chat.streaming) chips.push($_("aiEngines.custom.caps.streaming"));
+      if (chat.tools) chips.push($_("aiEngines.custom.caps.tools"));
+      if (chat.vision) chips.push($_("aiEngines.custom.caps.vision"));
+      if (chat.reasoning) chips.push($_("aiEngines.custom.caps.reasoning"));
+    }
+    if (caps.embeddings) chips.push($_("aiEngines.custom.caps.embeddings"));
+    if (caps.imageGeneration) chips.push($_("aiEngines.custom.caps.imageGen"));
+    if (caps.modelListing) chips.push($_("aiEngines.custom.caps.modelListing"));
+    return chips;
+  });
+
+  /**
+   * Progress across the four flow actions: 0 before a valid manifest, 1 once
+   * valid (ready to install), 2 once installed (ready to test), 3 once the test
+   * passes (ready to enable).
+   */
+  const customStepIndex = $derived(
+    installedEngineKey
+      ? testResult?.valid
+        ? 3
+        : 2
+      : validation?.valid
+        ? 1
+        : 0,
+  );
+
+  /** Ask for the key only when the manifest declares a credential slot. */
+  const showCustomKeyField = $derived(
+    validation?.credential_required === true ||
+      (!!installedEngineKey && validation?.credential_required !== false),
+  );
+
+  /** The model rows the whitelist offers — validated models, else live ids. */
+  const customModelOptions = $derived.by(() => {
+    if (validation?.models?.length) {
+      return validation.models.map((m) => ({ id: m.key, name: m.name }));
+    }
+    return customWhitelist.map((id) => ({ id, name: id }));
+  });
   /** Requests per engine key over the last 7 days. Empty until analytics loads. */
   let weeklyRequests = $state<Record<string, number>>({});
   /**
@@ -776,8 +903,20 @@ SPDX-License-Identifier: Apache-2.0
     openConnect(engine);
   }
 
-  // ===== "Add Custom Engine" (.ace-modal) =====
-  function openCustom() {
+  // ===== "Add Custom Engine" (.ace-modal) — the five-step plugin flow =====
+  // Set while an installed engine has unsaved manifest/key edits (post-install).
+  let customDirty = $state(false);
+
+  /** Any custom-flow request in flight — disables the footer actions. */
+  const customBusy = $derived(
+    validating || store.creating || testing || enabling,
+  );
+
+  function resetCustomFlow() {
+    if (validateTimer) {
+      clearTimeout(validateTimer);
+      validateTimer = null;
+    }
     customForm = {
       display_name: "",
       base_url: "",
@@ -785,76 +924,311 @@ SPDX-License-Identifier: Apache-2.0
       api_key: "",
     };
     customError = null;
+    allowInsecureHttp = false;
+    allowPrivateNetwork = false;
+    showAdvanced = false;
+    validating = false;
+    validation = null;
+    validatedConfig = null;
+    customWhitelist = [];
+    customDefaultModel = null;
+    installedEngineKey = null;
+    testing = false;
+    testResult = null;
+    enabling = false;
+    customDirty = false;
+  }
+
+  function openCustom() {
+    resetCustomFlow();
     store.openCustomModal();
+    // Fetch the manifest schema once and cache it for the session (doc 05, §1).
+    void store.fetchPluginSchema();
     tick().then(() => customNameEl?.focus());
   }
 
   function closeCustom() {
-    customError = null;
+    resetCustomFlow();
     store.closeCustomModal();
   }
 
-  async function handleCustomSubmit() {
-    customError = null;
-
-    const displayName = customForm.display_name.trim();
-    const baseUrl = customForm.base_url.trim();
-    const pluginJson = customForm.plugin_json.trim();
-    const apiKey = customForm.api_key.trim();
-
-    if (!displayName) {
-      customError = $_("aiEngines.custom.errors.nameRequired");
-      return;
-    }
-    if (!baseUrl) {
-      customError = $_("aiEngines.custom.errors.baseUrlRequired");
-      return;
-    }
-    if (!/^https?:\/\//i.test(baseUrl)) {
-      customError = $_("aiEngines.custom.errors.baseUrlInvalid");
-      return;
-    }
-    if (!pluginJson) {
-      customError = $_("aiEngines.custom.errors.pluginRequired");
-      return;
-    }
-
-    let manifest: Record<string, unknown>;
-    try {
-      const parsed = JSON.parse(pluginJson);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("not an object");
+  /** Line/column of a JSON parse error, from the thrown message's position. */
+  function jsonParseErrorLocation(
+    text: string,
+    err: unknown,
+  ): { line: number; col: number } | null {
+    const msg = err instanceof Error ? err.message : String(err);
+    const m = /position\s+(\d+)/i.exec(msg);
+    if (!m) return null;
+    const pos = Number(m[1]);
+    let line = 1;
+    let col = 1;
+    for (let i = 0; i < pos && i < text.length; i++) {
+      if (text[i] === "\n") {
+        line += 1;
+        col = 1;
+      } else {
+        col += 1;
       }
-      manifest = parsed as Record<string, unknown>;
+    }
+    return { line, col };
+  }
+
+  /** Step 1 "Format": pretty-print the manifest; on a parse error, point at it. */
+  function formatManifest() {
+    customError = null;
+    try {
+      const parsed = JSON.parse(customForm.plugin_json);
+      customForm.plugin_json = JSON.stringify(parsed, null, 2);
+    } catch (err) {
+      const loc = jsonParseErrorLocation(customForm.plugin_json, err);
+      customError = loc
+        ? $_("aiEngines.custom.errors.parseAt", {
+            values: { line: loc.line, col: loc.col },
+          })
+        : $_("aiEngines.custom.errors.pluginInvalid");
+    }
+  }
+
+  /** Prefill the model whitelist from the validated models (doc 05, §3). */
+  function applyValidationPrefill(result: PluginValidateResponse) {
+    const ids = result.models.map((m) => m.key);
+    customWhitelist = ids;
+    customDefaultModel = ids[0] ?? null;
+  }
+
+  /** Step 2 "Validate" — server-side check + compile; always a 200 body. */
+  async function runValidate() {
+    if (validateTimer) {
+      clearTimeout(validateTimer);
+      validateTimer = null;
+    }
+    customError = null;
+    if (!customJsonParses) {
+      customError = $_("aiEngines.custom.errors.pluginInvalid");
+      return;
+    }
+    let config: PluginConfig;
+    try {
+      config = buildPluginConfig();
     } catch {
       customError = $_("aiEngines.custom.errors.pluginInvalid");
       return;
     }
-
+    validating = true;
     try {
-      // The API expects the plugin JSON as `plugin_config.manifest` and the
-      // endpoint as `plugin_config.baseUrlOverride`; a top-level `base_url` is
-      // rejected as an unknown field.
-      await store.createEngine({
+      const result = await store.validatePlugin(config);
+      validation = result;
+      if (result.valid) {
+        validatedConfig = config;
+        if (!customForm.display_name.trim() && result.name) {
+          customForm.display_name = result.name;
+        }
+        applyValidationPrefill(result);
+      } else {
+        validatedConfig = null;
+      }
+    } catch (err: any) {
+      validation = null;
+      validatedConfig = null;
+      customError =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message || $_("aiEngines.custom.toasts.validateFailed");
+    } finally {
+      validating = false;
+    }
+  }
+
+  /** Re-validate 500 ms after the last edit, once the JSON parses (doc 05, §2). */
+  function scheduleAutoValidate() {
+    if (validateTimer) clearTimeout(validateTimer);
+    if (!customJsonParses) return;
+    validateTimer = setTimeout(() => {
+      void runValidate();
+    }, 500);
+  }
+
+  /** Editing the manifest voids the prior validation (stay in the editor). */
+  function onManifestInput() {
+    validation = null;
+    validatedConfig = null;
+    customError = null;
+    if (installedEngineKey) customDirty = true;
+    scheduleAutoValidate();
+  }
+
+  /** The endpoint override and the two allow-toggles also feed validate. */
+  function onConfigOptionChange() {
+    validation = null;
+    validatedConfig = null;
+    if (installedEngineKey) customDirty = true;
+    scheduleAutoValidate();
+  }
+
+  function toggleCustomModel(id: string) {
+    const index = customWhitelist.indexOf(id);
+    if (index > -1) {
+      const next = customWhitelist.filter((m) => m !== id);
+      customWhitelist = next;
+      if (customDefaultModel === id) customDefaultModel = next[0] ?? null;
+    } else {
+      customWhitelist = [...customWhitelist, id];
+      if (!customDefaultModel) customDefaultModel = id;
+    }
+  }
+
+  /** Step 3 "Install": save the engine disabled, with the validated config. */
+  async function installEngine() {
+    if (!validation?.valid || !validatedConfig) return;
+    customError = null;
+    const displayName = customForm.display_name.trim() || validation.name || "";
+    if (!displayName) {
+      customError = $_("aiEngines.custom.errors.nameRequired");
+      return;
+    }
+    const apiKey = customForm.api_key.trim();
+    if (validation.credential_required && !apiKey) {
+      customError = $_("aiEngines.custom.errors.apiKeyRequired");
+      return;
+    }
+    try {
+      const engine = await store.createEngine({
         display_name: displayName,
-        plugin_config: {
-          manifest,
-          baseUrlOverride: baseUrl,
-        },
-        ...(apiKey ? { api_key: apiKey } : {}),
+        is_enabled: false,
+        whitelisted_models: customWhitelist,
+        default_model: customDefaultModel,
+        // Send exactly the plugin_config that was validated (doc 05, §3).
+        plugin_config: validatedConfig,
+        ...(validation.credential_required && apiKey ? { api_key: apiKey } : {}),
       });
+      installedEngineKey = engine.engine_key;
+      testResult = null;
+      customDirty = false;
       toast.success(
-        $_("aiEngines.custom.toasts.added", {
+        $_("aiEngines.custom.toasts.installed", {
           values: { name: displayName },
+        }),
+      );
+    } catch (err: any) {
+      customError =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message || $_("aiEngines.custom.toasts.failed");
+    }
+  }
+
+  /** Step 4 "Test": call the provider with the saved key and endpoint. */
+  async function runTest() {
+    if (!installedEngineKey) return;
+    customError = null;
+    testing = true;
+    try {
+      const result = await store.testEngine(installedEngineKey);
+      testResult = result;
+      // Live model listing: the manifest carried no static models, so fill the
+      // whitelist from the engine's models now (doc 05, §3/§4).
+      if (
+        result.valid &&
+        result.mode === "model_list" &&
+        customWhitelist.length === 0
+      ) {
+        try {
+          const models = await getAIEngineModels(installedEngineKey);
+          const ids = models.models.map((m) => m.model_id);
+          if (ids.length) {
+            customWhitelist = ids;
+            const def =
+              customDefaultModel && ids.includes(customDefaultModel)
+                ? customDefaultModel
+                : ids[0];
+            customDefaultModel = def;
+            await store.updateEngine(installedEngineKey, {
+              whitelisted_models: ids,
+              default_model: def,
+            });
+          }
+        } catch {
+          /* Leave the whitelist empty; the admin can set it from Configure. */
+        }
+      }
+    } catch (err: any) {
+      testResult = null;
+      customError =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message || $_("aiEngines.custom.toasts.testFailed");
+    } finally {
+      testing = false;
+    }
+  }
+
+  /** Re-validate, persist the edited config/key, then re-test (doc 05 flow). */
+  async function saveEditsAndRetest() {
+    if (!installedEngineKey) return;
+    await runValidate();
+    if (!validation?.valid || !validatedConfig) return;
+    const apiKey = customForm.api_key.trim();
+    customError = null;
+    try {
+      await store.updateCustomEngine(installedEngineKey, {
+        plugin_config: validatedConfig,
+        ...(validation.credential_required && apiKey ? { api_key: apiKey } : {}),
+      });
+      customDirty = false;
+      await runTest();
+    } catch (err: any) {
+      customError =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message || $_("aiEngines.custom.toasts.failed");
+    }
+  }
+
+  /** Step 5 "Enable": make the engine available to users. */
+  async function enableNow() {
+    if (!installedEngineKey) return;
+    customError = null;
+    enabling = true;
+    try {
+      await store.enableEngine(installedEngineKey);
+      toast.success(
+        $_("aiEngines.custom.toasts.enabled", {
+          values: {
+            name:
+              customForm.display_name.trim() ||
+              validation?.name ||
+              installedEngineKey,
+          },
         }),
       );
       closeCustom();
     } catch (err: any) {
-      const errorMessage =
+      customError =
         err instanceof ApiError
           ? getLocalizedError(err, "description", $_)
-          : err?.message;
-      customError = errorMessage || $_("aiEngines.custom.toasts.failed");
+          : err?.message || $_("aiEngines.custom.toasts.enableFailed");
+    } finally {
+      enabling = false;
+    }
+  }
+
+  /** Map a test `error_class` to a localized suggestion (doc 05, §4). */
+  function testSuggestionKey(cls: string | null | undefined): string {
+    switch (cls) {
+      case "http_status":
+        return "aiEngines.custom.test.suggest.httpStatus";
+      case "transport":
+        return "aiEngines.custom.test.suggest.transport";
+      case "url_not_allowed":
+        return "aiEngines.custom.test.suggest.urlNotAllowed";
+      case "response_mapping":
+        return "aiEngines.custom.test.suggest.responseMapping";
+      case "quota_exhausted":
+      case "payment_required":
+        return "aiEngines.custom.test.suggest.billing";
+      default:
+        return "aiEngines.custom.test.suggest.generic";
     }
   }
 
@@ -2469,6 +2843,23 @@ SPDX-License-Identifier: Apache-2.0
   {/snippet}
 
   {#snippet children()}
+    <!-- Progress across the four flow actions (doc 05 suggested modal flow). -->
+    <ol class="ace-stepper" aria-label={$_("aiEngines.custom.steps.label")}>
+      {#each ["validate", "install", "test", "enable"] as stepKey, i (stepKey)}
+        <li
+          class="ace-step"
+          class:ace-step--active={customStepIndex === i}
+          class:ace-step--done={customStepIndex > i}
+          aria-current={customStepIndex === i ? "step" : undefined}
+        >
+          <span class="ace-step-dot">{i + 1}</span>
+          <span class="ace-step-label">
+            {$_(`aiEngines.custom.steps.${stepKey}`)}
+          </span>
+        </li>
+      {/each}
+    </ol>
+
     <div class="ace-field">
       <div class="ace-label-row">
         <label class="ace-label" for="ai-engine-custom-name">
@@ -2492,29 +2883,7 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </div>
 
-    <div class="ace-field">
-      <div class="ace-label-row">
-        <label class="ace-label" for="ai-engine-custom-url">
-          {$_("aiEngines.custom.fields.baseUrl")}
-        </label>
-        <span class="ace-required" aria-hidden="true">*</span>
-      </div>
-      <span class="ace-helper" id="ai-engine-custom-url-hint">
-        {$_("aiEngines.custom.fields.baseUrlHelper")}
-      </span>
-      <div class="ace-input">
-        <input
-          id="ai-engine-custom-url"
-          type="url"
-          required
-          spellcheck="false"
-          bind:value={customForm.base_url}
-          aria-describedby="ai-engine-custom-url-hint"
-          placeholder="https://api.your-host.com/v1"
-        />
-      </div>
-    </div>
-
+    <!-- Manifest editor + Format (step 1) and Validate (step 2) controls. -->
     <div class="ace-field">
       <div class="ace-label-row">
         <label class="ace-label" for="ai-engine-custom-plugin">
@@ -2524,43 +2893,249 @@ SPDX-License-Identifier: Apache-2.0
         <span class="ace-compat-badge">
           {$_("aiEngines.custom.fields.compatible")}
         </span>
+        <div class="ace-toolbar">
+          <button
+            class="ace-tool-btn"
+            type="button"
+            onclick={formatManifest}
+            disabled={customBusy}
+          >
+            {$_("aiEngines.custom.format")}
+          </button>
+          <button
+            class="ace-tool-btn"
+            type="button"
+            onclick={runValidate}
+            disabled={customBusy || !customJsonParses}
+          >
+            {validating
+              ? $_("aiEngines.custom.validating")
+              : $_("aiEngines.custom.validate")}
+          </button>
+        </div>
       </div>
       <span class="ace-helper" id="ai-engine-custom-plugin-hint">
         {$_("aiEngines.custom.fields.pluginHelper")}
       </span>
+      {#if store.pluginSchema}
+        <span class="ace-schema-hint">
+          {$_("aiEngines.custom.schemaHint")}
+        </span>
+      {/if}
       <div class="ace-json">
         <textarea
           id="ai-engine-custom-plugin"
           spellcheck="false"
           bind:value={customForm.plugin_json}
+          oninput={onManifestInput}
           aria-describedby="ai-engine-custom-plugin-hint"></textarea>
       </div>
     </div>
 
-    <div class="ace-field">
-      <div class="ace-label-row">
-        <label class="ace-label" for="ai-engine-custom-key">
-          {$_("aiEngines.apiKey.title")}
-        </label>
-        <span class="ace-optional"
-          >{$_("aiEngines.custom.fields.optional")}</span
+    <!-- Endpoint override + the two transport opt-ins (doc 05, §2). -->
+    <div class="ace-advanced">
+      <button
+        class="ace-advanced-toggle"
+        type="button"
+        aria-expanded={showAdvanced}
+        onclick={() => (showAdvanced = !showAdvanced)}
+      >
+        <svg
+          class="ace-advanced-caret"
+          class:ace-advanced-caret--open={showAdvanced}
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          aria-hidden="true"
         >
-      </div>
-      <span class="ace-helper" id="ai-engine-custom-key-hint">
-        {$_("aiEngines.custom.fields.apiKeyHelper")}
-      </span>
-      <div class="ace-input">
-        <input
-          id="ai-engine-custom-key"
-          type="password"
-          autocomplete="off"
-          spellcheck="false"
-          bind:value={customForm.api_key}
-          aria-describedby="ai-engine-custom-key-hint"
-          placeholder="sk-••••••••••••••••"
-        />
-      </div>
+          <path d="m4 2 4 4-4 4" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        {$_("aiEngines.custom.advanced")}
+      </button>
+      {#if showAdvanced}
+        <div class="ace-advanced-body">
+          <div class="ace-field">
+            <div class="ace-label-row">
+              <label class="ace-label" for="ai-engine-custom-url">
+                {$_("aiEngines.custom.fields.baseUrl")}
+              </label>
+              <span class="ace-optional">
+                {$_("aiEngines.custom.fields.optional")}
+              </span>
+            </div>
+            <span class="ace-helper" id="ai-engine-custom-url-hint">
+              {$_("aiEngines.custom.fields.baseUrlHelper")}
+            </span>
+            <div class="ace-input">
+              <input
+                id="ai-engine-custom-url"
+                type="url"
+                spellcheck="false"
+                bind:value={customForm.base_url}
+                oninput={onConfigOptionChange}
+                aria-describedby="ai-engine-custom-url-hint"
+                placeholder="https://api.your-host.com/v1"
+              />
+            </div>
+          </div>
+
+          <label class="ace-check">
+            <input
+              type="checkbox"
+              bind:checked={allowInsecureHttp}
+              onchange={onConfigOptionChange}
+            />
+            <span>{$_("aiEngines.custom.allowInsecureHttp")}</span>
+          </label>
+          <label class="ace-check">
+            <input
+              type="checkbox"
+              bind:checked={allowPrivateNetwork}
+              onchange={onConfigOptionChange}
+            />
+            <span>{$_("aiEngines.custom.allowPrivateNetwork")}</span>
+          </label>
+          {#if allowInsecureHttp || allowPrivateNetwork}
+            <p class="ace-warn" role="note">
+              {$_("aiEngines.custom.allowWarning")}
+            </p>
+          {/if}
+        </div>
+      {/if}
     </div>
+
+    <!-- Step 2 result: the developer error, or the valid preview (doc 05, §2). -->
+    {#if validation && !validation.valid && validation.error}
+      <div class="ace-valbox ace-valbox--error" role="alert">
+        <span class="ace-valbox-title">
+          {$_("aiEngines.custom.invalidTitle")}
+        </span>
+        <code class="ace-valbox-msg">{validation.error}</code>
+      </div>
+    {/if}
+
+    {#if validation?.valid}
+      <div class="ace-preview">
+        <div class="ace-preview-head">
+          <span class="ace-preview-name">{validation.name}</span>
+          <span class="ace-preview-meta">
+            {validation.engine_key} · v{validation.version}
+          </span>
+        </div>
+        <div class="ace-preview-row">
+          <span class="ace-preview-k">
+            {$_("aiEngines.custom.destination")}
+          </span>
+          <code class="ace-destination">{validation.destination}</code>
+        </div>
+        {#if customCapabilityChips.length}
+          <div class="ace-chips">
+            {#each customCapabilityChips as chip (chip)}
+              <span class="ace-chip">{chip}</span>
+            {/each}
+          </div>
+        {/if}
+      </div>
+
+      {#if showCustomKeyField}
+        <div class="ace-field">
+          <div class="ace-label-row">
+            <label class="ace-label" for="ai-engine-custom-key">
+              {$_("aiEngines.apiKey.title")}
+            </label>
+            <span class="ace-required" aria-hidden="true">*</span>
+          </div>
+          <span class="ace-helper" id="ai-engine-custom-key-hint">
+            {$_("aiEngines.custom.fields.apiKeyRequiredHelper")}
+          </span>
+          <div class="ace-input">
+            <input
+              id="ai-engine-custom-key"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              bind:value={customForm.api_key}
+              oninput={() => {
+                if (installedEngineKey) customDirty = true;
+              }}
+              aria-describedby="ai-engine-custom-key-hint"
+              placeholder="sk-••••••••••••••••"
+            />
+          </div>
+        </div>
+      {/if}
+
+      {#if customModelOptions.length}
+        <div class="ace-field">
+          <div class="ace-label-row">
+            <label class="ace-label" for="ai-engine-custom-models">
+              {$_("aiEngines.custom.whitelistLabel")}
+            </label>
+          </div>
+          <span class="ace-helper">
+            {$_("aiEngines.custom.whitelistHelper")}
+          </span>
+          <ul class="ace-models" id="ai-engine-custom-models">
+            {#each customModelOptions as model (model.id)}
+              <li class="ace-model">
+                <label class="ace-check">
+                  <input
+                    type="checkbox"
+                    checked={customWhitelistSet.has(model.id)}
+                    onchange={() => toggleCustomModel(model.id)}
+                  />
+                  <span class="ace-model-name">{model.name}</span>
+                </label>
+                <button
+                  class="ace-default-btn"
+                  class:ace-default-btn--on={customDefaultModel === model.id}
+                  type="button"
+                  disabled={!customWhitelistSet.has(model.id)}
+                  onclick={() => (customDefaultModel = model.id)}
+                >
+                  {customDefaultModel === model.id
+                    ? $_("aiEngines.custom.defaultModel")
+                    : $_("aiEngines.custom.setDefault")}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
+    {/if}
+
+    <!-- Step 4 result (doc 05, §4). -->
+    {#if installedEngineKey && testResult}
+      <div
+        class="ace-test"
+        class:ace-test--ok={testResult.valid}
+        class:ace-test--fail={!testResult.valid}
+        role="status"
+      >
+        {#if testResult.valid && testResult.mode === "model_list"}
+          <span class="ace-test-title">
+            {$_("aiEngines.custom.test.okModels", {
+              values: { count: testResult.models_available ?? 0 },
+            })}
+          </span>
+        {:else if testResult.valid}
+          <span class="ace-test-title">
+            {$_("aiEngines.custom.test.okConfig")}
+          </span>
+          <span class="ace-test-sub">
+            {$_("aiEngines.custom.test.okConfigHint")}
+          </span>
+        {:else}
+          <span class="ace-test-title">
+            {$_("aiEngines.custom.test.failed")}
+          </span>
+          <span class="ace-test-sub">
+            {$_(testSuggestionKey(testResult.error_class))}
+          </span>
+        {/if}
+      </div>
+    {/if}
 
     {#if customError}
       <p class="ace-error" role="alert">{customError}</p>
@@ -2572,20 +3147,70 @@ SPDX-License-Identifier: Apache-2.0
       class="ace-cancel-btn"
       type="button"
       onclick={closeCustom}
-      disabled={store.creating}
+      disabled={customBusy}
     >
       {$_("common.cancel")}
     </button>
-    <button
-      class="ace-submit-btn"
-      type="button"
-      onclick={handleCustomSubmit}
-      disabled={store.creating}
-    >
-      {store.creating
-        ? $_("aiEngines.custom.adding")
-        : $_("aiEngines.custom.submit")}
-    </button>
+    {#if installedEngineKey}
+      {#if customDirty}
+        <button
+          class="ace-submit-btn"
+          type="button"
+          onclick={saveEditsAndRetest}
+          disabled={customBusy || !customJsonParses}
+        >
+          {validating || testing
+            ? $_("aiEngines.custom.testing")
+            : $_("aiEngines.custom.saveRetest")}
+        </button>
+      {:else if testResult?.valid}
+        <button
+          class="ace-submit-btn"
+          type="button"
+          onclick={enableNow}
+          disabled={customBusy}
+        >
+          {enabling
+            ? $_("aiEngines.custom.enabling")
+            : $_("aiEngines.custom.enableNow")}
+        </button>
+      {:else}
+        <button
+          class="ace-submit-btn"
+          type="button"
+          onclick={runTest}
+          disabled={customBusy}
+        >
+          {testing
+            ? $_("aiEngines.custom.testing")
+            : testResult
+              ? $_("aiEngines.custom.testAgain")
+              : $_("aiEngines.custom.testConnection")}
+        </button>
+      {/if}
+    {:else if validation?.valid}
+      <button
+        class="ace-submit-btn"
+        type="button"
+        onclick={installEngine}
+        disabled={customBusy}
+      >
+        {store.creating
+          ? $_("aiEngines.custom.installing")
+          : $_("aiEngines.custom.installDisabled")}
+      </button>
+    {:else}
+      <button
+        class="ace-submit-btn"
+        type="button"
+        onclick={runValidate}
+        disabled={customBusy || !customJsonParses}
+      >
+        {validating
+          ? $_("aiEngines.custom.validating")
+          : $_("aiEngines.custom.validate")}
+      </button>
+    {/if}
   {/snippet}
 </Modal>
 
@@ -4861,6 +5486,362 @@ SPDX-License-Identifier: Apache-2.0
   .ace-submit-btn:focus-visible {
     outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 2px;
+  }
+
+  .ace-cancel-btn:disabled,
+  .ace-submit-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* ===== Custom-engine five-step flow (doc 05) ===== */
+
+  /* Stepper across Validate → Install → Test → Enable. */
+  .ace-stepper {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ace-step {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .ace-step-dot {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gx-page);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--gx-an-sub);
+  }
+
+  .ace-step-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gx-an-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ace-step--active .ace-step-dot {
+    background: var(--gx-org-primary-500);
+    box-shadow: none;
+    color: #fff;
+  }
+
+  .ace-step--active .ace-step-label {
+    color: var(--gx-slate-900);
+    font-weight: 600;
+  }
+
+  .ace-step--done .ace-step-dot {
+    background: color-mix(in oklch, var(--gx-org-primary-500) 16%, var(--gx-card));
+    box-shadow: none;
+    color: var(--gx-org-primary-500);
+  }
+
+  /* Editor toolbar: Format + Validate sit at the end of the label row. */
+  .ace-toolbar {
+    margin-inline-start: auto;
+    display: flex;
+    gap: 8px;
+  }
+
+  .ace-tool-btn {
+    height: 26px;
+    border-radius: 7px;
+    padding: 0 10px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--gx-an-sub);
+    transition: background-color 120ms ease;
+  }
+
+  .ace-tool-btn:hover:not(:disabled) {
+    background: var(--gx-page);
+    color: var(--gx-slate-900);
+  }
+
+  .ace-tool-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ace-tool-btn:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+  }
+
+  .ace-schema-hint {
+    font-size: 11.5px;
+    color: var(--gx-an-sub);
+  }
+
+  /* Advanced disclosure (endpoint override + transport opt-ins). */
+  .ace-advanced {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ace-advanced-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-an-sub);
+  }
+
+  .ace-advanced-toggle:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .ace-advanced-caret {
+    transition: transform 120ms ease;
+  }
+
+  .ace-advanced-caret--open {
+    transform: rotate(90deg);
+  }
+
+  .ace-advanced-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* A labelled checkbox row, reused by the opt-ins and the model whitelist. */
+  .ace-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--gx-slate-900);
+    cursor: pointer;
+  }
+
+  .ace-check input {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--gx-org-primary-500);
+  }
+
+  .ace-warn {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--gx-ae-warn, #b76e00);
+  }
+
+  /* Step 2 result: invalid error box (monospace), then the valid preview. */
+  .ace-valbox {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .ace-valbox--error {
+    background: color-mix(in oklch, var(--gx-ae-bad) 8%, var(--gx-card));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklch, var(--gx-ae-bad) 32%, transparent);
+  }
+
+  .ace-valbox-title {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-ae-bad);
+  }
+
+  .ace-valbox-msg {
+    font-family: var(--gx-font-mono, "IBM Plex Mono", ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--gx-slate-900);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .ace-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: 12px;
+    padding: 16px;
+    background: color-mix(in oklch, var(--gx-org-primary-500) 5%, var(--gx-card));
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+  }
+
+  .ace-preview-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .ace-preview-name {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--gx-slate-900);
+  }
+
+  .ace-preview-meta {
+    font-size: 12px;
+    color: var(--gx-an-sub);
+    font-family: var(--gx-font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  }
+
+  .ace-preview-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ace-preview-k {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--gx-an-sub);
+  }
+
+  .ace-destination {
+    font-family: var(--gx-font-mono, "IBM Plex Mono", ui-monospace, monospace);
+    font-size: 12.5px;
+    color: var(--gx-slate-900);
+    word-break: break-all;
+  }
+
+  .ace-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ace-chip {
+    border-radius: 999px;
+    padding: 3px 10px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--gx-an-sub);
+  }
+
+  /* Model whitelist. */
+  .ace-models {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    overflow: hidden;
+  }
+
+  .ace-model {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    background: var(--gx-card);
+  }
+
+  .ace-model + .ace-model {
+    box-shadow: inset 0 1px 0 var(--gx-hair);
+  }
+
+  .ace-model-name {
+    font-size: 13px;
+    color: var(--gx-slate-900);
+  }
+
+  .ace-default-btn {
+    height: 24px;
+    border-radius: 999px;
+    padding: 0 10px;
+    background: var(--gx-page);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gx-an-sub);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 120ms ease;
+  }
+
+  .ace-default-btn--on {
+    background: var(--gx-org-primary-500);
+    box-shadow: none;
+    color: #fff;
+  }
+
+  .ace-default-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ace-default-btn:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+  }
+
+  /* Step 4 result banner. */
+  .ace-test {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .ace-test--ok {
+    background: color-mix(in oklch, var(--gx-ae-good, #1a8f5a) 9%, var(--gx-card));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklch, var(--gx-ae-good, #1a8f5a) 30%, transparent);
+  }
+
+  .ace-test--fail {
+    background: color-mix(in oklch, var(--gx-ae-bad) 8%, var(--gx-card));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklch, var(--gx-ae-bad) 30%, transparent);
+  }
+
+  .ace-test-title {
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-slate-900);
+  }
+
+  .ace-test-sub {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--gx-an-sub);
   }
 
   /* ---------------- responsive ---------------- */

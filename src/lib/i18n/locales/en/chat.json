@@ -134,7 +134,7 @@
       "imageGenSubtitle": "Pick a model to generate or edit images",
       "imageModeBanner": "Image mode active",
       "exitImageMode": "Exit image mode",
-      "webSearchUnsupported": "This model can't search the web",
+      "webSearchUnsupported": "This model does not support web search.",
       "retiredModel": "Model {old} is no longer offered; switched to {model}.",
       "fileTypeNotAllowed": "{name} isn't an allowed file type",
       "tooManyFiles": "You can attach at most {max} files",

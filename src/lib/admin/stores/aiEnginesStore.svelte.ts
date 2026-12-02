@@ -7,6 +7,9 @@ import type {
   AIEngineModels,
   Branding,
   CustomAIEngineCreate,
+  PluginConfig,
+  PluginTestResponse,
+  PluginValidateResponse,
 } from '../types.js';
 import {
   getAIEngines,
@@ -17,6 +20,9 @@ import {
   getAIEngineModels,
   deleteAIEngineKey,
   createCustomAIEngine,
+  getAIEnginePluginSchema,
+  validateAIEnginePlugin,
+  testAIEngine,
 } from '../../api/admin/AiEngines.js';
 import { getBranding, updateBranding } from '../../api/admin/branding.js';
 import {
@@ -51,6 +57,12 @@ function createAIEnginesStore() {
   let showCustomModal = $state(false);
   let creating = $state(false);
   let selectedEngine = $state<AIEngine | null>(null);
+
+  // Custom-engine plugin flow (doc 05). The manifest JSON Schema is fetched
+  // once and cached for the session — it changes only with a backend release.
+  let pluginSchema = $state<Record<string, unknown> | null>(null);
+  let pluginSchemaLoading = $state(false);
+  let pluginSchemaPromise: Promise<Record<string, unknown> | null> | null = null;
 
   // Models state
   let availableModels = $state<AIEngineModels | null>(null);
@@ -264,6 +276,65 @@ function createAIEnginesStore() {
     } finally {
       creating = false;
     }
+  }
+
+  /**
+   * Fetch the manifest JSON Schema once and cache it for the session (doc 05,
+   * §1). Concurrent callers share the one in-flight request; a failure is
+   * swallowed to null so the editor still works without schema hints.
+   */
+  async function fetchPluginSchema(): Promise<Record<string, unknown> | null> {
+    if (pluginSchema) return pluginSchema;
+    if (pluginSchemaPromise) return pluginSchemaPromise;
+    pluginSchemaLoading = true;
+    pluginSchemaPromise = getAIEnginePluginSchema()
+      .then((schema) => {
+        pluginSchema = schema;
+        return schema;
+      })
+      .catch(() => null)
+      .finally(() => {
+        pluginSchemaLoading = false;
+        pluginSchemaPromise = null;
+      });
+    return pluginSchemaPromise;
+  }
+
+  /**
+   * Validate (and compile) a plugin config server-side without saving or
+   * contacting the provider (doc 05, §2). Always resolves with the body — the
+   * endpoint returns 200 whether the manifest is valid or not.
+   */
+  async function validatePlugin(
+    config: PluginConfig,
+  ): Promise<PluginValidateResponse> {
+    return validateAIEnginePlugin(config);
+  }
+
+  /** Call the provider with the saved key and endpoint (doc 05, §4). */
+  async function testEngine(engineKey: string): Promise<PluginTestResponse> {
+    return testAIEngine(engineKey);
+  }
+
+  /** Enable an installed engine (doc 05, §5), then refresh the list. */
+  async function enableEngine(engineKey: string): Promise<AIEngine> {
+    const engine = await updateAIEngine(engineKey, { is_enabled: true });
+    await fetch();
+    return engine;
+  }
+
+  /**
+   * Update an installed custom engine's plugin config and/or key so it can be
+   * re-tested after a failing test (doc 05, suggested modal flow). Refreshes
+   * the list on success.
+   */
+  async function updateCustomEngine(
+    engineKey: string,
+    data: { plugin_config?: PluginConfig; api_key?: string },
+  ): Promise<AIEngine> {
+    const engine = await updateAIEngine(engineKey, data);
+    await fetch();
+    return engine;
   }
 
   function closeConfigModal() {
@@ -536,6 +607,12 @@ function createAIEnginesStore() {
     get creating() {
       return creating;
     },
+    get pluginSchema() {
+      return pluginSchema;
+    },
+    get pluginSchemaLoading() {
+      return pluginSchemaLoading;
+    },
     get selectedEngine() {
       return selectedEngine;
     },
@@ -618,6 +695,11 @@ function createAIEnginesStore() {
     openCustomModal,
     closeCustomModal,
     createEngine,
+    fetchPluginSchema,
+    validatePlugin,
+    testEngine,
+    enableEngine,
+    updateCustomEngine,
     refreshSelectedEngine,
     loadModelsForSelected,
     updateEngine,

@@ -95,18 +95,96 @@ export interface AIEngine {
 }
 
 /**
- * Payload for creating a custom, OpenAI-compatible engine
- * (ai-engines.html "Add Custom Engine"). The API takes the parsed Plugin JSON as
- * `plugin_config.manifest` and the serving endpoint as `plugin_config.baseUrlOverride`;
- * it rejects a top-level `base_url`.
+ * The stored plugin configuration for a custom engine. The fields are
+ * camelCase because they mirror what the backend persists; only the wrapper
+ * key (`plugin_config`) is snake_case. Send exactly the object you validated —
+ * don't re-parse or transform it between validate and install (doc 05, §3).
+ */
+export interface PluginConfig {
+  /** The manifest object, parsed — never a string. */
+  manifest: Record<string, unknown>;
+  /** Values for the manifest's `configurationSchema`, `{}` when it has none. */
+  configuration?: Record<string, unknown>;
+  /** Endpoint that replaces the manifest's `baseUrl`; `null` keeps `baseUrl`. */
+  baseUrlOverride?: string | null;
+  /** Allow `http://` — trusted local testing only. */
+  allowInsecureHttp?: boolean;
+  /** Allow private IP ranges (LAN, localhost). */
+  allowPrivateNetwork?: boolean;
+}
+
+/** Capability chips a validated manifest declares (doc 05, §2). */
+export interface PluginChatCapability {
+  streaming?: boolean;
+  tools?: boolean;
+  vision?: boolean;
+  reasoning?: boolean;
+}
+export interface PluginCapabilities {
+  chat?: PluginChatCapability | false;
+  embeddings?: boolean;
+  imageGeneration?: boolean;
+  modelListing?: boolean;
+}
+
+/** A model the validate step surfaced from the manifest. */
+export interface PluginValidateModel {
+  key: string;
+  name: string;
+}
+
+/**
+ * Response of `POST /admin/ai-engines/plugin-validate`. Always HTTP 200,
+ * whether valid or not (doc 05, §2).
+ */
+export interface PluginValidateResponse {
+  valid: boolean;
+  /** Derived from the manifest `id`; null when invalid. */
+  engine_key: string | null;
+  version: string | null;
+  name: string | null;
+  /** The host the backend will call — where prompts go. */
+  destination: string | null;
+  capabilities: PluginCapabilities | null;
+  credential_required: boolean;
+  models: PluginValidateModel[];
+  /** English developer message, shown as-is in monospace when invalid. */
+  error: string | null;
+}
+
+/** How the test step reached (or didn't reach) the provider. */
+export type PluginTestMode = 'model_list' | 'configuration';
+
+/** Short error class from the test step — never the provider's error body. */
+export type PluginTestErrorClass =
+  | 'http_status'
+  | 'transport'
+  | 'url_not_allowed'
+  | 'response_mapping'
+  | 'quota_exhausted'
+  | 'payment_required';
+
+/** Response of `POST /admin/ai-engines/{engine_key}/test` (doc 05, §4). */
+export interface PluginTestResponse {
+  valid: boolean;
+  mode: PluginTestMode;
+  models_available: number | null;
+  error_class: PluginTestErrorClass | string | null;
+}
+
+/**
+ * Payload for installing a custom engine (`POST /admin/ai-engines`,
+ * doc 05, §3). The engine is installed **disabled**; the endpoint lives in
+ * `plugin_config.baseUrlOverride`, never a top-level `base_url`.
  */
 export interface CustomAIEngineCreate {
   display_name: string;
-  plugin_config: {
-    manifest: Record<string, unknown>;
-    baseUrlOverride: string;
-  };
   api_key?: string;
+  /** Always sent false — install disabled so a bad key can't reach users. */
+  is_enabled?: boolean;
+  whitelisted_models?: string[];
+  default_model?: string | null;
+  plugin_config: PluginConfig;
 }
 
 export type McpAuthType = 'none' | 'api_key' | 'oauth2';

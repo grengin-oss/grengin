@@ -23,6 +23,64 @@ import organizationExample from '../examples/admin/organization.response.json' w
 
 const router = Router()
 
+// --- Custom LLM plugin flow (doc 05) ---------------------------------------
+// Ids reserved for built-in engines; a custom manifest can't claim them.
+const RESERVED_ENGINE_IDS = new Set([
+  'openai',
+  'anthropic',
+  'mistral',
+  'gemini',
+  'grengin',
+])
+// Manifest kept per installed custom engine, so the test endpoint can report
+// model_list vs. configuration mode. Lives only for the server's lifetime.
+const customManifests = new Map<string, Record<string, unknown>>()
+
+/** Normalize a manifest's `capabilities` into the validate-response shape. */
+function summarizeCapabilities(manifest: Record<string, unknown>) {
+  const caps = (manifest.capabilities ?? {}) as Record<string, any>
+  const chat = caps.chat
+  return {
+    chat:
+      chat && typeof chat === 'object'
+        ? {
+            streaming: Boolean(chat.streaming),
+            tools: Boolean(chat.tools),
+            vision: Boolean(chat.vision),
+            reasoning: Boolean(chat.reasoning),
+          }
+        : chat === true
+          ? { streaming: false, tools: false, vision: false, reasoning: false }
+          : false,
+    embeddings: Boolean(caps.embeddings),
+    imageGeneration: Boolean(caps.imageGeneration),
+    modelListing: Boolean(caps.modelListing),
+  }
+}
+
+/** Models a manifest surfaces: its static list, else a sample when it lists live. */
+function manifestModels(
+  manifest: Record<string, unknown>,
+): Array<{ key: string; name: string }> {
+  const list = manifest.models
+  if (Array.isArray(list)) {
+    return list
+      .map((m: any) => ({
+        key: String(m?.key ?? m?.id ?? ''),
+        name: String(m?.name ?? m?.key ?? m?.id ?? ''),
+      }))
+      .filter((m) => m.key)
+  }
+  const caps = (manifest.capabilities ?? {}) as Record<string, any>
+  if (caps.modelListing) {
+    return [
+      { key: 'acme-large', name: 'Acme Large' },
+      { key: 'acme-mini', name: 'Acme Mini' },
+    ]
+  }
+  return []
+}
+
 // Dashboard
 router.get('/admin/dashboard', requireAuth, (req, res) => {
   res.json(dashboardExample)
@@ -749,38 +807,76 @@ router.get('/admin/ai-engines', requireAuth, (req, res) => {
 //   • Connect a known provider — { engine_key, api_key } from "Browse Providers".
 //   • Add a custom engine — { display_name, base_url, plugin_config, api_key? }.
 router.post('/admin/ai-engines', requireAuth, (req, res) => {
-  const { engine_key, api_key, display_name, base_url, plugin_config } = req.body ?? {}
+  const {
+    engine_key,
+    api_key,
+    display_name,
+    plugin_config,
+    is_enabled,
+    whitelisted_models,
+    default_model,
+  } = req.body ?? {}
 
   // --- Custom engine (no engine_key, carries display_name) ---
+  // Doc 05, §3: the manifest lives in plugin_config.manifest and the endpoint in
+  // plugin_config.baseUrlOverride; there is no top-level base_url. The engine
+  // key comes from the manifest id, and the engine installs disabled.
   if (!engine_key && display_name) {
-    if (!base_url) {
-      return res.status(400).json({ detail: 'base_url is required' })
-    }
     if (!plugin_config || typeof plugin_config !== 'object') {
       return res.status(400).json({ detail: 'plugin_config is required' })
     }
-    const key = String(display_name)
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || `custom-${Date.now()}`
+    const manifest = (plugin_config as Record<string, unknown>).manifest
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      return res.status(400).json({
+        detail: 'plugin_config.manifest must be an object',
+        params: { field: 'plugin_config' },
+      })
+    }
+    const manifestId = (manifest as Record<string, unknown>).id
+    if (RESERVED_ENGINE_IDS.has(String(manifestId).toLowerCase())) {
+      return res.status(400).json({
+        detail: 'This id belongs to a built-in engine. Choose another id.',
+        params: { field: 'plugin_config.manifest.id' },
+      })
+    }
+    const key =
+      (typeof manifestId === 'string' &&
+        manifestId
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')) ||
+      String(display_name)
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') ||
+      `custom-${Date.now()}`
     if (aiEngines.has(key)) {
-      return res.status(409).json({ detail: 'An engine with this name already exists' })
+      return res
+        .status(409)
+        .json({ detail: 'An engine with this id already exists' })
     }
     const engine: AIEngineDetail = {
       engine_key: key,
       display_name: String(display_name),
-      is_enabled: Boolean(api_key),
+      // Installs disabled regardless of the key — the admin tests then enables.
+      is_enabled: Boolean(is_enabled),
       api_key_configured: Boolean(api_key),
       api_key_status: api_key ? 'not_validated' : 'not_configured',
       api_key_preview: api_key ? '...' + String(api_key).slice(-4) : null,
       api_key_last_validated_at: null,
-      whitelisted_models: [],
-      default_model: null,
+      whitelisted_models: Array.isArray(whitelisted_models)
+        ? whitelisted_models
+        : [],
+      default_model: default_model ?? null,
       is_default: false,
       updated_at: new Date().toISOString(),
     }
     aiEngines.set(key, engine)
+    // Remember the manifest so the test endpoint can report model_list vs.
+    // configuration mode and a live model count.
+    customManifests.set(key, manifest as Record<string, unknown>)
     return res.status(201).json(engine)
   }
 
@@ -809,6 +905,96 @@ router.post('/admin/ai-engines', requireAuth, (req, res) => {
   }
   aiEngines.set(engine_key, engine)
   res.status(201).json(engine)
+})
+
+// Step 1 "Format": the manifest JSON Schema. Registered before the
+// `:engineKey` route so "plugin-schema" isn't read as an engine key (doc 05 §1).
+router.get('/admin/ai-engines/plugin-schema', requireAuth, (_req, res) => {
+  res.json({
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    title: 'Provider manifest',
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'manifestVersion',
+      'id',
+      'version',
+      'name',
+      'baseUrl',
+      'capabilities',
+      'operations',
+    ],
+    properties: {
+      manifestVersion: { const: '1.0' },
+      id: { type: 'string' },
+      version: { type: 'string' },
+      name: { type: 'string' },
+      baseUrl: { type: 'string', format: 'uri' },
+      credentialRequired: { type: 'boolean' },
+      capabilities: { type: 'object' },
+      operations: { type: 'object' },
+      models: { type: 'array' },
+      configurationSchema: { type: 'object' },
+    },
+  })
+})
+
+// Step 2 "Validate": full server-side check + compile; always HTTP 200, with
+// `valid`/`error` in the body — never contacts the provider (doc 05, §2).
+router.post('/admin/ai-engines/plugin-validate', requireAuth, (req, res) => {
+  const pc = (req.body?.plugin_config ?? {}) as Record<string, any>
+  const manifest = pc.manifest
+  const invalid = (error: string) =>
+    res.json({
+      valid: false,
+      engine_key: null,
+      version: null,
+      name: null,
+      destination: null,
+      capabilities: null,
+      credential_required: false,
+      models: [],
+      error,
+    })
+
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return invalid('manifest must be a JSON object')
+  }
+  const required = [
+    'manifestVersion',
+    'id',
+    'version',
+    'name',
+    'baseUrl',
+    'capabilities',
+    'operations',
+  ]
+  const missing = required.filter((k) => manifest[k] === undefined)
+  if (missing.length) {
+    return invalid(`manifest is missing required keys: ${missing.join(', ')}`)
+  }
+  const id = String(manifest.id).toLowerCase()
+  if (RESERVED_ENGINE_IDS.has(id)) {
+    return invalid(
+      `id "${manifest.id}" is reserved for a built-in engine — choose another id`,
+    )
+  }
+  const destination = (pc.baseUrlOverride || manifest.baseUrl) as string
+  if (/^http:\/\//i.test(destination) && !pc.allowInsecureHttp) {
+    return invalid('destination uses http:// — enable "Allow plain http" to use it')
+  }
+
+  res.json({
+    valid: true,
+    engine_key: id.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+    version: String(manifest.version),
+    name: String(manifest.name),
+    destination,
+    capabilities: summarizeCapabilities(manifest),
+    credential_required: manifest.credentialRequired !== false,
+    models: manifestModels(manifest),
+    error: null,
+  })
 })
 
 router.get('/admin/ai-engines/:engineKey', requireAuth, (req, res) => {
@@ -890,6 +1076,48 @@ router.post('/admin/ai-engines/:engineKey/validate', requireAuth, (req, res) => 
     valid: true,
     message: 'API key validated successfully',
     models_available: 15,
+  })
+})
+
+// Step 4 "Test": call the provider with the saved key and endpoint, and record
+// the result as the engine's key status (doc 05, §4).
+router.post('/admin/ai-engines/:engineKey/test', requireAuth, (req, res) => {
+  const engine = aiEngines.get(req.params.engineKey)
+  if (!engine) {
+    return res.status(404).json({ detail: 'AI engine not found' })
+  }
+
+  const manifest = customManifests.get(req.params.engineKey)
+  const caps = (manifest?.capabilities ?? {}) as Record<string, any>
+  const listsModels = Boolean(caps.modelListing)
+
+  // Record the key status, mirroring the key-validate endpoint.
+  aiEngines.set(req.params.engineKey, {
+    ...engine,
+    api_key_status: 'valid',
+    api_key_last_validated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  })
+
+  if (listsModels) {
+    const count =
+      (engine.whitelisted_models?.length || 0) > 0
+        ? engine.whitelisted_models!.length
+        : manifestModels(manifest ?? {}).length || 2
+    return res.json({
+      valid: true,
+      mode: 'model_list',
+      models_available: count,
+      error_class: null,
+    })
+  }
+
+  // No model-list operation — only the configuration was checked.
+  res.json({
+    valid: true,
+    mode: 'configuration',
+    models_available: null,
+    error_class: null,
   })
 })
 

@@ -1902,31 +1902,92 @@
     "custom": {
       "cta": "Add Custom Engine",
       "title": "Add Custom Engine",
-      "subtitle": "Connect an OpenAI-compatible endpoint",
+      "subtitle": "Validate a provider manifest, test it, then enable it",
       "submit": "Add Engine",
       "adding": "Adding…",
+      "format": "Format",
+      "validate": "Validate",
+      "validating": "Validating…",
+      "installDisabled": "Install (disabled)",
+      "installing": "Installing…",
+      "testConnection": "Test connection",
+      "testAgain": "Test again",
+      "testing": "Testing…",
+      "saveRetest": "Save & re-test",
+      "enableNow": "Enable now",
+      "enabling": "Enabling…",
+      "advanced": "Advanced options",
+      "schemaHint": "Required: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
+      "destination": "Destination",
+      "invalidTitle": "Manifest didn’t validate",
+      "whitelistLabel": "Models to allow",
+      "whitelistHelper": "Pick which models this engine offers, and which is its default.",
+      "setDefault": "Set default",
+      "defaultModel": "Default",
+      "allowInsecureHttp": "Allow plain http:// (trusted local testing only)",
+      "allowPrivateNetwork": "Allow private networks (LAN, localhost)",
+      "allowWarning": "Only enable these for a destination you trust — prompts and keys will be sent over an unsecured or internal connection.",
+      "steps": {
+        "label": "Setup steps",
+        "validate": "Validate",
+        "install": "Install",
+        "test": "Test",
+        "enable": "Enable"
+      },
+      "caps": {
+        "chat": "Chat",
+        "streaming": "Streaming",
+        "tools": "Tools",
+        "vision": "Vision",
+        "reasoning": "Reasoning",
+        "embeddings": "Embeddings",
+        "imageGen": "Image generation",
+        "modelListing": "Model listing"
+      },
+      "test": {
+        "okModels": "Connected — the provider listed {count} models.",
+        "okConfig": "Configuration checked.",
+        "okConfigHint": "This manifest has no model-list operation, so no call was made. Try a test chat once it’s enabled.",
+        "failed": "The test didn’t pass.",
+        "suggest": {
+          "httpStatus": "The provider refused the call. Check the key, the endpoint and the account’s access.",
+          "transport": "Couldn’t reach the host. Check the URL, DNS and any firewall.",
+          "urlNotAllowed": "The destination is blocked — a private network or plain HTTP without the opt-in, or a redirect off the host.",
+          "responseMapping": "The provider answered in a shape the manifest’s mappings don’t expect.",
+          "billing": "Billing issue on the provider’s side — check quota or payment.",
+          "generic": "Review the manifest, endpoint and key, then test again."
+        }
+      },
       "fields": {
         "name": "Display Name",
         "nameHelper": "Shown on the engine card and everywhere this engine appears.",
         "namePlaceholder": "e.g. Internal vLLM Cluster",
         "baseUrl": "Base URL Override",
-        "baseUrlHelper": "The endpoint Grengin will call instead of the provider’s default URL.",
-        "plugin": "Plugin JSON",
-        "pluginHelper": "Provider config, model list, and routing rules in OpenAI plugin schema.",
+        "baseUrlHelper": "Endpoint to call instead of the manifest’s baseUrl — for self-hosted or regional endpoints. Leave blank to keep the manifest’s own.",
+        "plugin": "Provider Manifest",
+        "pluginHelper": "The provider plugin manifest (JSON) — base URL, capabilities, operations and mappings.",
         "compatible": "OpenAI-compatible",
         "optional": "Optional",
-        "apiKeyHelper": "Leave blank if this endpoint doesn’t require authentication."
+        "apiKeyHelper": "Leave blank if this endpoint doesn’t require authentication.",
+        "apiKeyRequiredHelper": "This manifest declares a credential slot — enter the provider API key."
       },
       "errors": {
         "nameRequired": "Enter a display name for this engine.",
         "baseUrlRequired": "Enter the base URL this engine should call.",
         "baseUrlInvalid": "The base URL must start with http:// or https://.",
         "pluginRequired": "Enter the plugin JSON for this engine.",
-        "pluginInvalid": "The plugin JSON is not a valid JSON object."
+        "pluginInvalid": "The manifest is not a valid JSON object.",
+        "parseAt": "Invalid JSON at line {line}, column {col}.",
+        "apiKeyRequired": "This manifest needs an API key — enter one before installing."
       },
       "toasts": {
         "added": "{name} added successfully",
-        "failed": "Failed to add the custom engine"
+        "installed": "{name} installed — test it before enabling.",
+        "enabled": "{name} is enabled and available to users.",
+        "failed": "Failed to add the custom engine",
+        "validateFailed": "Couldn’t validate the manifest. Try again.",
+        "testFailed": "Couldn’t run the test. Try again.",
+        "enableFailed": "Couldn’t enable the engine. Try again."
       }
     },
     "noKeys": {
