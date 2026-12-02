@@ -255,6 +255,50 @@ export function isPdfAttachment(file: { name: string; type: string }): boolean {
   return type === 'application/pdf' || name.endsWith('.pdf');
 }
 
+/** Does an HTML `accept` token (MIME, `type/*`, or `.ext`) name an image kind? */
+function isImageAcceptToken(token: string): boolean {
+  if (token === 'image/*') return true;
+  if (token.startsWith('.')) return IMAGE_EXTENSIONS.includes(token);
+  return IMAGE_MIME_TYPES.includes(token);
+}
+
+/** Does an HTML `accept` token name a PDF kind? */
+function isPdfAcceptToken(token: string): boolean {
+  return token === 'application/pdf' || token === '.pdf';
+}
+
+/**
+ * The HTML `accept` value for the file input, narrowed to what the selected
+ * model can actually read (ENGG-534). Starts from the global accepted types,
+ * then drops image tokens when the model can't see images (`supports_vision:
+ * false`) and PDF tokens when it can't read PDFs (`supports_pdf_native: false`),
+ * so the OS file picker only offers files the model supports. An unrestricted
+ * match-anything global list can't be enumerated into a narrower set, so it's
+ * left unrestricted — the post-selection {@link modelAttachmentBlock} check still
+ * catches anything the model can't take. A model that doesn't send the fields
+ * keeps today's behaviour (nothing is narrowed).
+ */
+export function modelAcceptAttribute(
+  limits: GlobalAttachments,
+  model?: ModelInfo | null,
+): string | undefined {
+  const types = limits.accepted_types ?? [];
+  if (types.length === 0 || types.some((t) => t === '*/*' || t === '*')) return undefined;
+  const noImages = model?.supports_vision === false;
+  const noPdf = model?.supports_pdf_native === false;
+  if (!noImages && !noPdf) return attachmentAcceptAttribute(limits);
+  const narrowed = types.filter((raw) => {
+    const token = raw.trim().toLowerCase();
+    if (noImages && isImageAcceptToken(token)) return false;
+    if (noPdf && isPdfAcceptToken(token)) return false;
+    return true;
+  });
+  // Everything was image/PDF and the model takes neither → nothing left to
+  // enumerate; leave the picker unrestricted rather than block all files.
+  if (narrowed.length === 0) return undefined;
+  return narrowed.join(',');
+}
+
 /**
  * Why the selected model can't accept a file, or null when it can. Only an
  * explicit `false` on the model's capability field blocks the file; absent

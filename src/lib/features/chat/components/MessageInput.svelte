@@ -20,7 +20,7 @@ SPDX-License-Identifier: Apache-2.0
     isImageModel,
     isSelectableChatModel,
     validateAttachment,
-    attachmentAcceptAttribute,
+    modelAcceptAttribute,
     isImageAttachment,
     isPdfAttachment,
     modelAttachmentBlock,
@@ -133,7 +133,9 @@ SPDX-License-Identifier: Apache-2.0
   // defaults until the registry loads. Drives the file input's `accept` and the
   // pre-send size/type/count checks the chat stream also enforces.
   const attachLimits = $derived(globalAttachments ?? DEFAULT_GLOBAL_ATTACHMENTS);
-  const attachAccept = $derived(attachmentAcceptAttribute(attachLimits));
+  // Narrow the file picker to what the selected model can read (ENGG-534): a
+  // vision-less model drops image types, a model without native PDF drops PDFs.
+  const attachAccept = $derived(modelAcceptAttribute(attachLimits, activeModel));
 
   // Split a provider's models into selectable text and image groups (embedding
   // models are never selectable in chat). Loaded from the registry — not hardcoded.
@@ -948,7 +950,10 @@ SPDX-License-Identifier: Apache-2.0
     lastCapabilityModelKey = key;
     if (isFirstResolve || !model) return;
     const pruned = attachedFiles.length > 0 && pruneAttachmentsForModel(model);
-    if (!pruned && fileErrorIsCapability) {
+    // Switching the model is a fresh start: clear any stale attachment error
+    // (capability or size/type/count) unless the prune just set a new one
+    // explaining what it dropped (ENGG-534).
+    if (!pruned) {
       fileError = null;
       fileErrorIsCapability = false;
     }
