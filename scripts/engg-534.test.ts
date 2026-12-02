@@ -150,9 +150,32 @@ assert.equal(
   'text/*,.docx,.xlsx,.csv',
 );
 
-// An unrestricted global list can't be enumerated into a narrower set → stays
-// unrestricted (the post-selection block still guards it).
-assert.equal(modelAcceptAttribute(limitsOpen, noVision), undefined);
+// ── Unrestricted global list (`*/*`, the real backend) ──────────────────────
+// A fully-capable / silent / unknown model restricts nothing → picker stays
+// fully unrestricted (undefined), matching today's behaviour.
+assert.equal(modelAcceptAttribute(limitsOpen, full), undefined);
+assert.equal(modelAcceptAttribute(limitsOpen, silent), undefined);
+assert.equal(modelAcceptAttribute(limitsOpen, undefined), undefined);
+
+// A model that restricts something gets the curated allowlist instead, with
+// image/PDF tokens added only where supported. `accept` is an allowlist, so
+// this is how the picker reflects capabilities when the global list is `*/*`.
+const openNoVision = modelAcceptAttribute(limitsOpen, noVision); // vision:false, pdf:unset
+assert.ok(openNoVision, 'a vision-less model under `*/*` gets a curated list');
+assert.ok(openNoVision!.includes('text/*'), 'documents stay available');
+assert.ok(!openNoVision!.split(',').includes('image/*'), 'images are hidden');
+assert.ok(openNoVision!.includes('application/pdf'), 'PDF stays (pdf not restricted)');
+
+const openNoPdf = modelAcceptAttribute(limitsOpen, noPdf); // pdf:false, vision:unset
+assert.ok(openNoPdf!.split(',').includes('image/*'), 'images stay (vision not restricted)');
+assert.ok(!openNoPdf!.includes('application/pdf'), 'PDF is hidden');
+assert.ok(openNoPdf!.includes('text/*'), 'documents stay available');
+
+// Neither images nor PDFs (deepseekV4Pro) → curated documents only.
+const openNeither = modelAcceptAttribute(limitsOpen, deepseekV4Pro);
+assert.ok(!openNeither!.split(',').includes('image/*'), 'images hidden');
+assert.ok(!openNeither!.includes('application/pdf'), 'PDF hidden');
+assert.ok(openNeither!.includes('.docx') && openNeither!.includes('text/*'), 'docs kept');
 
 // A global list that is only images + PDFs, with a model that takes neither →
 // nothing left to offer, so leave the picker unrestricted rather than block all.

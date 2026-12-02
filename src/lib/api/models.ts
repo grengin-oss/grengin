@@ -267,25 +267,118 @@ function isPdfAcceptToken(token: string): boolean {
   return token === 'application/pdf' || token === '.pdf';
 }
 
+/** `image/*` is the one image token added to the picker for vision models. */
+const IMAGE_ACCEPT_TOKENS = ['image/*'];
+
+/** The PDF tokens added to the picker for models with native PDF support. */
+const PDF_ACCEPT_TOKENS = ['application/pdf', '.pdf'];
+
+/**
+ * The non-image, non-PDF file kinds the composer supports, used to build the
+ * picker's `accept` list when the backend leaves the global list unrestricted
+ * (the match-anything token). The HTML `accept` attribute is an allowlist — it
+ * can't say "anything except images" — so to reflect model capabilities we list the
+ * document, data, media and code types here and add image/PDF tokens only when
+ * the model supports them. Kept broad so narrowing hides only what the model
+ * can't read; anything missing can still be drag-dropped (that path validates
+ * against the unrestricted global list, not this one).
+ */
+const DEFAULT_DOCUMENT_ACCEPT_TOKENS = [
+  'text/*',
+  'audio/*',
+  'video/*',
+  // Documents & rich text
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.rtf',
+  // Data & markup
+  '.csv',
+  '.tsv',
+  '.json',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.md',
+  '.markdown',
+  '.log',
+  '.html',
+  '.css',
+  // Code
+  '.js',
+  '.ts',
+  '.jsx',
+  '.tsx',
+  '.py',
+  '.java',
+  '.c',
+  '.cpp',
+  '.h',
+  '.hpp',
+  '.cs',
+  '.rs',
+  '.go',
+  '.php',
+  '.rb',
+  '.swift',
+  '.kt',
+  '.scala',
+  '.r',
+  '.sql',
+  '.sh',
+  '.bash',
+  '.zsh',
+  '.ps1',
+  '.bat',
+];
+
 /**
  * The HTML `accept` value for the file input, narrowed to what the selected
- * model can actually read (ENGG-534). Starts from the global accepted types,
- * then drops image tokens when the model can't see images (`supports_vision:
- * false`) and PDF tokens when it can't read PDFs (`supports_pdf_native: false`),
- * so the OS file picker only offers files the model supports. An unrestricted
- * match-anything global list can't be enumerated into a narrower set, so it's
- * left unrestricted — the post-selection {@link modelAttachmentBlock} check still
- * catches anything the model can't take. A model that doesn't send the fields
- * keeps today's behaviour (nothing is narrowed).
+ * model can actually read (ENGG-534). Image tokens are dropped when the model
+ * can't see images (`supports_vision: false`) and PDF tokens when it can't read
+ * PDFs (`supports_pdf_native: false`), so the OS file picker only offers files
+ * the model supports.
+ *
+ * - An explicit global `accepted_types` list is filtered down by capability.
+ * - An unrestricted, match-anything global list can't be filtered — `accept`
+ *   is an allowlist, not a denylist — so when the model restricts
+ *   something we fall back to a curated set ({@link DEFAULT_DOCUMENT_ACCEPT_TOKENS})
+ *   plus image/PDF tokens only where supported; when the model restricts nothing
+ *   the picker is left fully unrestricted (today's behaviour).
+ *
+ * The post-selection {@link modelAttachmentBlock} check still guards anything
+ * that reaches the composer by other means (drag-and-drop, paste). A model that
+ * doesn't send the capability fields keeps everything unrestricted.
  */
 export function modelAcceptAttribute(
   limits: GlobalAttachments,
   model?: ModelInfo | null,
 ): string | undefined {
-  const types = limits.accepted_types ?? [];
-  if (types.length === 0 || types.some((t) => t === '*/*' || t === '*')) return undefined;
   const noImages = model?.supports_vision === false;
   const noPdf = model?.supports_pdf_native === false;
+  const types = limits.accepted_types ?? [];
+  const unrestricted =
+    types.length === 0 || types.some((t) => t === '*/*' || t === '*');
+
+  if (unrestricted) {
+    // Nothing to narrow → keep the picker fully unrestricted.
+    if (!noImages && !noPdf) return undefined;
+    // Build a capability-aware allowlist from the curated default set.
+    const tokens = [
+      ...DEFAULT_DOCUMENT_ACCEPT_TOKENS,
+      ...(noImages ? [] : IMAGE_ACCEPT_TOKENS),
+      ...(noPdf ? [] : PDF_ACCEPT_TOKENS),
+    ];
+    return tokens.join(',');
+  }
+
+  // Explicit global list → filter it down by capability.
   if (!noImages && !noPdf) return attachmentAcceptAttribute(limits);
   const narrowed = types.filter((raw) => {
     const token = raw.trim().toLowerCase();
