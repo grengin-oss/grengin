@@ -79,4 +79,35 @@ assert.equal(modelMissesEarlierFiles(silent, [png, pdf]), false);
 assert.equal(modelMissesEarlierFiles(noVision, []), false);
 assert.equal(modelMissesEarlierFiles(undefined, [png, pdf]), false);
 
+// ── Live /models catalog shapes (single-image + no-PDF, image-gen, deepseek) ─
+const gpt61Sol: ModelInfo = {
+  key: 'gpt-6.1-sol',
+  name: 'GPT-6.1 Sol',
+  supports_vision: true,
+  supports_multiple_images: false,
+  supports_pdf_native: false,
+  supports_web_search: true,
+};
+assert.equal(modelAttachmentBlock(gpt61Sol, png), null);
+assert.equal(modelAttachmentBlock(gpt61Sol, pdf), 'no_pdf');
+assert.equal(modelAttachmentBlock(gpt61Sol, csv), null);
+assert.equal(modelAllowsMultipleImages(gpt61Sol), false);
+assert.equal(modelMissesEarlierFiles(gpt61Sol, [png, csv]), false);
+assert.equal(modelMissesEarlierFiles(gpt61Sol, [png, pdf]), true);
+
+const deepseekV4Pro: ModelInfo = {
+  key: 'deepseek-v4-pro',
+  name: 'DeepSeek V4 Pro',
+  supports_vision: false,
+  supports_multiple_images: false,
+  supports_pdf_native: false,
+  supports_web_search: false,
+};
+assert.equal(modelAttachmentBlock(deepseekV4Pro, png), 'no_images');
+assert.equal(modelAttachmentBlock(deepseekV4Pro, pdf), 'no_pdf');
+assert.equal(modelAttachmentBlock(deepseekV4Pro, csv), null);
+assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [csv]), false);
+assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [png]), true);
+assert.equal(modelMissesEarlierFiles(deepseekV4Pro, [pdf]), true);
+
 console.log('engg-534.test.ts: all assertions passed');

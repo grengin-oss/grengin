@@ -908,7 +908,7 @@ SPDX-License-Identifier: Apache-2.0
     // can't read, warn softly (ENGG-534). The composer handles unsent
     // attachments itself; this covers files that are already in the thread.
     if (changed) {
-      const earlierFiles = messages.flatMap((m) => m.files ?? []);
+      const earlierFiles = visibleMessages.flatMap((m) => m.files ?? []);
       if (modelMissesEarlierFiles(model, earlierFiles)) {
         toast($_("chat.messageInput.earlierFilesUnsupported"));
       }
@@ -1764,7 +1764,7 @@ SPDX-License-Identifier: Apache-2.0
           modelName: selectedModel,
           // Keep the message's attachments on the edited version.
           uploadedFiles: (edited.files as UploadedFile[] | undefined) ?? [],
-          webSearch: webSearchEnabled,
+          webSearch: webSearchSupported && webSearchEnabled,
           selectedMcpServers,
           ...callbacks,
         }),
@@ -2006,7 +2006,7 @@ SPDX-License-Identifier: Apache-2.0
             size: f.size || 0,
             type: f.type || "",
           })),
-          webSearch: webSearchEnabled,
+          webSearch: webSearchSupported && webSearchEnabled,
           selectedMcpServers,
           ...callbacks,
         }),

@@ -1810,7 +1810,7 @@
     "custom": {
       "cta": "Adicionar motor personalizado",
       "title": "Adicionar motor personalizado",
-      "subtitle": "Conecte um endpoint compatível com OpenAI",
+      "subtitle": "Valide um manifesto de provedor, teste-o e ative-o",
       "submit": "Adicionar motor",
       "adding": "Adicionando…",
       "fields": {
@@ -1818,23 +1818,84 @@
         "nameHelper": "Exibido no cartão do motor e em todos os lugares onde este motor aparece.",
         "namePlaceholder": "ex.: Cluster vLLM interno",
         "baseUrl": "Substituição da URL base",
-        "baseUrlHelper": "O endpoint que a Grengin chamará em vez da URL padrão do provedor.",
-        "plugin": "JSON do plugin",
-        "pluginHelper": "Configuração do provedor, lista de modelos e regras de roteamento no esquema de plugin da OpenAI.",
+        "baseUrlHelper": "Endpoint a chamar em vez do baseUrl do manifesto, para endpoints auto-hospedados ou regionais. Deixe em branco para manter o do manifesto.",
+        "plugin": "Manifesto do provedor",
+        "pluginHelper": "O manifesto do plugin do provedor (JSON): URL base, capacidades, operações e mapeamentos.",
         "compatible": "Compatível com OpenAI",
         "optional": "Opcional",
-        "apiKeyHelper": "Deixe em branco se este endpoint não exigir autenticação."
+        "apiKeyHelper": "Deixe em branco se este endpoint não exigir autenticação.",
+        "apiKeyRequiredHelper": "Este manifesto declara um espaço de credencial: informe a chave de API do provedor."
       },
       "errors": {
         "nameRequired": "Informe um nome de exibição para este motor.",
         "baseUrlRequired": "Informe a URL base que este motor deve chamar.",
         "baseUrlInvalid": "A URL base deve começar com http:// ou https://.",
         "pluginRequired": "Informe o JSON do plugin para este motor.",
-        "pluginInvalid": "O JSON do plugin não é um objeto JSON válido."
+        "pluginInvalid": "O JSON do plugin não é um objeto JSON válido.",
+        "parseAt": "JSON inválido na linha {line}, coluna {col}.",
+        "apiKeyRequired": "Este manifesto precisa de uma chave de API: informe uma antes de instalar."
       },
       "toasts": {
         "added": "{name} adicionado com sucesso",
-        "failed": "Falha ao adicionar o motor personalizado"
+        "failed": "Falha ao adicionar o motor personalizado",
+        "installed": "{name} instalado — teste antes de ativar.",
+        "enabled": "{name} está ativado e disponível para os usuários.",
+        "validateFailed": "Não foi possível validar o manifesto. Tente novamente.",
+        "testFailed": "Não foi possível executar o teste. Tente novamente.",
+        "enableFailed": "Não foi possível ativar o motor. Tente novamente."
+      },
+      "format": "Formatar",
+      "validate": "Validar",
+      "validating": "Validando…",
+      "installDisabled": "Instalar (desativado)",
+      "installing": "Instalando…",
+      "testConnection": "Testar conexão",
+      "testAgain": "Testar novamente",
+      "testing": "Testando…",
+      "saveRetest": "Salvar e testar de novo",
+      "enableNow": "Ativar agora",
+      "enabling": "Ativando…",
+      "advanced": "Opções avançadas",
+      "schemaHint": "Obrigatórios: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
+      "destination": "Destino",
+      "invalidTitle": "O manifesto não foi validado",
+      "whitelistLabel": "Modelos permitidos",
+      "whitelistHelper": "Escolha quais modelos este motor oferece e qual é o padrão.",
+      "setDefault": "Definir como padrão",
+      "defaultModel": "Padrão",
+      "allowInsecureHttp": "Permitir http:// sem criptografia (apenas testes locais confiáveis)",
+      "allowPrivateNetwork": "Permitir redes privadas (LAN, localhost)",
+      "allowWarning": "Ative isto apenas para um destino confiável: os prompts e as chaves serão enviados por uma conexão não segura ou interna.",
+      "steps": {
+        "label": "Etapas de configuração",
+        "validate": "Validar",
+        "install": "Instalar",
+        "test": "Testar",
+        "enable": "Ativar"
+      },
+      "caps": {
+        "chat": "Conversa",
+        "streaming": "Transmissão",
+        "tools": "Ferramentas",
+        "vision": "Visão",
+        "reasoning": "Raciocínio",
+        "embeddings": "Incorporações",
+        "imageGen": "Geração de imagens",
+        "modelListing": "Listagem de modelos"
+      },
+      "test": {
+        "okModels": "Conectado — o provedor listou {count} modelos.",
+        "okConfig": "Configuração verificada.",
+        "okConfigHint": "Este manifesto não tem operação de listagem de modelos, então nenhuma chamada foi feita. Faça um chat de teste após ativá-lo.",
+        "failed": "O teste não passou.",
+        "suggest": {
+          "httpStatus": "O provedor recusou a chamada. Verifique a chave, o endpoint e o acesso da conta.",
+          "transport": "Não foi possível alcançar o host. Verifique a URL, o DNS e o firewall.",
+          "urlNotAllowed": "O destino está bloqueado: uma rede privada ou HTTP sem criptografia sem a opção ativada, ou um redirecionamento para fora do host.",
+          "responseMapping": "O provedor respondeu em um formato que os mapeamentos do manifesto não esperam.",
+          "billing": "Problema de cobrança do lado do provedor: verifique a cota ou o pagamento.",
+          "generic": "Revise o manifesto, o endpoint e a chave e teste novamente."
+        }
       }
     },
     "noKeys": {

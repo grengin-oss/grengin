@@ -1810,7 +1810,7 @@
     "custom": {
       "cta": "カスタムエンジンを追加",
       "title": "カスタムエンジンを追加",
-      "subtitle": "OpenAI 互換のエンドポイントを接続します",
+      "subtitle": "プロバイダーマニフェストを検証し、テストしてから有効化します",
       "submit": "エンジンを追加",
       "adding": "追加中…",
       "fields": {
@@ -1818,23 +1818,84 @@
         "nameHelper": "エンジンカードおよびこのエンジンが表示されるすべての場所に使われます。",
         "namePlaceholder": "例: 社内 vLLM クラスター",
         "baseUrl": "ベース URL の上書き",
-        "baseUrlHelper": "Grengin がプロバイダーの既定 URL の代わりに呼び出すエンドポイントです。",
-        "plugin": "プラグイン JSON",
-        "pluginHelper": "OpenAI プラグインスキーマ形式のプロバイダー設定、モデル一覧、ルーティング規則。",
+        "baseUrlHelper": "マニフェストの baseUrl の代わりに呼び出すエンドポイント（自己ホストやリージョン別向け）。空欄にするとマニフェストの値を使用します。",
+        "plugin": "プロバイダーマニフェスト",
+        "pluginHelper": "プロバイダープラグインのマニフェスト（JSON）— ベース URL、機能、操作、マッピング。",
         "compatible": "OpenAI 互換",
         "optional": "任意",
-        "apiKeyHelper": "このエンドポイントが認証を必要としない場合は空欄のままにしてください。"
+        "apiKeyHelper": "このエンドポイントが認証を必要としない場合は空欄のままにしてください。",
+        "apiKeyRequiredHelper": "このマニフェストは資格情報スロットを宣言しています。プロバイダーの API キーを入力してください。"
       },
       "errors": {
         "nameRequired": "このエンジンの表示名を入力してください。",
         "baseUrlRequired": "このエンジンが呼び出すベース URL を入力してください。",
         "baseUrlInvalid": "ベース URL は http:// または https:// で始まる必要があります。",
         "pluginRequired": "このエンジンのプラグイン JSON を入力してください。",
-        "pluginInvalid": "プラグイン JSON が有効な JSON オブジェクトではありません。"
+        "pluginInvalid": "プラグイン JSON が有効な JSON オブジェクトではありません。",
+        "parseAt": "行 {line}、列 {col} に無効な JSON があります。",
+        "apiKeyRequired": "このマニフェストには API キーが必要です。インストール前に入力してください。"
       },
       "toasts": {
         "added": "{name} を追加しました",
-        "failed": "カスタムエンジンの追加に失敗しました"
+        "failed": "カスタムエンジンの追加に失敗しました",
+        "installed": "{name} をインストールしました。有効化する前にテストしてください。",
+        "enabled": "{name} は有効化され、ユーザーが利用できます。",
+        "validateFailed": "マニフェストを検証できませんでした。もう一度お試しください。",
+        "testFailed": "テストを実行できませんでした。もう一度お試しください。",
+        "enableFailed": "エンジンを有効化できませんでした。もう一度お試しください。"
+      },
+      "format": "整形",
+      "validate": "検証",
+      "validating": "検証中…",
+      "installDisabled": "インストール（無効）",
+      "installing": "インストール中…",
+      "testConnection": "接続をテスト",
+      "testAgain": "再テスト",
+      "testing": "テスト中…",
+      "saveRetest": "保存して再テスト",
+      "enableNow": "今すぐ有効化",
+      "enabling": "有効化中…",
+      "advanced": "詳細オプション",
+      "schemaHint": "必須: manifestVersion、id、version、name、baseUrl、capabilities、operations。",
+      "destination": "送信先",
+      "invalidTitle": "マニフェストを検証できませんでした",
+      "whitelistLabel": "許可するモデル",
+      "whitelistHelper": "このエンジンが提供するモデルと既定のモデルを選びます。",
+      "setDefault": "既定に設定",
+      "defaultModel": "既定",
+      "allowInsecureHttp": "平文の http:// を許可（信頼できるローカルテストのみ）",
+      "allowPrivateNetwork": "プライベートネットワークを許可（LAN、localhost）",
+      "allowWarning": "信頼できる送信先の場合のみ有効にしてください。プロンプトとキーが暗号化されていない、または内部の接続で送信されます。",
+      "steps": {
+        "label": "設定の手順",
+        "validate": "検証",
+        "install": "インストール",
+        "test": "テスト",
+        "enable": "有効化"
+      },
+      "caps": {
+        "chat": "チャット",
+        "streaming": "ストリーミング",
+        "tools": "ツール",
+        "vision": "ビジョン",
+        "reasoning": "推論",
+        "embeddings": "埋め込み",
+        "imageGen": "画像生成",
+        "modelListing": "モデル一覧"
+      },
+      "test": {
+        "okModels": "接続しました — プロバイダーは {count} 個のモデルを返しました。",
+        "okConfig": "設定を確認しました。",
+        "okConfigHint": "このマニフェストにはモデル一覧の操作がないため、呼び出しは行われませんでした。有効化後にテストチャットをお試しください。",
+        "failed": "テストに合格しませんでした。",
+        "suggest": {
+          "httpStatus": "プロバイダーが呼び出しを拒否しました。キー、エンドポイント、アカウントのアクセス権を確認してください。",
+          "transport": "ホストに到達できませんでした。URL、DNS、ファイアウォールを確認してください。",
+          "urlNotAllowed": "送信先がブロックされています。プライベートネットワーク、オプトインなしの平文 HTTP、またはホスト外へのリダイレクトです。",
+          "responseMapping": "プロバイダーの応答が、マニフェストのマッピングが想定しない形式でした。",
+          "billing": "プロバイダー側の課金の問題です。クォータまたは支払いを確認してください。",
+          "generic": "マニフェスト、エンドポイント、キーを確認してから再度テストしてください。"
+        }
       }
     },
     "noKeys": {

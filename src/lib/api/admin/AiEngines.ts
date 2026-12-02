@@ -7,6 +7,9 @@ import type {
   AIEngine,
   AIEngineModels,
   CustomAIEngineCreate,
+  PluginConfig,
+  PluginTestResponse,
+  PluginValidateResponse,
 } from '../../admin/types.js';
 
 export async function getAIEngines(): Promise<AIEngine[]> {
@@ -60,6 +63,8 @@ export async function updateAIEngine(
     whitelisted_models?: string[];
     default_model?: string | null;
     is_default?: boolean;
+    /** Re-validated plugin config, for editing an installed custom engine. */
+    plugin_config?: PluginConfig;
   }
 ): Promise<AIEngine> {
   const response = await request<AIEngine>(`/admin/ai-engines/${engineKey}`, {
@@ -97,7 +102,7 @@ export async function deleteAIEngineKey(engineKey: string): Promise<AIEngine> {
 
 /**
  * Register a custom, OpenAI-compatible engine (ai-engines.html
- * "Add Custom Engine").
+ * "Add Custom Engine"). Installs disabled (doc 05, §3).
  */
 export async function createCustomAIEngine(
   data: CustomAIEngineCreate
@@ -107,4 +112,41 @@ export async function createCustomAIEngine(
     body: JSON.stringify(data),
   });
   return response;
+}
+
+/**
+ * Step 1 "Format": the JSON Schema (draft 2020-12) a provider manifest is
+ * checked against, used to drive the editor. Fetch once per session and cache;
+ * it changes only with a backend release (doc 05, §1).
+ */
+export async function getAIEnginePluginSchema(): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>('/admin/ai-engines/plugin-schema', {
+    method: 'GET',
+  });
+}
+
+/**
+ * Step 2 "Validate": full server-side check and compile of a plugin config,
+ * without saving or contacting the provider. Always resolves HTTP 200 — read
+ * `valid` and `error` from the body, not the status (doc 05, §2).
+ */
+export async function validateAIEnginePlugin(
+  pluginConfig: PluginConfig
+): Promise<PluginValidateResponse> {
+  return request<PluginValidateResponse>('/admin/ai-engines/plugin-validate', {
+    method: 'POST',
+    body: JSON.stringify({ plugin_config: pluginConfig }),
+  });
+}
+
+/**
+ * Step 4 "Test": call the provider with the saved key and endpoint, recording
+ * the result as the engine's key status (doc 05, §4).
+ */
+export async function testAIEngine(
+  engineKey: string
+): Promise<PluginTestResponse> {
+  return request<PluginTestResponse>(`/admin/ai-engines/${engineKey}/test`, {
+    method: 'POST',
+  });
 }

@@ -1810,7 +1810,7 @@
     "custom": {
       "cta": "Añadir motor personalizado",
       "title": "Añadir motor personalizado",
-      "subtitle": "Conecta un punto final compatible con OpenAI",
+      "subtitle": "Valida un manifiesto de proveedor, pruébalo y luego actívalo",
       "submit": "Añadir motor",
       "adding": "Añadiendo…",
       "fields": {
@@ -1818,23 +1818,84 @@
         "nameHelper": "Se muestra en la tarjeta del motor y dondequiera que aparezca este motor.",
         "namePlaceholder": "p. ej. Clúster vLLM interno",
         "baseUrl": "URL base personalizada",
-        "baseUrlHelper": "El punto final que Grengin llamará en lugar de la URL predeterminada del proveedor.",
-        "plugin": "JSON del complemento",
-        "pluginHelper": "Configuración del proveedor, lista de modelos y reglas de enrutamiento en el esquema de complementos de OpenAI.",
+        "baseUrlHelper": "Punto final a llamar en lugar del baseUrl del manifiesto, para endpoints autoalojados o regionales. Déjalo en blanco para conservar el del manifiesto.",
+        "plugin": "Manifiesto del proveedor",
+        "pluginHelper": "El manifiesto del complemento del proveedor (JSON): URL base, capacidades, operaciones y mapeos.",
         "compatible": "Compatible con OpenAI",
         "optional": "Opcional",
-        "apiKeyHelper": "Déjalo en blanco si este punto final no requiere autenticación."
+        "apiKeyHelper": "Déjalo en blanco si este punto final no requiere autenticación.",
+        "apiKeyRequiredHelper": "Este manifiesto declara un espacio de credenciales: introduce la clave API del proveedor."
       },
       "errors": {
         "nameRequired": "Introduce un nombre visible para este motor.",
         "baseUrlRequired": "Introduce la URL base a la que debe llamar este motor.",
         "baseUrlInvalid": "La URL base debe empezar por http:// o https://.",
         "pluginRequired": "Introduce el JSON del complemento para este motor.",
-        "pluginInvalid": "El JSON del complemento no es un objeto JSON válido."
+        "pluginInvalid": "El JSON del complemento no es un objeto JSON válido.",
+        "parseAt": "JSON no válido en la línea {line}, columna {col}.",
+        "apiKeyRequired": "Este manifiesto necesita una clave API: introdúcela antes de instalar."
       },
       "toasts": {
         "added": "{name} añadido correctamente",
-        "failed": "No se pudo añadir el motor personalizado"
+        "failed": "No se pudo añadir el motor personalizado",
+        "installed": "{name} instalado: pruébalo antes de activarlo.",
+        "enabled": "{name} está activado y disponible para los usuarios.",
+        "validateFailed": "No se pudo validar el manifiesto. Inténtalo de nuevo.",
+        "testFailed": "No se pudo ejecutar la prueba. Inténtalo de nuevo.",
+        "enableFailed": "No se pudo activar el motor. Inténtalo de nuevo."
+      },
+      "format": "Formatear",
+      "validate": "Validar",
+      "validating": "Validando…",
+      "installDisabled": "Instalar (desactivado)",
+      "installing": "Instalando…",
+      "testConnection": "Probar conexión",
+      "testAgain": "Probar de nuevo",
+      "testing": "Probando…",
+      "saveRetest": "Guardar y volver a probar",
+      "enableNow": "Activar ahora",
+      "enabling": "Activando…",
+      "advanced": "Opciones avanzadas",
+      "schemaHint": "Obligatorios: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
+      "destination": "Destino",
+      "invalidTitle": "El manifiesto no se validó",
+      "whitelistLabel": "Modelos permitidos",
+      "whitelistHelper": "Elige qué modelos ofrece este motor y cuál es el predeterminado.",
+      "setDefault": "Predeterminar",
+      "defaultModel": "Predeterminado",
+      "allowInsecureHttp": "Permitir http:// sin cifrar (solo pruebas locales de confianza)",
+      "allowPrivateNetwork": "Permitir redes privadas (LAN, localhost)",
+      "allowWarning": "Actívalos solo para un destino de confianza: los prompts y las claves se enviarán por una conexión no segura o interna.",
+      "steps": {
+        "label": "Pasos de configuración",
+        "validate": "Validar",
+        "install": "Instalar",
+        "test": "Probar",
+        "enable": "Activar"
+      },
+      "caps": {
+        "chat": "Conversación",
+        "streaming": "Transmisión",
+        "tools": "Herramientas",
+        "vision": "Visión",
+        "reasoning": "Razonamiento",
+        "embeddings": "Incrustaciones",
+        "imageGen": "Generación de imágenes",
+        "modelListing": "Listado de modelos"
+      },
+      "test": {
+        "okModels": "Conectado: el proveedor listó {count} modelos.",
+        "okConfig": "Configuración verificada.",
+        "okConfigHint": "Este manifiesto no tiene operación de lista de modelos, así que no se hizo ninguna llamada. Prueba un chat de prueba una vez activado.",
+        "failed": "La prueba no pasó.",
+        "suggest": {
+          "httpStatus": "El proveedor rechazó la llamada. Revisa la clave, el punto final y el acceso de la cuenta.",
+          "transport": "No se pudo alcanzar el host. Revisa la URL, el DNS y el cortafuegos.",
+          "urlNotAllowed": "El destino está bloqueado: una red privada o HTTP sin cifrar sin la opción activada, o una redirección fuera del host.",
+          "responseMapping": "El proveedor respondió con una forma que los mapeos del manifiesto no esperan.",
+          "billing": "Problema de facturación del lado del proveedor: revisa la cuota o el pago.",
+          "generic": "Revisa el manifiesto, el punto final y la clave, y vuelve a probar."
+        }
       }
     },
     "noKeys": {
