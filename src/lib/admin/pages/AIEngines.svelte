@@ -38,7 +38,7 @@ SPDX-License-Identifier: Apache-2.0
     PluginTestResponse,
     PluginValidateResponse,
   } from "../types.js";
-  import { addManualChatModel, declaredEngineModels, hasSelectableEngineModels, mergeEngineModelOptions, supportsManualChatModels } from "../customEngineModels.js";
+  import { addManualChatModel, declaredEngineModels, hasSelectableEngineModels, mergeEngineModelOptions, savedModelOptions, supportsManualChatModels } from "../customEngineModels.js";
   import {
     categoryForEngine,
     categoryOrder,
@@ -230,13 +230,11 @@ SPDX-License-Identifier: Apache-2.0
   /** Model choices must outlive toggling one of them off. */
   const customModelOptions = $derived.by(() => {
     const declared = declaredEngineModels(validatedConfig);
-    const listed = mergeEngineModelOptions(customDiscovered, declared)
-      .map((m) => ({ id: m.model_id, name: m.display_name }));
     // Only a complete listing shows that a saved model is gone; a failed or pending one
     // hides live-only models, which must stay selected rather than be dropped on save.
-    if (customDiscoveryStatus === "live" || customDiscoveryStatus === "configured_only") return listed;
-    const missing = customSavedModels.filter((id) => !listed.some((m) => m.id === id));
-    return [...listed, ...missing.map((id) => ({ id, name: id }))];
+    const complete = customDiscoveryStatus === "live" || customDiscoveryStatus === "configured_only";
+    return mergeEngineModelOptions(customDiscovered, declared, complete ? [] : savedModelOptions(customSavedModels))
+      .map((m) => ({ id: m.model_id, name: m.display_name }));
   });
   const selectedCustomModels = $derived(customWhitelist.filter((id) =>
     customModelOptions.some((model) => model.id === id)
@@ -249,8 +247,8 @@ SPDX-License-Identifier: Apache-2.0
     testResult?.error_class === "unauthorized" || testResult?.error_class === "missing_credential",
   );
   const customCanEnable = $derived(
-    (testResult?.valid ||
-      (testResult?.mode === "model_list" && hasSelectedCustomModel && !keyRejected)) &&
+    !keyRejected &&
+    (testResult?.valid || (testResult?.mode === "model_list" && hasSelectedCustomModel)) &&
     (hasSelectedCustomModel || (validation?.capabilities?.embeddings &&
       !validation.capabilities.chat && !validation.capabilities.imageGeneration)),
   );
@@ -552,9 +550,12 @@ SPDX-License-Identifier: Apache-2.0
     );
   }
 
+  // A failed listing cannot show that a saved model is gone, so it stays listed and editable.
   const allModels = $derived(mergeEngineModelOptions(
     store.availableModels?.models ?? [],
     declaredEngineModels(configPluginDraft ?? store.selectedEngine?.plugin_config ?? null),
+    store.availableModels?.discovery?.status === "failed"
+      ? savedModelOptions(store.selectedEngine?.whitelisted_models ?? []) : [],
   ));
 
   const visibleModels = $derived.by(() => {
@@ -3352,7 +3353,7 @@ SPDX-License-Identifier: Apache-2.0
             {$_("aiEngines.custom.test.okConfig")}
           </span>
           <span class="ace-test-sub">
-            {$_("aiEngines.custom.test.okConfigHint")}
+            {$_(keyRejected ? "aiEngines.custom.test.suggest.unauthorized" : "aiEngines.custom.test.okConfigHint")}
           </span>
         {:else}
           <span class="ace-test-title">

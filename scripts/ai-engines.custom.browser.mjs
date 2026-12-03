@@ -17,14 +17,15 @@ const row = ({ id, name }) => ({ model_id: id, display_name: name, model_type: '
 const conflict = { detail: { type: 'rich', code: 5002, description: 'Conflict', solution: '',
   description_key: 'error.db.conflict.description', solution_key: 'error.db.conflict.solution', params: { app: 'grengin' } } };
 
-async function fixture({ models = [], existing = false, keyless = false, offline = false, refreshFailure = false } = {}) {
+async function fixture({ models = [], existing = false, keyless = false, offline = false, refreshFailure = false,
+  whitelist = [], defaultModel = null, testReply = null, listing = null } = {}) {
   const manifest = { ...starter, models: models.map(declared), ...(keyless ? { credentials: [] } : {}) };
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   const events = {posts: 0, lists: 0, refreshes: 0, writes: [], lookups: 0};
   let engine = existing ? { engine_key: key, display_name: 'Saved engine', is_enabled: false,
     api_key_configured: !keyless, api_key_status: 'not_validated',
     plugin_config: { manifest, configuration: { region: 'existing' } },
-    default_model: null, whitelisted_models: [] } : null;
+    default_model: defaultModel, whitelisted_models: whitelist } : null;
   await context.addInitScript(() => {
     localStorage.setItem('grengin_access_token', 'synthetic-test-token');
     localStorage.setItem('grengin_user', JSON.stringify({id:'synthetic', email:'test@example.invalid', name:'Test user'}));
@@ -60,13 +61,14 @@ async function fixture({ models = [], existing = false, keyless = false, offline
       return reply(engine ? [engine] : []);
     }
     if (path === `/admin/ai-engines/${key}/test`) {
+      if (testReply) return reply(testReply);
       if (!offline) return reply({valid:true,mode:'model_list',models_available:1,error_class:null});
       return reply({valid:false,mode:'model_list',models_available:null,error_class:'http_status',
         model_results:{discovery:{status:'failed',error_class:'http_status'},models:engine.plugin_config.manifest.models.map(row)}});
     }
     if (path === `/admin/ai-engines/${key}/models`) {
       events.refreshes++;
-      return reply({models:[row({id:'live-only',name:'Live model'})]});
+      return reply(listing ?? {models:[row({id:'live-only',name:'Live model'})]});
     }
     if (path === `/admin/ai-engines/${key}` && method === 'PUT') {
       events.writes.push(req.postDataJSON());
@@ -158,6 +160,34 @@ try {
     assert.equal(f.events.writes.length,1);
     await f.context.close();
     console.log('Keyless engines remain configurable, including manual model setup.');
+  }
+  {
+    // A configuration-only test cannot re-check the key, so an earlier rejection must still block Enable.
+    const f = await fixture({existing:true,models:['pinned'],whitelist:['pinned'],defaultModel:'pinned',
+      testReply:{valid:true,mode:'configuration',models_available:null,error_class:null,api_key_status:'invalid'}});
+    await f.startInstall();
+    await f.button('Open existing engine').click();
+    await f.button('Test connection').click();
+    await f.page.getByText('The provider rejected the API key.',{exact:false}).waitFor();
+    assert.ok(await f.button('Enable now').isDisabled(),'a rejected key must not be offered Enable');
+    assert.equal(f.events.writes.length,0);
+    await f.context.close();
+    console.log('A recorded key rejection blocks Enable after a configuration-only test.');
+  }
+  {
+    // Configure during a listing outage keeps the saved live-only model visible and selected.
+    const f = await fixture({existing:true,models:['pinned'],whitelist:['live-only'],defaultModel:'live-only',
+      listing:{models:[row({id:'pinned',name:'pinned'})],discovery:{status:'failed',error_class:'http_status'}}});
+    await f.button('Configure Engine').click();
+    const saved = f.page.getByRole('checkbox',{name:'live-only',exact:true});
+    await saved.waitFor();
+    assert.ok(await saved.isChecked(),'the saved model stays selected');
+    await f.button('Save Changes').click();
+    await f.page.locator('#config-manual-model-id').waitFor({state:'hidden'});
+    assert.deepEqual(f.engine().whitelisted_models,['live-only']);
+    assert.equal(f.engine().default_model,'live-only');
+    await f.context.close();
+    console.log('Configure keeps saved live-only models editable while the listing fails.');
   }
 } finally {
   await browser.close();

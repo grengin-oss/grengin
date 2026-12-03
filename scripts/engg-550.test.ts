@@ -18,7 +18,7 @@ import type {
   CustomAIEngineCreate,
   PluginConfig,
 } from '../src/lib/admin/types.js';
-import { addManualChatModel, declaredEngineModels, mergeEngineModelOptions } from '../src/lib/admin/customEngineModels.js';
+import { addManualChatModel, declaredEngineModels, mergeEngineModelOptions, savedModelOptions } from '../src/lib/admin/customEngineModels.js';
 
 const originalFetch = globalThis.fetch;
 const calls: Array<{ url: string; options?: RequestInit }> = [];
@@ -147,6 +147,10 @@ try {
   const declared = declaredEngineModels(configured);
   const live = [{ ...declared[0], display_name: 'Live metadata' }];
   assert.deepEqual(mergeEngineModelOptions(live, declared), live);
+  // During a failed listing a saved live-only model stays an option; listed details still win.
+  const options = mergeEngineModelOptions(live, declared, savedModelOptions([live[0].model_id, 'live-only']));
+  assert.deepEqual(options.map((m) => m.model_id), [live[0].model_id, 'live-only']);
+  assert.equal(options[0].display_name, 'Live metadata');
 
   console.log('ENGG-550 custom-LLM flow: schema/validate/install/test/enable contracts and starter manifest passed');
 } finally {

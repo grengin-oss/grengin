@@ -56,3 +56,8 @@ export function addManualChatModel(config: PluginConfig, input: string): PluginC
     },
   };
 }
+
+/** Saved selections as plain options; merge them last so listed details win. */
+export function savedModelOptions(saved: readonly string[]): AIEngineModel[] {
+  return saved.map((id) => ({ model_id: id, display_name: id, is_whitelisted: true }));
+}
