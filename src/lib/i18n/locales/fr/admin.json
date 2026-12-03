@@ -1824,7 +1824,8 @@
         "compatible": "Compatible OpenAI",
         "optional": "Facultatif",
         "apiKeyHelper": "Laissez vide si ce point de terminaison ne nécessite pas d'authentification.",
-        "apiKeyRequiredHelper": "Ce manifeste déclare un emplacement d'identifiants : saisissez la clé API du fournisseur."
+        "apiKeyRequiredHelper": "Ce manifeste déclare un emplacement d'identifiants : saisissez la clé API du fournisseur.",
+        "configurationJson": "Valeurs de configuration (JSON)"
       },
       "errors": {
         "nameRequired": "Saisissez un nom d'affichage pour ce moteur.",
@@ -1834,7 +1835,15 @@
         "pluginInvalid": "Le JSON du plugin n'est pas un objet JSON valide.",
         "parseAt": "JSON non valide à la ligne {line}, colonne {col}.",
         "apiKeyRequired": "Ce manifeste nécessite une clé API : saisissez-en une avant d'installer.",
-        "idChanged": "L'id du manifeste ne peut pas changer après l'installation. Conservez l'id ou ajoutez-le comme un nouveau moteur."
+        "idChanged": "L'id du manifeste ne peut pas changer après l'installation. Conservez l'id ou ajoutez-le comme un nouveau moteur.",
+        "duplicateId": "Un moteur portant l’ID {id} est déjà installé. Ouvrez-le pour poursuivre la configuration ou changez l’ID du manifeste pour ajouter un second moteur.",
+        "catalogConflict": "Cet ID appartient à un moteur du catalogue déjà installé. Configurez-le dans Moteurs IA ou choisissez un autre ID de manifeste.",
+        "noSavedEngine": "Aucun moteur enregistré ne correspond à cet ID. Vous pouvez réessayer l’installation.",
+        "existingUnavailable": "Impossible de vérifier le moteur enregistré. Actualisez Moteurs IA avant de réessayer.",
+        "liveModels": "Impossible de charger les modèles du fournisseur. Réessayez ou ajoutez un modèle de chat avec son ID exact.",
+        "manualModel": "Saisissez l’ID exact du modèle de chat, sans espaces (256 caractères maximum).",
+        "configurationJson": "Les valeurs de configuration doivent former un objet JSON.",
+        "replacementFailed": "La nouvelle connexion n'a pas réussi le test : ce moteur conserve sa connexion actuelle. {reason} Pour l'enregistrer malgré tout, désactivez d'abord le moteur."
       },
       "toasts": {
         "added": "{name} ajouté avec succès",
@@ -1855,6 +1864,14 @@
       "testing": "Test en cours…",
       "saveRetest": "Enregistrer et retester",
       "enableNow": "Activer maintenant",
+      "enableConfigured": "Activer avec les modèles configurés",
+      "manualModelId": "Ajouter un modèle de chat par son ID",
+      "addModel": "Ajouter le modèle",
+      "refreshModels": "Actualiser les modèles du fournisseur",
+      "configuredOnly": "Ce plugin ne propose pas de liste de modèles en direct. Les modèles configurés sont affichés.",
+      "editManifest": "Modifier le manifeste ou la connexion",
+      "openExisting": "Ouvrir le moteur existant",
+      "selectModelsBeforeEnable": "Sélectionnez ou ajoutez un modèle avant d’activer ce moteur.",
       "enabling": "Activation…",
       "advanced": "Options avancées",
       "schemaHint": "Requis : manifestVersion, id, version, name, baseUrl, capabilities, operations.",
@@ -1891,6 +1908,7 @@
         "failed": "Le test a échoué.",
         "suggest": {
           "httpStatus": "Le fournisseur a refusé l'appel. Vérifiez la clé, le point de terminaison et les accès du compte.",
+          "unauthorized": "Le fournisseur a refusé la clé API. Saisissez une clé valide, puis enregistrez et testez à nouveau.",
           "transport": "Impossible de joindre l'hôte. Vérifiez l'URL, le DNS et le pare-feu.",
           "urlNotAllowed": "La destination est bloquée : réseau privé ou HTTP non chiffré sans l'option activée, ou une redirection hors de l'hôte.",
           "responseMapping": "Le fournisseur a répondu dans un format que les mappages du manifeste n'attendent pas.",

@@ -6,6 +6,7 @@ import type { ProviderCategoryDef } from '../../admin/providerCategories.js';
 import type {
   AIEngine,
   AIEngineModels,
+  AIEnginePatch,
   CustomAIEngineCreate,
   PluginConfig,
   PluginTestResponse,
@@ -57,15 +58,7 @@ export async function getAIEngine(engineKey: string): Promise<AIEngine> {
 
 export async function updateAIEngine(
   engineKey: string,
-  data: {
-    is_enabled?: boolean;
-    api_key?: string;
-    whitelisted_models?: string[];
-    default_model?: string | null;
-    is_default?: boolean;
-    /** Re-validated plugin config, for editing an installed custom engine. */
-    plugin_config?: PluginConfig;
-  }
+  data: Omit<AIEnginePatch, 'is_default'>,
 ): Promise<AIEngine> {
   const response = await request<AIEngine>(`/admin/ai-engines/${engineKey}`, {
     method: 'PUT',

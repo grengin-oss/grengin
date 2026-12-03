@@ -86,11 +86,12 @@ export interface AIEngine {
   icon_dark?: string;
   is_enabled: boolean;
   api_key_configured: boolean;
-  api_key_status?: 'valid' | 'in_valid' | 'not_validated' | 'not_configured';
+  api_key_status?: 'valid' | 'invalid' | 'not_validated' | 'not_configured';
   api_key_preview?: string | null;
   api_key_last_validated_at?: string | null;
   whitelisted_models?: string[];
   default_model?: string | null;
+  plugin_config?: PluginConfig | null;
   updated_at?: string | null;
 }
 
@@ -158,6 +159,8 @@ export type PluginTestMode = 'model_list' | 'configuration';
 /** Short error class from the test step — never the provider's error body. */
 export type PluginTestErrorClass =
   | 'http_status'
+  | 'unauthorized'
+  | 'missing_credential'
   | 'transport'
   | 'url_not_allowed'
   | 'response_mapping'
@@ -170,6 +173,9 @@ export interface PluginTestResponse {
   mode: PluginTestMode;
   models_available: number | null;
   error_class: PluginTestErrorClass | string | null;
+  model_results?: AIEngineModels;
+  /** The key status recorded after this test; an inconclusive test keeps an earlier rejection. */
+  api_key_status?: 'valid' | 'invalid' | 'not_validated' | 'not_configured';
 }
 
 /**
@@ -479,6 +485,17 @@ export interface AIEngineModel {
 
 export interface AIEngineModels {
   models: AIEngineModel[];
+  discovery?: { status: 'live' | 'configured_only' | 'failed'; error_class?: string };
+}
+
+export interface AIEnginePatch {
+  is_enabled?: boolean;
+  api_key?: string;
+  whitelisted_models?: string[];
+  default_model?: string | null;
+  default_image_gen_model?: string;
+  is_default?: boolean;
+  plugin_config?: PluginConfig;
 }
 
 export interface BrandingSettings {

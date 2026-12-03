@@ -18,6 +18,7 @@ import type {
   CustomAIEngineCreate,
   PluginConfig,
 } from '../src/lib/admin/types.js';
+import { addManualChatModel, declaredEngineModels, mergeEngineModelOptions, savedModelOptions } from '../src/lib/admin/customEngineModels.js';
 
 const originalFetch = globalThis.fetch;
 const calls: Array<{ url: string; options?: RequestInit }> = [];
@@ -133,6 +134,23 @@ try {
   }
   const reserved = new Set(['openai', 'anthropic', 'mistral', 'gemini', 'grengin']);
   assert.equal(reserved.has(String(seed.id).toLowerCase()), false, 'starter manifest id must not be reserved');
+
+  const seedConfig = { ...config, manifest: seed, configuration: { region: 'test' } };
+  const configured = addManualChatModel(seedConfig, ' owner/model-v1 ');
+  assert.ok(configured);
+  assert.equal(declaredEngineModels(configured)[0]?.model_id, 'owner/model-v1');
+  assert.deepEqual(configured.configuration, { region: 'test' });
+  assert.equal(declaredEngineModels(seedConfig).length, 0, 'add must not mutate the previous draft');
+  assert.equal(addManualChatModel(configured, 'owner/model-v1'), configured);
+  assert.equal(addManualChatModel(seedConfig, 'bad model'), null);
+  assert.equal(addManualChatModel(config, 'no-chat'), null);
+  const declared = declaredEngineModels(configured);
+  const live = [{ ...declared[0], display_name: 'Live metadata' }];
+  assert.deepEqual(mergeEngineModelOptions(live, declared), live);
+  // During a failed listing a saved live-only model stays an option; listed details still win.
+  const options = mergeEngineModelOptions(live, declared, savedModelOptions([live[0].model_id, 'live-only']));
+  assert.deepEqual(options.map((m) => m.model_id), [live[0].model_id, 'live-only']);
+  assert.equal(options[0].display_name, 'Live metadata');
 
   console.log('ENGG-550 custom-LLM flow: schema/validate/install/test/enable contracts and starter manifest passed');
 } finally {

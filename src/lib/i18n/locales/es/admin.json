@@ -1824,7 +1824,8 @@
         "compatible": "Compatible con OpenAI",
         "optional": "Opcional",
         "apiKeyHelper": "Déjalo en blanco si este punto final no requiere autenticación.",
-        "apiKeyRequiredHelper": "Este manifiesto declara un espacio de credenciales: introduce la clave API del proveedor."
+        "apiKeyRequiredHelper": "Este manifiesto declara un espacio de credenciales: introduce la clave API del proveedor.",
+        "configurationJson": "Valores de configuración (JSON)"
       },
       "errors": {
         "nameRequired": "Introduce un nombre visible para este motor.",
@@ -1834,7 +1835,15 @@
         "pluginInvalid": "El JSON del complemento no es un objeto JSON válido.",
         "parseAt": "JSON no válido en la línea {line}, columna {col}.",
         "apiKeyRequired": "Este manifiesto necesita una clave API: introdúcela antes de instalar.",
-        "idChanged": "El id del manifiesto no puede cambiar tras la instalación. Mantén el id o añade esto como un nuevo motor."
+        "idChanged": "El id del manifiesto no puede cambiar tras la instalación. Mantén el id o añade esto como un nuevo motor.",
+        "duplicateId": "Ya hay un motor instalado con el ID {id}. Ábrelo para continuar la configuración o cambia el ID del manifiesto para añadir otro motor.",
+        "catalogConflict": "Ese ID pertenece a un motor del catálogo ya instalado. Configúralo en Motores de IA o elige otro ID de manifiesto.",
+        "noSavedEngine": "No se ha encontrado un motor guardado con ese ID. Puedes volver a intentar instalarlo.",
+        "existingUnavailable": "No se pudo comprobar el motor guardado. Actualiza Motores de IA antes de volver a intentarlo.",
+        "liveModels": "No se pudieron cargar los modelos del proveedor. Vuelve a intentarlo o añade un modelo de chat con su ID exacto.",
+        "manualModel": "Introduce el ID exacto del modelo de chat, sin espacios (máximo 256 caracteres).",
+        "configurationJson": "Los valores de configuración deben ser un objeto JSON.",
+        "replacementFailed": "La nueva conexión no superó la prueba, así que este motor mantiene su conexión actual. {reason} Para guardarla igualmente, desactiva antes el motor."
       },
       "toasts": {
         "added": "{name} añadido correctamente",
@@ -1855,6 +1864,14 @@
       "testing": "Probando…",
       "saveRetest": "Guardar y volver a probar",
       "enableNow": "Activar ahora",
+      "enableConfigured": "Activar con los modelos configurados",
+      "manualModelId": "Añadir un modelo de chat por ID",
+      "addModel": "Añadir modelo",
+      "refreshModels": "Actualizar los modelos del proveedor",
+      "configuredOnly": "Este complemento no tiene un punto de acceso para listar modelos en tiempo real. Se muestran los modelos configurados.",
+      "editManifest": "Editar el manifiesto o la conexión",
+      "openExisting": "Abrir el motor existente",
+      "selectModelsBeforeEnable": "Selecciona o añade un modelo antes de activar este motor.",
       "enabling": "Activando…",
       "advanced": "Opciones avanzadas",
       "schemaHint": "Obligatorios: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
@@ -1891,6 +1908,7 @@
         "failed": "La prueba no pasó.",
         "suggest": {
           "httpStatus": "El proveedor rechazó la llamada. Revisa la clave, el punto final y el acceso de la cuenta.",
+          "unauthorized": "El proveedor rechazó la clave de API. Introduce una clave válida y vuelve a guardar y probar.",
           "transport": "No se pudo alcanzar el host. Revisa la URL, el DNS y el cortafuegos.",
           "urlNotAllowed": "El destino está bloqueado: una red privada o HTTP sin cifrar sin la opción activada, o una redirección fuera del host.",
           "responseMapping": "El proveedor respondió con una forma que los mapeos del manifiesto no esperan.",

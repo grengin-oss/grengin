@@ -1824,7 +1824,8 @@
         "compatible": "OpenAI 호환",
         "optional": "선택 사항",
         "apiKeyHelper": "이 엔드포인트에 인증이 필요 없으면 비워 두세요.",
-        "apiKeyRequiredHelper": "이 매니페스트는 자격 증명 슬롯을 선언합니다 — 공급자 API 키를 입력하세요."
+        "apiKeyRequiredHelper": "이 매니페스트는 자격 증명 슬롯을 선언합니다 — 공급자 API 키를 입력하세요.",
+        "configurationJson": "설정 값(JSON)"
       },
       "errors": {
         "nameRequired": "이 엔진의 표시 이름을 입력하세요.",
@@ -1834,7 +1835,15 @@
         "pluginInvalid": "플러그인 JSON이 올바른 JSON 객체가 아닙니다.",
         "parseAt": "{line}행 {col}열에 잘못된 JSON이 있습니다.",
         "apiKeyRequired": "이 매니페스트에는 API 키가 필요합니다 — 설치 전에 입력하세요.",
-        "idChanged": "매니페스트 id는 설치 후 변경할 수 없습니다. id를 유지하거나 새 엔진으로 추가하세요."
+        "idChanged": "매니페스트 id는 설치 후 변경할 수 없습니다. id를 유지하거나 새 엔진으로 추가하세요.",
+        "duplicateId": "ID가 {id}인 엔진이 이미 설치되어 있습니다. 기존 엔진을 열어 설정을 계속하거나 매니페스트 ID를 변경하여 다른 엔진을 추가하세요.",
+        "catalogConflict": "이 ID는 설치된 카탈로그 엔진에 속합니다. AI 엔진에서 설정하거나 다른 매니페스트 ID를 선택하세요.",
+        "noSavedEngine": "이 ID로 저장된 엔진이 없습니다. 설치를 다시 시도할 수 있습니다.",
+        "existingUnavailable": "저장된 엔진을 확인할 수 없습니다. 다시 시도하기 전에 AI 엔진을 새로고침하세요.",
+        "liveModels": "공급자의 모델을 불러올 수 없습니다. 다시 시도하거나 정확한 ID로 채팅 모델을 추가하세요.",
+        "manualModel": "공급자의 정확한 채팅 모델 ID를 공백 없이 입력하세요(최대 256자).",
+        "configurationJson": "설정 값은 JSON 객체여야 합니다.",
+        "replacementFailed": "새 연결이 테스트를 통과하지 못해 이 엔진은 현재 연결을 유지합니다. {reason} 그래도 저장하려면 먼저 엔진을 비활성화하세요."
       },
       "toasts": {
         "added": "{name}이(가) 추가되었습니다",
@@ -1855,6 +1864,14 @@
       "testing": "테스트 중…",
       "saveRetest": "저장 후 재테스트",
       "enableNow": "지금 활성화",
+      "enableConfigured": "설정된 모델로 활성화",
+      "manualModelId": "ID로 채팅 모델 추가",
+      "addModel": "모델 추가",
+      "refreshModels": "공급자 모델 목록 새로고침",
+      "configuredOnly": "이 플러그인에는 실시간 모델 목록 엔드포인트가 없습니다. 설정된 모델을 표시합니다.",
+      "editManifest": "매니페스트 또는 연결 편집",
+      "openExisting": "기존 엔진 열기",
+      "selectModelsBeforeEnable": "이 엔진을 활성화하기 전에 모델을 선택하거나 추가하세요.",
       "enabling": "활성화 중…",
       "advanced": "고급 옵션",
       "schemaHint": "필수: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
@@ -1891,6 +1908,7 @@
         "failed": "테스트를 통과하지 못했습니다.",
         "suggest": {
           "httpStatus": "공급자가 호출을 거부했습니다. 키, 엔드포인트, 계정 권한을 확인하세요.",
+          "unauthorized": "공급자가 API 키를 거부했습니다. 올바른 키를 입력한 후 저장하고 다시 테스트하세요.",
           "transport": "호스트에 연결할 수 없습니다. URL, DNS, 방화벽을 확인하세요.",
           "urlNotAllowed": "대상이 차단되었습니다 — 사설 네트워크, 옵트인 없는 평문 HTTP, 또는 호스트 밖으로의 리디렉션입니다.",
           "responseMapping": "공급자의 응답이 매니페스트 매핑이 예상하지 않는 형식입니다.",

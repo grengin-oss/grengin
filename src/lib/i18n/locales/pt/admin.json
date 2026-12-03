@@ -1824,7 +1824,8 @@
         "compatible": "Compatível com OpenAI",
         "optional": "Opcional",
         "apiKeyHelper": "Deixe em branco se este endpoint não exigir autenticação.",
-        "apiKeyRequiredHelper": "Este manifesto declara um espaço de credencial: informe a chave de API do provedor."
+        "apiKeyRequiredHelper": "Este manifesto declara um espaço de credencial: informe a chave de API do provedor.",
+        "configurationJson": "Valores de configuração (JSON)"
       },
       "errors": {
         "nameRequired": "Informe um nome de exibição para este motor.",
@@ -1834,7 +1835,15 @@
         "pluginInvalid": "O JSON do plugin não é um objeto JSON válido.",
         "parseAt": "JSON inválido na linha {line}, coluna {col}.",
         "apiKeyRequired": "Este manifesto precisa de uma chave de API: informe uma antes de instalar.",
-        "idChanged": "O id do manifesto não pode mudar após a instalação. Mantenha o id ou adicione isto como um novo motor."
+        "idChanged": "O id do manifesto não pode mudar após a instalação. Mantenha o id ou adicione isto como um novo motor.",
+        "duplicateId": "Já existe um motor instalado com o ID {id}. Abra-o para continuar a configuração ou altere o ID do manifesto para adicionar outro motor.",
+        "catalogConflict": "Esse ID pertence a um motor do catálogo já instalado. Configure-o em Motores de IA ou escolha outro ID para o manifesto.",
+        "noSavedEngine": "Nenhum motor salvo foi encontrado com esse ID. Você pode tentar instalá-lo novamente.",
+        "existingUnavailable": "Não foi possível verificar o motor salvo. Atualize Motores de IA antes de tentar novamente.",
+        "liveModels": "Não foi possível carregar os modelos do provedor. Tente novamente ou adicione um modelo de chat pelo ID exato.",
+        "manualModel": "Insira o ID exato do modelo de chat, sem espaços (máximo de 256 caracteres).",
+        "configurationJson": "Os valores de configuração devem formar um objeto JSON.",
+        "replacementFailed": "A nova conexão não passou no teste, então este mecanismo mantém a conexão atual. {reason} Para salvá-la mesmo assim, desative o mecanismo primeiro."
       },
       "toasts": {
         "added": "{name} adicionado com sucesso",
@@ -1855,6 +1864,14 @@
       "testing": "Testando…",
       "saveRetest": "Salvar e testar de novo",
       "enableNow": "Ativar agora",
+      "enableConfigured": "Ativar com os modelos configurados",
+      "manualModelId": "Adicionar um modelo de chat pelo ID",
+      "addModel": "Adicionar modelo",
+      "refreshModels": "Atualizar os modelos do provedor",
+      "configuredOnly": "Este plugin não tem um endpoint para listar modelos em tempo real. Os modelos configurados são exibidos.",
+      "editManifest": "Editar o manifesto ou a conexão",
+      "openExisting": "Abrir o motor existente",
+      "selectModelsBeforeEnable": "Selecione ou adicione um modelo antes de ativar este motor.",
       "enabling": "Ativando…",
       "advanced": "Opções avançadas",
       "schemaHint": "Obrigatórios: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
@@ -1891,6 +1908,7 @@
         "failed": "O teste não passou.",
         "suggest": {
           "httpStatus": "O provedor recusou a chamada. Verifique a chave, o endpoint e o acesso da conta.",
+          "unauthorized": "O provedor recusou a chave de API. Insira uma chave válida e salve e teste novamente.",
           "transport": "Não foi possível alcançar o host. Verifique a URL, o DNS e o firewall.",
           "urlNotAllowed": "O destino está bloqueado: uma rede privada ou HTTP sem criptografia sem a opção ativada, ou um redirecionamento para fora do host.",
           "responseMapping": "O provedor respondeu em um formato que os mapeamentos do manifesto não esperam.",
