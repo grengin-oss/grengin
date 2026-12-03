@@ -33,7 +33,13 @@ cat > "$temporary/bin/gh" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
-  api) printf '[package]\nversion = "0.9.4"\n' | base64 ;;
+  api)
+    if [[ "$2" == */compare/* ]]; then
+      cat "$FIXTURE_DIR/compare.txt"
+    else
+      printf '[package]\nversion = "0.9.4"\n' | base64
+    fi
+    ;;
   release) cat "$FIXTURE_DIR/releases.json" ;;
   *) exit 1 ;;
 esac
@@ -44,7 +50,8 @@ set -euo pipefail
 cat "$FIXTURE_DIR/distribution.json"
 SH
 chmod +x "$temporary/bin/docker" "$temporary/bin/gh" "$temporary/bin/curl"
-printf '{"formatVersion":"1.0","grenginApiVersion":"0.9.4","authProviders":{"providers":[{}]},"aiProviders":{"providers":[{}]}}\n' > "$temporary/distribution.json"
+jq -n --arg revision "$revision" '{formatVersion:"1.0",grenginApiVersion:"0.9.4",grenginApiCommit:$revision,authProviders:{providers:[{}]},aiProviders:{providers:[{}]}}' > "$temporary/distribution.json"
+printf 'diverged\n' > "$temporary/compare.txt"
 jq -n --arg digest "$digest" '{digest:$digest,manifests:[{platform:{os:"linux",architecture:"amd64"}},{platform:{os:"linux",architecture:"arm64"}}]}' > "$temporary/manifest.json"
 jq -n --arg revision "$revision" '{"linux/amd64":{config:{Labels:{"org.opencontainers.image.revision":$revision}}},"linux/arm64":{config:{Labels:{"org.opencontainers.image.revision":$revision}}}}' > "$temporary/config.json"
 printf '[]\n' > "$temporary/releases.json"
@@ -79,9 +86,21 @@ cp "$temporary/config.saved" "$temporary/config.json"
 cp "$temporary/distribution.json" "$temporary/distribution.saved"
 jq '.grenginApiVersion = "0.9.3"' "$temporary/distribution.saved" > "$temporary/distribution.json"
 expect_failure v0.9.4 'a catalog for a different backend version is rejected'
+jq '.grenginApiCommit = "3333333333333333333333333333333333333333"' "$temporary/distribution.saved" > "$temporary/distribution.json"
+expect_failure v0.9.4 'an image built from a commit the catalog does not pin is rejected'
+jq 'del(.grenginApiCommit)' "$temporary/distribution.saved" > "$temporary/distribution.json"
+expect_failure v0.9.4 'a catalog without a backend commit is rejected'
 cp "$temporary/distribution.saved" "$temporary/distribution.json"
 printf '[{"tagName":"v0.9.4"}]\n' > "$temporary/releases.json"
 bash scripts/prepare-release.sh
 git diff --exit-code
 tail -1 "$GITHUB_OUTPUT" | grep -q '^publish=false$'
 echo 'PASS: an existing release is skipped without changing its metadata'
+
+printf '[]\n' > "$temporary/releases.json"
+git reset -q --hard HEAD~1
+jq '.grenginApiCommit = "3333333333333333333333333333333333333333"' "$temporary/distribution.saved" > "$temporary/distribution.json"
+printf 'ahead\n' > "$temporary/compare.txt"
+bash scripts/prepare-release.sh v0.9.4
+[[ "$(<release/backend-commit.txt)" == "$revision" ]]
+echo 'PASS: a same-version hotfix built on the pinned commit is accepted'
