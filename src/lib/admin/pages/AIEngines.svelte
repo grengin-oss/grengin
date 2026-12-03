@@ -893,9 +893,10 @@ SPDX-License-Identifier: Apache-2.0
     };
   }
 
+  // Uses the options shown in the dialog, so saved models kept during a listing outage stay checked.
   function selectAllModels() {
-    if (store.availableModels) {
-      const allModelIds = store.availableModels.models.map((m) => m.model_id);
+    if (allModels.length > 0) {
+      const allModelIds = allModels.map((m) => m.model_id);
 
       // Auto-select first model as default if none is set
       const newDefaultModel =

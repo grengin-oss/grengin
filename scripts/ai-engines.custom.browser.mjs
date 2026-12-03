@@ -206,6 +206,23 @@ try {
     await f.context.close();
     console.log('Configure keeps saved live-only models editable when the models request fails.');
   }
+  {
+    // Check All during a listing outage must keep the saved live-only model shown in the dialog.
+    const f = await fixture({existing:true,models:['pinned'],whitelist:['live-only'],defaultModel:'live-only',
+      listing:{models:[row({id:'pinned',name:'pinned'})],discovery:{status:'failed',error_class:'http_status'}}});
+    await f.button('Configure Engine').click();
+    const saved = f.page.getByRole('checkbox',{name:'live-only',exact:true});
+    await saved.waitFor();
+    await f.button('Check All').click();
+    assert.ok(await saved.isChecked(),'Check All keeps the saved model checked');
+    assert.ok(await f.page.getByRole('checkbox',{name:'pinned',exact:true}).isChecked());
+    await f.button('Save Changes').click();
+    await f.page.locator('#config-manual-model-id').waitFor({state:'hidden'});
+    assert.deepEqual([...f.engine().whitelisted_models].sort(),['live-only','pinned']);
+    assert.equal(f.engine().default_model,'live-only');
+    await f.context.close();
+    console.log('Check All keeps saved live-only models during a listing outage.');
+  }
 } finally {
   await browser.close();
 }
