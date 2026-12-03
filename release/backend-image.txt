@@ -1,1 +1,1 @@
-ghcr.io/grengin-oss/grengin-api@sha256:09f13882e6c85700fa05e7c0ec4ca55ba0f1151a9ef28a1ab67f2d4ca697991f
+ghcr.io/grengin-oss/grengin-api@sha256:c7513611f52dc9efb3cd63b7d20f92bea234cb3d70c67a077cdc0c5304fe29e3
