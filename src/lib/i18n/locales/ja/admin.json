@@ -1824,7 +1824,8 @@
         "compatible": "OpenAI 互換",
         "optional": "任意",
         "apiKeyHelper": "このエンドポイントが認証を必要としない場合は空欄のままにしてください。",
-        "apiKeyRequiredHelper": "このマニフェストは資格情報スロットを宣言しています。プロバイダーの API キーを入力してください。"
+        "apiKeyRequiredHelper": "このマニフェストは資格情報スロットを宣言しています。プロバイダーの API キーを入力してください。",
+        "configurationJson": "設定値（JSON）"
       },
       "errors": {
         "nameRequired": "このエンジンの表示名を入力してください。",
@@ -1834,7 +1835,15 @@
         "pluginInvalid": "プラグイン JSON が有効な JSON オブジェクトではありません。",
         "parseAt": "行 {line}、列 {col} に無効な JSON があります。",
         "apiKeyRequired": "このマニフェストには API キーが必要です。インストール前に入力してください。",
-        "idChanged": "マニフェストの id はインストール後に変更できません。id を維持するか、別のエンジンとして追加してください。"
+        "idChanged": "マニフェストの id はインストール後に変更できません。id を維持するか、別のエンジンとして追加してください。",
+        "duplicateId": "ID が {id} のエンジンはすでにインストールされています。設定を続けるには既存のエンジンを開き、別のエンジンを追加するにはマニフェストの ID を変更してください。",
+        "catalogConflict": "この ID はインストール済みのカタログエンジンで使用されています。AI エンジン画面から設定するか、異なるマニフェスト ID を指定してください。",
+        "noSavedEngine": "この ID で保存されたエンジンは見つかりませんでした。インストールをやり直せます。",
+        "existingUnavailable": "保存済みのエンジンを確認できませんでした。再試行する前に AI エンジン画面を更新してください。",
+        "liveModels": "プロバイダーのモデルを読み込めませんでした。再試行するか、正確な ID でチャットモデルを追加してください。",
+        "manualModel": "プロバイダーの正確なチャットモデル ID を空白なしで入力してください（最大 256 文字）。",
+        "configurationJson": "設定値は JSON オブジェクトで指定してください。",
+        "replacementFailed": "新しい接続はテストに合格しなかったため、このエンジンは現在の接続を維持します。{reason} それでも保存するには、先にエンジンを無効にしてください。"
       },
       "toasts": {
         "added": "{name} を追加しました",
@@ -1855,6 +1864,14 @@
       "testing": "テスト中…",
       "saveRetest": "保存して再テスト",
       "enableNow": "今すぐ有効化",
+      "enableConfigured": "設定済みのモデルで有効化",
+      "manualModelId": "ID でチャットモデルを追加",
+      "addModel": "モデルを追加",
+      "refreshModels": "プロバイダーのモデル一覧を更新",
+      "configuredOnly": "このプラグインにはモデル一覧を取得するエンドポイントがないため、設定済みのモデルを表示しています。",
+      "editManifest": "マニフェストまたは接続を編集",
+      "openExisting": "既存のエンジンを開く",
+      "selectModelsBeforeEnable": "このエンジンを有効にする前に、モデルを選択または追加してください。",
       "enabling": "有効化中…",
       "advanced": "詳細オプション",
       "schemaHint": "必須: manifestVersion、id、version、name、baseUrl、capabilities、operations。",
@@ -1891,6 +1908,7 @@
         "failed": "テストに合格しませんでした。",
         "suggest": {
           "httpStatus": "プロバイダーが呼び出しを拒否しました。キー、エンドポイント、アカウントのアクセス権を確認してください。",
+          "unauthorized": "プロバイダーが API キーを拒否しました。有効なキーを入力して保存し、もう一度テストしてください。",
           "transport": "ホストに到達できませんでした。URL、DNS、ファイアウォールを確認してください。",
           "urlNotAllowed": "送信先がブロックされています。プライベートネットワーク、オプトインなしの平文 HTTP、またはホスト外へのリダイレクトです。",
           "responseMapping": "プロバイダーの応答が、マニフェストのマッピングが想定しない形式でした。",

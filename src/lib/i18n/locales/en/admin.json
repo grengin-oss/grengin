@@ -1915,6 +1915,14 @@
       "testing": "Testing…",
       "saveRetest": "Save & re-test",
       "enableNow": "Enable now",
+      "enableConfigured": "Enable with configured models",
+      "manualModelId": "Add a chat model by ID",
+      "addModel": "Add model",
+      "refreshModels": "Refresh live models",
+      "configuredOnly": "This plugin has no live model-list endpoint. Showing configured models.",
+      "editManifest": "Edit manifest or connection",
+      "openExisting": "Open existing engine",
+      "selectModelsBeforeEnable": "Select or add a model before enabling this engine.",
       "enabling": "Enabling…",
       "advanced": "Advanced options",
       "schemaHint": "Required: manifestVersion, id, version, name, baseUrl, capabilities, operations.",
@@ -1951,6 +1959,7 @@
         "failed": "The test didn’t pass.",
         "suggest": {
           "httpStatus": "The provider refused the call. Check the key, the endpoint and the account’s access.",
+          "unauthorized": "The provider rejected the API key. Enter a valid key, then save and test again.",
           "transport": "Couldn’t reach the host. Check the URL, DNS and any firewall.",
           "urlNotAllowed": "The destination is blocked — a private network or plain HTTP without the opt-in, or a redirect off the host.",
           "responseMapping": "The provider answered in a shape the manifest’s mappings don’t expect.",
@@ -1969,7 +1978,8 @@
         "compatible": "OpenAI-compatible",
         "optional": "Optional",
         "apiKeyHelper": "Leave blank if this endpoint doesn’t require authentication.",
-        "apiKeyRequiredHelper": "This manifest declares a credential slot — enter the provider API key."
+        "apiKeyRequiredHelper": "This manifest declares a credential slot — enter the provider API key.",
+        "configurationJson": "Configuration values (JSON)"
       },
       "errors": {
         "nameRequired": "Enter a display name for this engine.",
@@ -1979,7 +1989,15 @@
         "pluginInvalid": "The manifest is not a valid JSON object.",
         "parseAt": "Invalid JSON at line {line}, column {col}.",
         "apiKeyRequired": "This manifest needs an API key — enter one before installing.",
-        "idChanged": "The manifest id can't change after install. Keep the id, or add this as a new engine."
+        "idChanged": "The manifest id can't change after install. Keep the id, or add this as a new engine.",
+        "duplicateId": "An engine with ID {id} is already installed. Open it to continue setup, or change the manifest ID to add a second engine.",
+        "catalogConflict": "That ID belongs to an installed catalog engine. Configure it from AI Engines, or choose a different manifest ID.",
+        "noSavedEngine": "No saved engine was found for this ID. You can retry installing it.",
+        "existingUnavailable": "Could not check the saved engine. Refresh AI Engines before retrying the install.",
+        "liveModels": "Could not load live models. Retry or add a chat model by its exact provider ID.",
+        "manualModel": "Enter the provider's exact chat model ID, without spaces (maximum 256 characters).",
+        "configurationJson": "Configuration values must be a JSON object.",
+        "replacementFailed": "The new connection didn't pass its test, so this engine keeps its current connection. {reason} To save it anyway, disable the engine first."
       },
       "toasts": {
         "added": "{name} added successfully",

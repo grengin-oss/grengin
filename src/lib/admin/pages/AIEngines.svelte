@@ -16,7 +16,7 @@ SPDX-License-Identifier: Apache-2.0
   import { toast } from "../../components/Toaster.svelte";
   import { ApiError } from "../../api/client.js";
   import { getAnalyticsOverview } from "../../api/admin/analytics.js";
-  import { getAIEngineModels } from "../../api/admin/AiEngines.js";
+  import { getAIEngine, getAIEngineModels } from "../../api/admin/AiEngines.js";
   import { getModels } from "../../api/models.js";
   import type { SpecialtyInfo, PriceTierInfo } from "../../api/models.js";
   import {
@@ -32,10 +32,13 @@ SPDX-License-Identifier: Apache-2.0
   import type {
     AIEngine,
     AIEngineModel,
+    AIEngineModels,
+    AIEnginePatch,
     PluginConfig,
     PluginTestResponse,
     PluginValidateResponse,
   } from "../types.js";
+  import { addManualChatModel, declaredEngineModels, hasSelectableEngineModels, mergeEngineModelOptions, supportsManualChatModels } from "../customEngineModels.js";
   import {
     categoryForEngine,
     categoryOrder,
@@ -87,6 +90,8 @@ SPDX-License-Identifier: Apache-2.0
   let filter = $state<EngineFilter>("connected");
   let view = $state<EngineView>("grid");
   let modelQuery = $state("");
+  let configModelId = $state("");
+  let configPluginDraft = $state<PluginConfig | null>(null);
 
   // ---- "Browse Providers" dialog (.bp-modal) ----
   let browseQuery = $state("");
@@ -124,6 +129,16 @@ SPDX-License-Identifier: Apache-2.0
   // Preview-phase model whitelist (prefilled from the validated models).
   let customWhitelist = $state<string[]>([]);
   let customDefaultModel = $state<string | null>(null);
+  let customDiscovered = $state<AIEngineModel[]>([]);
+  let customDiscoveryStatus = $state<string | null>(null);
+  let customSavedModels = $state<string[]>([]);
+  let customModelId = $state("");
+  let modelDiscoveryNote = $state("");
+  let refreshingModels = $state(false);
+  let resumeKey = $state<string | null>(null);
+  let resuming = $state(false);
+  let initialModelSelectionSet = false;
+  let customConfigurationJson = $state("{}");
 
   // Step 3 (Install) — the engine, installed disabled.
   let installedEngineKey = $state<string | null>(null);
@@ -159,9 +174,13 @@ SPDX-License-Identifier: Apache-2.0
   /** The current editor state as a plugin_config payload (doc 05, §2/§3). */
   function buildPluginConfig(): PluginConfig {
     const baseUrl = customForm.base_url.trim();
+    const configuration = JSON.parse(customConfigurationJson);
+    if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
+      throw new Error("configuration must be an object");
+    }
     return {
       manifest: parseManifest(),
-      configuration: {},
+      configuration,
       baseUrlOverride: baseUrl ? baseUrl : null,
       allowInsecureHttp,
       allowPrivateNetwork,
@@ -208,13 +227,33 @@ SPDX-License-Identifier: Apache-2.0
       (!!installedEngineKey && validation?.credential_required !== false),
   );
 
-  /** The model rows the whitelist offers — validated models, else live ids. */
+  /** Model choices must outlive toggling one of them off. */
   const customModelOptions = $derived.by(() => {
-    if (validation?.models?.length) {
-      return validation.models.map((m) => ({ id: m.key, name: m.name }));
-    }
-    return customWhitelist.map((id) => ({ id, name: id }));
+    const declared = declaredEngineModels(validatedConfig);
+    const listed = mergeEngineModelOptions(customDiscovered, declared)
+      .map((m) => ({ id: m.model_id, name: m.display_name }));
+    // Only a complete listing shows that a saved model is gone; a failed or pending one
+    // hides live-only models, which must stay selected rather than be dropped on save.
+    if (customDiscoveryStatus === "live" || customDiscoveryStatus === "configured_only") return listed;
+    const missing = customSavedModels.filter((id) => !listed.some((m) => m.id === id));
+    return [...listed, ...missing.map((id) => ({ id, name: id }))];
   });
+  const selectedCustomModels = $derived(customWhitelist.filter((id) =>
+    customModelOptions.some((model) => model.id === id)
+  ));
+  const hasSelectedCustomModel = $derived(selectedCustomModels.length > 0);
+  // A failed live listing may still enable the configured models, but never a rejected key,
+  // including one rejected by an earlier test that a later outage could not re-check.
+  const keyRejected = $derived(
+    testResult?.api_key_status === "invalid" ||
+    testResult?.error_class === "unauthorized" || testResult?.error_class === "missing_credential",
+  );
+  const customCanEnable = $derived(
+    (testResult?.valid ||
+      (testResult?.mode === "model_list" && hasSelectedCustomModel && !keyRejected)) &&
+    (hasSelectedCustomModel || (validation?.capabilities?.embeddings &&
+      !validation.capabilities.chat && !validation.capabilities.imageGeneration)),
+  );
   /** Requests per engine key over the last 7 days. Empty until analytics loads. */
   let weeklyRequests = $state<Record<string, number>>({});
   /**
@@ -355,7 +394,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /** An engine is "connected" once it holds a key — the design's card split. */
   function isConnected(engine: AIEngine): boolean {
-    return Boolean(engine.api_key_configured);
+    return Boolean(engine.api_key_configured || engine.plugin_config);
   }
 
   function initialOf(name: string): string {
@@ -513,7 +552,10 @@ SPDX-License-Identifier: Apache-2.0
     );
   }
 
-  const allModels = $derived(store.availableModels?.models ?? []);
+  const allModels = $derived(mergeEngineModelOptions(
+    store.availableModels?.models ?? [],
+    declaredEngineModels(configPluginDraft ?? store.selectedEngine?.plugin_config ?? null),
+  ));
 
   const visibleModels = $derived.by(() => {
     const q = modelQuery.trim().toLowerCase();
@@ -634,15 +676,33 @@ SPDX-License-Identifier: Apache-2.0
 
   function openConfig(engine: AIEngine) {
     modelQuery = "";
+    configModelId = "";
+    configPluginDraft = null;
     store.openConfigModal(engine);
+  }
+
+  function addConfiguredModel() {
+    const config = configPluginDraft ?? store.selectedEngine?.plugin_config;
+    if (!config) return;
+    const result = addManualChatModel(config, configModelId);
+    if (!result) {
+      toast.error($_("aiEngines.custom.errors.manualModel"));
+      return;
+    }
+    if (result !== config) configPluginDraft = result;
+    const id = configModelId.trim();
+    if (!store.formData.whitelisted_models.includes(id)) toggleModelSelection(id);
+    configModelId = "";
   }
 
   async function handleConfigSubmit() {
     if (!store.selectedEngine) return;
+    const plugin = configPluginDraft ?? store.selectedEngine.plugin_config;
 
     // Validate: at least one model must be whitelisted if API key is configured
     if (
-      store.selectedEngine.api_key_configured &&
+      (plugin ? hasSelectableEngineModels(plugin) : store.selectedEngine.api_key_configured) &&
+      store.formData.is_enabled &&
       store.formData.whitelisted_models.length === 0
     ) {
       toast.error($_("aiEngines.toasts.pleaseWhitelistModel"));
@@ -651,7 +711,7 @@ SPDX-License-Identifier: Apache-2.0
 
     // Validate: default model is required when models are whitelisted
     if (
-      store.selectedEngine.api_key_configured &&
+      (store.selectedEngine.api_key_configured || store.selectedEngine.plugin_config) &&
       store.formData.whitelisted_models.length > 0 &&
       !store.formData.default_model
     ) {
@@ -678,13 +738,14 @@ SPDX-License-Identifier: Apache-2.0
     }
 
     try {
-      const updateData: any = {
+      const updateData: AIEnginePatch = {
         is_enabled: store.formData.is_enabled,
         whitelisted_models: store.formData.whitelisted_models,
         // Each engine has its own default_model (independent of is_default flag)
-        default_model: store.formData.default_model || null,
+        default_model: store.formData.default_model || "",
         // is_default marks which engine is THE system default
         is_default: store.formData.is_default,
+        ...(configPluginDraft ? { plugin_config: configPluginDraft } : {}),
       };
 
       // Backend will automatically unset other engines when is_default: true
@@ -903,7 +964,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /** Any custom-flow request in flight — disables the footer actions. */
   const customBusy = $derived(
-    validating || store.creating || testing || enabling,
+    validating || store.creating || testing || enabling || refreshingModels || resuming,
   );
 
   function resetCustomFlow() {
@@ -911,6 +972,7 @@ SPDX-License-Identifier: Apache-2.0
       clearTimeout(validateTimer);
       validateTimer = null;
     }
+    validateSeq++;
     customForm = {
       display_name: "",
       base_url: "",
@@ -926,6 +988,15 @@ SPDX-License-Identifier: Apache-2.0
     validatedConfig = null;
     customWhitelist = [];
     customDefaultModel = null;
+    customDiscovered = [];
+    customDiscoveryStatus = null;
+    customSavedModels = [];
+    customModelId = "";
+    modelDiscoveryNote = "";
+    refreshingModels = false;
+    resumeKey = null;
+    initialModelSelectionSet = false;
+    customConfigurationJson = "{}";
     installedEngineKey = null;
     testing = false;
     testResult = null;
@@ -993,7 +1064,10 @@ SPDX-License-Identifier: Apache-2.0
 
   /** Prefill the model whitelist from the validated models (doc 05, §3). */
   function applyValidationPrefill(result: PluginValidateResponse) {
-    const ids = result.models.map((m) => m.key);
+    if (initialModelSelectionSet || !validatedConfig) return;
+    initialModelSelectionSet = true;
+    const selectable = new Set(declaredEngineModels(validatedConfig).map((m) => m.model_id));
+    const ids = result.models.map((m) => m.key).filter((id) => selectable.has(id));
     customWhitelist = ids;
     customDefaultModel = ids[0] ?? null;
   }
@@ -1013,7 +1087,7 @@ SPDX-License-Identifier: Apache-2.0
     try {
       config = buildPluginConfig();
     } catch {
-      customError = $_("aiEngines.custom.errors.pluginInvalid");
+      customError = $_("aiEngines.custom.errors.configurationJson");
       return;
     }
     // Tag this request so a slow, superseded response can't overwrite a newer
@@ -1058,6 +1132,7 @@ SPDX-License-Identifier: Apache-2.0
   /** Editing the manifest voids the prior validation (stay in the editor). */
   function onManifestInput() {
     validateSeq++; // drop any validation still in flight for the old text
+    validating = false;
     validation = null;
     validatedConfig = null;
     customError = null;
@@ -1068,30 +1143,13 @@ SPDX-License-Identifier: Apache-2.0
   /** The endpoint override and the two allow-toggles also feed validate. */
   function onConfigOptionChange() {
     validateSeq++;
+    validating = false;
     validation = null;
     validatedConfig = null;
+    customDiscovered = [];
+    modelDiscoveryNote = "";
     if (installedEngineKey) customDirty = true;
     scheduleAutoValidate();
-  }
-
-  /**
-   * Persist whitelist/default changes made after install. Before install these
-   * just feed the install payload; after it, the engine already exists, so a
-   * PUT keeps it in step with the editor (doc 05 review, item 3).
-   */
-  async function persistWhitelistIfInstalled() {
-    if (!installedEngineKey) return;
-    try {
-      await store.updateEngine(installedEngineKey, {
-        whitelisted_models: customWhitelist,
-        default_model: customDefaultModel,
-      });
-    } catch (err: any) {
-      customError =
-        err instanceof ApiError
-          ? getLocalizedError(err, "description", $_)
-          : err?.message || $_("aiEngines.custom.toasts.failed");
-    }
   }
 
   function toggleCustomModel(id: string) {
@@ -1104,18 +1162,71 @@ SPDX-License-Identifier: Apache-2.0
       customWhitelist = [...customWhitelist, id];
       if (!customDefaultModel) customDefaultModel = id;
     }
-    void persistWhitelistIfInstalled();
   }
 
   function setCustomDefault(id: string) {
     customDefaultModel = id;
-    void persistWhitelistIfInstalled();
+  }
+
+  function addCustomModel() {
+    if (!validatedConfig) return;
+    const config = addManualChatModel(validatedConfig, customModelId);
+    if (!config) {
+      customError = $_("aiEngines.custom.errors.manualModel");
+      return;
+    }
+    const id = customModelId.trim();
+    if (!customWhitelistSet.has(id)) toggleCustomModel(id);
+    customModelId = "";
+    if (config !== validatedConfig) {
+      customForm.plugin_json = JSON.stringify(config.manifest, null, 2);
+      onManifestInput();
+    }
+  }
+
+  function openInstalledCustom(engine: AIEngine) {
+    if (!engine.plugin_config) return;
+    store.rememberEngine(engine);
+    const config = engine.plugin_config;
+    resetCustomFlow();
+    installedEngineKey = engine.engine_key;
+    customConfigurationJson = JSON.stringify(config.configuration ?? {}, null, 2);
+    customForm = {
+      display_name: engine.display_name, base_url: config.baseUrlOverride ?? "",
+      plugin_json: JSON.stringify(config.manifest, null, 2), api_key: "",
+    };
+    allowInsecureHttp = Boolean(config.allowInsecureHttp);
+    allowPrivateNetwork = Boolean(config.allowPrivateNetwork);
+    customWhitelist = [...(engine.whitelisted_models ?? [])];
+    customSavedModels = [...customWhitelist];
+    customDefaultModel = engine.default_model && customWhitelist.includes(engine.default_model)
+      ? engine.default_model : (customWhitelist[0] ?? null);
+    initialModelSelectionSet = true;
+    store.openCustomModal();
+    void runValidate();
+  }
+
+  async function resumeInstall() {
+    if (!resumeKey || resuming) return;
+    resuming = true;
+    try {
+      const engine = await getAIEngine(resumeKey);
+      if (engine.plugin_config) openInstalledCustom(engine);
+      else customError = $_("aiEngines.custom.errors.catalogConflict");
+    } catch (err: unknown) {
+      customError = err instanceof ApiError && err.status === 404
+        ? $_("aiEngines.custom.errors.noSavedEngine")
+        : $_("aiEngines.custom.errors.existingUnavailable");
+    } finally {
+      resuming = false;
+    }
   }
 
   /** Step 3 "Install": save the engine disabled, with the validated config. */
   async function installEngine() {
     if (!validation?.valid || !validatedConfig) return;
     customError = null;
+    resumeKey = null;
     const displayName = customForm.display_name.trim() || validation.name || "";
     if (!displayName) {
       customError = $_("aiEngines.custom.errors.nameRequired");
@@ -1137,6 +1248,7 @@ SPDX-License-Identifier: Apache-2.0
         ...(validation.credential_required && apiKey ? { api_key: apiKey } : {}),
       });
       installedEngineKey = engine.engine_key;
+      customForm.api_key = "";
       testResult = null;
       customDirty = false;
       toast.success(
@@ -1145,10 +1257,35 @@ SPDX-License-Identifier: Apache-2.0
         }),
       );
     } catch (err: any) {
+      resumeKey = validation?.engine_key ?? null;
       customError =
         err instanceof ApiError
-          ? getLocalizedError(err, "description", $_)
+          ? err.status === 409
+            ? $_("aiEngines.custom.errors.duplicateId", { values: { id: resumeKey ?? "" } })
+            : getLocalizedError(err, "description", $_)
           : err?.message || $_("aiEngines.custom.toasts.failed");
+    }
+  }
+
+  function applyModelDiscovery(result: AIEngineModels) {
+    customDiscovered = result.models;
+    customDiscoveryStatus = result.discovery?.status ?? null;
+    modelDiscoveryNote = result.discovery?.status === "failed"
+      ? $_(testSuggestionKey(result.discovery.error_class ?? null))
+      : result.discovery?.status === "configured_only"
+        ? $_("aiEngines.custom.configuredOnly") : "";
+  }
+
+  async function refreshCustomModels() {
+    if (!installedEngineKey || refreshingModels) return;
+    refreshingModels = true;
+    modelDiscoveryNote = "";
+    try {
+      applyModelDiscovery(await getAIEngineModels(installedEngineKey));
+    } catch {
+      modelDiscoveryNote = $_("aiEngines.custom.errors.liveModels");
+    } finally {
+      refreshingModels = false;
     }
   }
 
@@ -1160,32 +1297,8 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const result = await store.testEngine(installedEngineKey);
       testResult = result;
-      // Live model listing: the manifest carried no static models, so fill the
-      // whitelist from the engine's models now (doc 05, §3/§4).
-      if (
-        result.valid &&
-        result.mode === "model_list" &&
-        customWhitelist.length === 0
-      ) {
-        try {
-          const models = await getAIEngineModels(installedEngineKey);
-          const ids = models.models.map((m) => m.model_id);
-          if (ids.length) {
-            customWhitelist = ids;
-            const def =
-              customDefaultModel && ids.includes(customDefaultModel)
-                ? customDefaultModel
-                : ids[0];
-            customDefaultModel = def;
-            await store.updateEngine(installedEngineKey, {
-              whitelisted_models: ids,
-              default_model: def,
-            });
-          }
-        } catch {
-          /* Leave the whitelist empty; the admin can set it from Configure. */
-        }
-      }
+      if (result.model_results) applyModelDiscovery(result.model_results);
+      else if (result.valid && result.mode === "model_list") await refreshCustomModels();
     } catch (err: any) {
       testResult = null;
       customError =
@@ -1199,7 +1312,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /** Re-validate, persist the edited config/key, then re-test (doc 05 flow). */
   async function saveEditsAndRetest() {
-    if (!installedEngineKey) return;
+    if (!installedEngineKey || customBusy) return;
     await runValidate();
     if (!validation?.valid || !validatedConfig) return;
     // The engine key is derived from the manifest id and can't change after
@@ -1210,28 +1323,50 @@ SPDX-License-Identifier: Apache-2.0
     }
     const apiKey = customForm.api_key.trim();
     customError = null;
+    enabling = true;
     try {
       await store.updateCustomEngine(installedEngineKey, {
         plugin_config: validatedConfig,
+        whitelisted_models: customWhitelist,
+        default_model: customDefaultModel ?? "",
         ...(validation.credential_required && apiKey ? { api_key: apiKey } : {}),
       });
+      customForm.api_key = "";
       customDirty = false;
+      customSavedModels = [...customWhitelist];
       await runTest();
     } catch (err: any) {
+      // An enabled engine is only switched to a connection that passes its test.
+      const field = err instanceof ApiError && err.isRichError() ? err.detail.params?.field : undefined;
       customError =
-        err instanceof ApiError
-          ? getLocalizedError(err, "description", $_)
-          : err?.message || $_("aiEngines.custom.toasts.failed");
+        field === "connection.api_key" || field === "connection"
+          ? $_("aiEngines.custom.errors.replacementFailed", {
+              values: {
+                reason: $_(field === "connection.api_key"
+                  ? "aiEngines.custom.test.suggest.unauthorized"
+                  : "aiEngines.custom.test.suggest.generic"),
+              },
+            })
+          : err instanceof ApiError
+            ? getLocalizedError(err, "description", $_)
+            : err?.message || $_("aiEngines.custom.toasts.failed");
+    } finally {
+      enabling = false;
     }
   }
 
   /** Step 5 "Enable": make the engine available to users. */
   async function enableNow() {
-    if (!installedEngineKey) return;
+    if (!installedEngineKey || !customCanEnable || customBusy) return;
     customError = null;
     enabling = true;
     try {
-      await store.enableEngine(installedEngineKey);
+      await store.updateCustomEngine(installedEngineKey, {
+        is_enabled: true,
+        whitelisted_models: selectedCustomModels,
+        default_model: customDefaultModel && selectedCustomModels.includes(customDefaultModel)
+          ? customDefaultModel : (selectedCustomModels[0] ?? ""),
+      });
       toast.success(
         $_("aiEngines.custom.toasts.enabled", {
           values: {
@@ -1258,6 +1393,8 @@ SPDX-License-Identifier: Apache-2.0
     switch (cls) {
       case "http_status":
         return "aiEngines.custom.test.suggest.httpStatus";
+      case "unauthorized":
+        return "aiEngines.custom.test.suggest.unauthorized";
       case "transport":
         return "aiEngines.custom.test.suggest.transport";
       case "url_not_allowed":
@@ -1294,7 +1431,7 @@ SPDX-License-Identifier: Apache-2.0
     if (!engine.is_enabled) {
       return { text: $_("aiEngines.status.disabled"), type: "disabled" };
     }
-    if (engine.api_key_status === "in_valid") {
+    if (engine.api_key_status === "invalid") {
       return { text: $_("aiEngines.status.invalid"), type: "invalid" };
     }
     if (engine.api_key_status === "not_validated") {
@@ -2186,7 +2323,7 @@ SPDX-License-Identifier: Apache-2.0
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            class:key-status-row--bad={store.apiKeyStatus === "in_valid"}
+            class:key-status-row--bad={store.apiKeyStatus === "invalid"}
           >
             <span class="status-dot" aria-hidden="true"></span>
             <span>{store.apiKeyMessage}</span>
@@ -2194,11 +2331,39 @@ SPDX-License-Identifier: Apache-2.0
         {/if}
       </div>
 
-      {#if store.selectedEngine.api_key_configured}
+      {#if store.selectedEngine.api_key_configured || store.selectedEngine.plugin_config}
         <div class="cfg-hr"></div>
 
         <!-- Model whitelist -->
         <div class="cfg-section">
+          {#if store.selectedEngine.plugin_config}
+            <div class="whitelist-actions">
+              <button type="button" class="check-all-btn" disabled={store.loadingModels || store.saving} onclick={store.loadModelsForSelected}>
+                {$_("aiEngines.custom.refreshModels")}
+              </button>
+              <button type="button" class="check-all-btn" disabled={store.saving} onclick={() => {
+                const engine = store.selectedEngine;
+                if (engine?.plugin_config) {
+                  store.closeConfigModal();
+                  openInstalledCustom(engine);
+                }
+              }}>{$_("aiEngines.custom.editManifest")}</button>
+            </div>
+            {#if store.availableModels?.discovery?.status === "failed"}
+              <p class="helper-text" role="status">{$_(testSuggestionKey(store.availableModels.discovery.error_class))}</p>
+            {:else if !store.loadingModels && store.modelsLoadFailed}
+              <p class="helper-text" role="status">{$_("aiEngines.custom.errors.liveModels")}</p>
+            {/if}
+          {/if}
+          {#if supportsManualChatModels(configPluginDraft ?? store.selectedEngine.plugin_config ?? null)}
+            <label for="config-manual-model-id">{$_("aiEngines.custom.manualModelId")}</label>
+            <div class="model-search">
+              <input id="config-manual-model-id" type="text" bind:value={configModelId} maxlength="256" />
+              <button type="button" class="check-all-btn" disabled={!configModelId.trim() || store.saving} onclick={addConfiguredModel}>
+                {$_("aiEngines.custom.addModel")}
+              </button>
+            </div>
+          {/if}
           <div class="whitelist-header">
             <div class="whitelist-header-left">
               <span class="cfg-label"
@@ -3017,6 +3182,14 @@ SPDX-License-Identifier: Apache-2.0
             </div>
           </div>
 
+          <div class="ace-field">
+            <label class="ace-label" for="ai-engine-custom-configuration">{$_("aiEngines.custom.fields.configurationJson")}</label>
+            <div class="ace-json">
+              <textarea id="ai-engine-custom-configuration" rows="3" spellcheck="false"
+                bind:value={customConfigurationJson} oninput={onConfigOptionChange}></textarea>
+            </div>
+          </div>
+
           <label class="ace-check">
             <input
               type="checkbox"
@@ -3103,6 +3276,23 @@ SPDX-License-Identifier: Apache-2.0
         </div>
       {/if}
 
+      {#if installedEngineKey}
+        <button type="button" class="ace-tool-btn" disabled={customBusy || customDirty} onclick={refreshCustomModels}>
+          {$_("aiEngines.custom.refreshModels")}
+        </button>
+        {#if modelDiscoveryNote}<p class="ace-helper" role="status">{modelDiscoveryNote}</p>{/if}
+      {/if}
+      {#if supportsManualChatModels(validatedConfig)}
+        <div class="ace-field">
+          <label class="ace-label" for="custom-manual-model-id">{$_("aiEngines.custom.manualModelId")}</label>
+          <div class="ace-input">
+            <input id="custom-manual-model-id" type="text" bind:value={customModelId} maxlength="256" />
+            <button type="button" class="ace-tool-btn" disabled={customBusy || !customModelId.trim()} onclick={addCustomModel}>
+              {$_("aiEngines.custom.addModel")}
+            </button>
+          </div>
+        </div>
+      {/if}
       {#if customModelOptions.length}
         <div class="ace-field">
           <div class="ace-label-row">
@@ -3120,6 +3310,7 @@ SPDX-License-Identifier: Apache-2.0
                   <input
                     type="checkbox"
                     checked={customWhitelistSet.has(model.id)}
+                    disabled={customBusy}
                     onchange={() => toggleCustomModel(model.id)}
                   />
                   <span class="ace-model-name">{model.name}</span>
@@ -3128,7 +3319,7 @@ SPDX-License-Identifier: Apache-2.0
                   class="ace-default-btn"
                   class:ace-default-btn--on={customDefaultModel === model.id}
                   type="button"
-                  disabled={!customWhitelistSet.has(model.id)}
+                  disabled={customBusy || !customWhitelistSet.has(model.id)}
                   onclick={() => setCustomDefault(model.id)}
                 >
                   {customDefaultModel === model.id
@@ -3168,7 +3359,7 @@ SPDX-License-Identifier: Apache-2.0
             {$_("aiEngines.custom.test.failed")}
           </span>
           <span class="ace-test-sub">
-            {$_(testSuggestionKey(testResult.error_class))}
+            {$_(testSuggestionKey(testResult.api_key_status === "invalid" ? "unauthorized" : testResult.error_class))}
           </span>
         {/if}
       </div>
@@ -3176,6 +3367,14 @@ SPDX-License-Identifier: Apache-2.0
 
     {#if customError}
       <p class="ace-error" role="alert">{customError}</p>
+    {/if}
+    {#if resumeKey && !installedEngineKey}
+      <button type="button" class="ace-tool-btn" disabled={customBusy} onclick={resumeInstall}>
+        {$_("aiEngines.custom.openExisting")}
+      </button>
+    {/if}
+    {#if installedEngineKey && testResult?.valid && !customCanEnable}
+      <p class="ace-helper" role="status">{$_("aiEngines.custom.selectModelsBeforeEnable")}</p>
     {/if}
   {/snippet}
 
@@ -3200,16 +3399,16 @@ SPDX-License-Identifier: Apache-2.0
             ? $_("aiEngines.custom.testing")
             : $_("aiEngines.custom.saveRetest")}
         </button>
-      {:else if testResult?.valid}
+      {:else if testResult?.valid || customCanEnable}
         <button
           class="ace-submit-btn"
           type="button"
           onclick={enableNow}
-          disabled={customBusy}
+          disabled={customBusy || !customCanEnable}
         >
           {enabling
             ? $_("aiEngines.custom.enabling")
-            : $_("aiEngines.custom.enableNow")}
+            : $_("aiEngines.custom." + (testResult?.valid ? "enableNow" : "enableConfigured"))}
         </button>
       {:else}
         <button

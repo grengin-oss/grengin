@@ -5,6 +5,7 @@
 import type {
   AIEngine,
   AIEngineModels,
+  AIEnginePatch,
   Branding,
   CustomAIEngineCreate,
   PluginConfig,
@@ -33,7 +34,7 @@ import { get } from 'svelte/store';
 import { onboarding } from '../../features/onboarding/onboardingState.svelte.js';
 import { mergeProviderSuggestions } from '../providerSuggestions.js';
 
-type ApiKeyStatus = 'valid' | 'in_valid' | 'not_validated' | 'not_configured';
+type ApiKeyStatus = 'valid' | 'invalid' | 'not_validated' | 'not_configured';
 type ApiKeyMode = 'cta' | 'add' | 'view' | 'update';
 
 function createAIEnginesStore() {
@@ -57,6 +58,9 @@ function createAIEnginesStore() {
   let showCustomModal = $state(false);
   let creating = $state(false);
   let selectedEngine = $state<AIEngine | null>(null);
+  let configRequest = 0;
+  let modelsRequest = 0;
+  let modelsLoadFailed = $state(false);
 
   // Custom-engine plugin flow (doc 05). The manifest JSON Schema is fetched
   // once and cached for the session — it changes only with a backend release.
@@ -92,7 +96,7 @@ function createAIEnginesStore() {
   function getStatusMessage(status: ApiKeyStatus): string {
     const t = get(_);
     if (status === 'valid') return t('aiEngines.apiKey.valid');
-    if (status === 'in_valid')
+    if (status === 'invalid')
       return t('aiEngines.apiKey.invalidDetailed');
     if (status === 'not_validated')
       return t('aiEngines.apiKey.notValidated');
@@ -167,6 +171,7 @@ function createAIEnginesStore() {
   }
 
   async function openConfigModal(engine: AIEngine) {
+    const requestId = ++configRequest;
     selectedEngine = engine;
 
     // Initialize form data immediately with available engine data
@@ -192,11 +197,13 @@ function createAIEnginesStore() {
 
     // Open modal immediately
     showConfigModal = true;
+    void loadModelsForSelected();
 
     // Load branding data and models asynchronously
     // Fetch current branding settings to get accurate default engine
     try {
       const branding = await getBranding();
+      if (requestId !== configRequest) return;
       const isDefault = branding.settings?.default_engine === engine.engine_key;
       // Update cached default engine key
       defaultEngineKey = branding.settings?.default_engine;
@@ -206,6 +213,7 @@ function createAIEnginesStore() {
         is_default: isDefault,
       };
     } catch (err: any) {
+      if (requestId !== configRequest) return;
       // Fallback to cached default engine key
       const isDefault = defaultEngineKey === engine.engine_key;
       formData = {
@@ -213,17 +221,7 @@ function createAIEnginesStore() {
         is_default: isDefault,
       };
     } finally {
-      loadingOrganization = false;
-    }
-
-    // Load available models asynchronously
-    try {
-      availableModels = await getAIEngineModels(engine.engine_key);
-    } catch (err: any) {
-      error = err;
-      availableModels = null;
-    } finally {
-      loadingModels = false;
+      if (requestId === configRequest) loadingOrganization = false;
     }
   }
 
@@ -268,7 +266,7 @@ function createAIEnginesStore() {
     creating = true;
     try {
       const engine = await createCustomAIEngine(data);
-      await fetch();
+      rememberEngine(engine);
       return engine;
     } catch (err: any) {
       error = err;
@@ -276,6 +274,13 @@ function createAIEnginesStore() {
     } finally {
       creating = false;
     }
+  }
+
+  function rememberEngine(engine: AIEngine) {
+    const index = engines.findIndex((existing) => existing.engine_key === engine.engine_key);
+    if (index === -1) engines = [engine, ...engines];
+    else engines[index] = engine;
+    if (selectedEngine?.engine_key === engine.engine_key) selectedEngine = engine;
   }
 
   /**
@@ -316,13 +321,6 @@ function createAIEnginesStore() {
     return testAIEngine(engineKey);
   }
 
-  /** Enable an installed engine (doc 05, §5), then refresh the list. */
-  async function enableEngine(engineKey: string): Promise<AIEngine> {
-    const engine = await updateAIEngine(engineKey, { is_enabled: true });
-    await fetch();
-    return engine;
-  }
-
   /**
    * Update an installed custom engine's plugin config and/or key so it can be
    * re-tested after a failing test (doc 05, suggested modal flow). Refreshes
@@ -330,14 +328,16 @@ function createAIEnginesStore() {
    */
   async function updateCustomEngine(
     engineKey: string,
-    data: { plugin_config?: PluginConfig; api_key?: string },
+    data: Omit<AIEnginePatch, 'is_default'>,
   ): Promise<AIEngine> {
     const engine = await updateAIEngine(engineKey, data);
-    await fetch();
+    rememberEngine(engine);
     return engine;
   }
 
   function closeConfigModal() {
+    configRequest++;
+    modelsRequest++;
     showConfigModal = false;
     selectedEngine = null;
     availableModels = null;
@@ -364,26 +364,26 @@ function createAIEnginesStore() {
 
   async function loadModelsForSelected() {
     if (!selectedEngine) return;
+    const key = selectedEngine.engine_key;
+    const requestId = ++modelsRequest;
     try {
       loadingModels = true;
-      availableModels = await getAIEngineModels(selectedEngine.engine_key);
+      modelsLoadFailed = false;
+      const models = await getAIEngineModels(key);
+      if (requestId === modelsRequest && selectedEngine?.engine_key === key) availableModels = models;
     } catch (err: any) {
-      error = err;
-      availableModels = null;
+      if (requestId === modelsRequest && selectedEngine?.engine_key === key) {
+        error = err;
+        modelsLoadFailed = true;
+      }
     } finally {
-      loadingModels = false;
+      if (requestId === modelsRequest && selectedEngine?.engine_key === key) loadingModels = false;
     }
   }
 
   async function updateEngine(
     engineKey: string,
-    data: {
-      is_enabled?: boolean;
-      api_key?: string;
-      whitelisted_models?: string[];
-      default_model?: string | null;
-      is_default?: boolean;
-    },
+    data: AIEnginePatch,
   ) {
     saving = true;
     try {
@@ -429,13 +429,10 @@ function createAIEnginesStore() {
 
       // Update engine configuration (excluding is_default as it's handled by organization)
       const { is_default, ...engineUpdateData } = data;
-      await updateAIEngine(engineKey, engineUpdateData);
+      const saved = await updateAIEngine(engineKey, engineUpdateData);
+      rememberEngine(saved);
       
-      // Refresh to sync state
-      await fetch();
-      if (selectedEngine?.engine_key === engineKey) {
-        await refreshSelectedEngine();
-      }
+      if (is_default) defaultEngineKey = engineKey;
     } catch (err: any) {
       error = err;
       throw err;
@@ -468,7 +465,7 @@ function createAIEnginesStore() {
       void onboarding.refreshSetupStatus();
     } catch (err: any) {
       const t = get(_);
-      apiKeyStatus = 'in_valid';
+      apiKeyStatus = 'invalid';
       apiKeyMessage =
         err?.message ||
         t('aiEngines.apiKey.invalidDetailed');
@@ -487,7 +484,7 @@ function createAIEnginesStore() {
     try {
       const result = await validateAIEngineKey(selectedEngine.engine_key);
       const t = get(_);
-      apiKeyStatus = result.valid ? 'valid' : 'in_valid';
+      apiKeyStatus = result.valid ? 'valid' : 'invalid';
       apiKeyMessage =
         result.message ||
         (result.valid
@@ -497,7 +494,7 @@ function createAIEnginesStore() {
       return result;
     } catch (err: any) {
       const t = get(_);
-      apiKeyStatus = 'in_valid';
+      apiKeyStatus = 'invalid';
       apiKeyMessage =
         err?.message ||
         t('aiEngines.apiKey.invalidDetailed');
@@ -684,6 +681,8 @@ function createAIEnginesStore() {
     },
 
     // Methods
+    get modelsLoadFailed() { return modelsLoadFailed; },
+    rememberEngine,
     fetch,
     toggleEngineStatus,
     openConfigModal,
@@ -698,7 +697,6 @@ function createAIEnginesStore() {
     fetchPluginSchema,
     validatePlugin,
     testEngine,
-    enableEngine,
     updateCustomEngine,
     refreshSelectedEngine,
     loadModelsForSelected,
