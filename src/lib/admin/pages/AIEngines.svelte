@@ -550,11 +550,12 @@ SPDX-License-Identifier: Apache-2.0
     );
   }
 
-  // A failed listing cannot show that a saved model is gone, so it stays listed and editable.
+  // A failed listing, or a failed request for it, cannot show that a saved model is gone,
+  // so saved models stay listed and editable.
   const allModels = $derived(mergeEngineModelOptions(
     store.availableModels?.models ?? [],
     declaredEngineModels(configPluginDraft ?? store.selectedEngine?.plugin_config ?? null),
-    store.availableModels?.discovery?.status === "failed"
+    store.modelsLoadFailed || store.availableModels?.discovery?.status === "failed"
       ? savedModelOptions(store.selectedEngine?.whitelisted_models ?? []) : [],
   ));
 
@@ -3338,8 +3339,8 @@ SPDX-License-Identifier: Apache-2.0
     {#if installedEngineKey && testResult}
       <div
         class="ace-test"
-        class:ace-test--ok={testResult.valid}
-        class:ace-test--fail={!testResult.valid}
+        class:ace-test--ok={testResult.valid && !keyRejected}
+        class:ace-test--fail={!testResult.valid || keyRejected}
         role="status"
       >
         {#if testResult.valid && testResult.mode === "model_list"}
@@ -3348,12 +3349,12 @@ SPDX-License-Identifier: Apache-2.0
               values: { count: testResult.models_available ?? 0 },
             })}
           </span>
-        {:else if testResult.valid}
+        {:else if testResult.valid && !keyRejected}
           <span class="ace-test-title">
             {$_("aiEngines.custom.test.okConfig")}
           </span>
           <span class="ace-test-sub">
-            {$_(keyRejected ? "aiEngines.custom.test.suggest.unauthorized" : "aiEngines.custom.test.okConfigHint")}
+            {$_("aiEngines.custom.test.okConfigHint")}
           </span>
         {:else}
           <span class="ace-test-title">

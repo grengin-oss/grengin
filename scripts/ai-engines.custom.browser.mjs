@@ -18,7 +18,7 @@ const conflict = { detail: { type: 'rich', code: 5002, description: 'Conflict', 
   description_key: 'error.db.conflict.description', solution_key: 'error.db.conflict.solution', params: { app: 'grengin' } } };
 
 async function fixture({ models = [], existing = false, keyless = false, offline = false, refreshFailure = false,
-  whitelist = [], defaultModel = null, testReply = null, listing = null } = {}) {
+  whitelist = [], defaultModel = null, testReply = null, listing = null, listingFailure = false } = {}) {
   const manifest = { ...starter, models: models.map(declared), ...(keyless ? { credentials: [] } : {}) };
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   const events = {posts: 0, lists: 0, refreshes: 0, writes: [], lookups: 0};
@@ -68,6 +68,7 @@ async function fixture({ models = [], existing = false, keyless = false, offline
     }
     if (path === `/admin/ai-engines/${key}/models`) {
       events.refreshes++;
+      if (listingFailure) return reply({detail:'Service unavailable'}, 503);
       return reply(listing ?? {models:[row({id:'live-only',name:'Live model'})]});
     }
     if (path === `/admin/ai-engines/${key}` && method === 'PUT') {
@@ -169,6 +170,8 @@ try {
     await f.button('Open existing engine').click();
     await f.button('Test connection').click();
     await f.page.getByText('The provider rejected the API key.',{exact:false}).waitFor();
+    assert.equal(await f.page.getByText('Configuration checked.').count(),0,'a rejected key is not shown as checked');
+    await f.page.getByText('The test didn’t pass.').waitFor();
     assert.ok(await f.button('Enable now').isDisabled(),'a rejected key must not be offered Enable');
     assert.equal(f.events.writes.length,0);
     await f.context.close();
@@ -188,6 +191,20 @@ try {
     assert.equal(f.engine().default_model,'live-only');
     await f.context.close();
     console.log('Configure keeps saved live-only models editable while the listing fails.');
+  }
+  {
+    // The models request itself failing must not hide saved live-only models either.
+    const f = await fixture({existing:true,models:['pinned'],whitelist:['live-only'],defaultModel:'live-only',listingFailure:true});
+    await f.button('Configure Engine').click();
+    const saved = f.page.getByRole('checkbox',{name:'live-only',exact:true});
+    await saved.waitFor();
+    assert.ok(await saved.isChecked(),'the saved model stays selected');
+    await f.button('Save Changes').click();
+    await f.page.locator('#config-manual-model-id').waitFor({state:'hidden'});
+    assert.deepEqual(f.engine().whitelisted_models,['live-only']);
+    assert.equal(f.engine().default_model,'live-only');
+    await f.context.close();
+    console.log('Configure keeps saved live-only models editable when the models request fails.');
   }
 } finally {
   await browser.close();
