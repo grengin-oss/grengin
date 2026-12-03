@@ -20,6 +20,9 @@ concurrency:
 
 jobs:
   prepare:
+    # Hourly runs publish whatever image is `latest`, so they stay off unless the repository
+    # variable opts in; a manual run with an explicit version is always allowed.
+    if: github.event_name != 'schedule' || vars.RELEASE_FROM_BACKEND_SCHEDULE == 'enabled'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
