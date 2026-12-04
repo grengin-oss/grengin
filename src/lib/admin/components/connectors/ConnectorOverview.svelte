@@ -22,13 +22,18 @@
   import { navigate } from "svelte-routing";
   import ConnectorIcon from "./ConnectorIcon.svelte";
   import LoadingSpinner from "../LoadingSpinner.svelte";
+  import Modal from "../Modal.svelte";
   import { toast } from "../../../components/Toaster.svelte";
   import {
+    deleteMcpServer,
     getMcpServerOverview,
     getMcpServerPeople,
+    syncMcpServerTools,
     updateMcpServerTool,
     updateServerDefaultAccess,
   } from "../../../api/admin/mcpServers.js";
+  import { ApiError } from "../../../api/client.js";
+  import { getLocalizedError } from "../../../utils/errorLocalization.js";
   import type { MCPServer } from "../../types.js";
   import type {
     McpServerOverview,
@@ -67,6 +72,56 @@
   let savingCapId = $state<string | null>(null);
   let savingAccess = $state(false);
   let savingEnabled = $state(false);
+  let syncing = $state(false);
+  let deleting = $state(false);
+  let confirmOpen = $state(false);
+
+  // Re-fetch the connector's tool catalogue from the plugin, then reload the
+  // overview so the new tool count and capability rows show.
+  async function handleSyncTools() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      await syncMcpServerTools(server.id);
+      toast.success($_("admin.mcpServers.syncedTools"));
+      await load();
+    } catch (err: any) {
+      const message =
+        err instanceof ApiError ? getLocalizedError(err, "description", $_) : err.message;
+      toast.error(message || $_("admin.mcpServers.failedToSyncTools"));
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function promptDelete() {
+    if (deleting) return;
+    confirmOpen = true;
+  }
+
+  function closeConfirm() {
+    if (deleting) return;
+    confirmOpen = false;
+  }
+
+  // Removes the connector for the whole workspace. On success we leave the
+  // detail screen; the parent list reloads from onBack and drops this server.
+  async function handleDelete() {
+    if (deleting) return;
+    deleting = true;
+    try {
+      await deleteMcpServer(server.id);
+      toast.success($_("admin.mcpServers.deleted"));
+      confirmOpen = false;
+      onBack();
+    } catch (err: any) {
+      const message =
+        err instanceof ApiError ? getLocalizedError(err, "description", $_) : err.message;
+      toast.error(message || $_("admin.mcpServers.failedToDelete"));
+    } finally {
+      deleting = false;
+    }
+  }
 
   async function load() {
     const id = server.id;
@@ -103,6 +158,11 @@
   const totalMembers = $derived(overview?.active_user_count ?? 0);
   const notConnectedCount = $derived(Math.max(0, totalMembers - connected));
   const toolCount = $derived(overview?.tools.length ?? server.tool_count ?? 0);
+  // At-a-glance connection health: green once anyone is connected, amber when
+  // members exist but none has connected yet, neutral when it isn't per-user.
+  const connectionTone = $derived<"ok" | "warn" | "neutral">(
+    connected > 0 ? "ok" : totalMembers > 0 ? "warn" : "neutral",
+  );
 
   // Suggested prompts: prefer the overview endpoint, else read them straight
   // from the connector plugin manifest
@@ -326,7 +386,13 @@
                 </svg>
               </span>
             {/if}
-            <span class="co-pill">
+            <span
+              class="co-pill"
+              class:co-pill--ok={connectionTone === "ok"}
+              class:co-pill--warn={connectionTone === "warn"}
+              class:co-pill--neutral={connectionTone === "neutral"}
+            >
+              <span class="co-pill__dot" aria-hidden="true"></span>
               {$_("admin.connectorOverview.connectedBy", {
                 values: { connected, total: totalMembers },
               })}
@@ -363,10 +429,87 @@
           type="button"
           onclick={() => navigate("/settings?tab=integrations")}
         >
-          {$_("admin.connectorOverview.connectInSettings")}
+          {$_("admin.connectorOverview.connectMyAccount")}
+        </button>
+        <!-- Re-sync the connector's tools from its plugin. -->
+        <button
+          class="co-btn co-btn--ghost"
+          type="button"
+          disabled={syncing}
+          onclick={handleSyncTools}
+        >
+          {#if syncing}
+            <span class="co-btn__spinner" aria-hidden="true"></span>
+          {:else}
+            <svg
+              class="co-btn__icon"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M1.75 7C1.75 5.60761 2.30312 4.27226 3.28769 3.28769C4.27226 2.30312 5.60761 1.75 7 1.75C8.46769 1.75552 9.87643 2.32821 10.9317 3.34833L12.25 4.66667M9.33333 4.66667H12.25V1.75M12.25 7C12.25 8.39239 11.6969 9.72774 10.7123 10.7123C9.72774 11.6969 8.39239 12.25 7 12.25C5.53231 12.2445 4.12357 11.6718 3.06833 10.6517L1.75 9.33333M1.75 12.25V9.33333H4.66667"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          {/if}
+          {$_("admin.mcpServers.actions.syncTools")}
+        </button>
+        <!-- Destructive action set apart from the primary/utility ones. -->
+        <span class="co-head-divider" aria-hidden="true"></span>
+        <!-- Removes the connector for the whole workspace (confirmed first). -->
+        <button
+          class="co-btn co-btn--danger"
+          type="button"
+          disabled={deleting}
+          onclick={promptDelete}
+        >
+          <svg
+            class="co-btn__icon"
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M11.0833 3.49972V11.667C11.0833 11.9765 10.9604 12.2733 10.7416 12.4921C10.5228 12.7109 10.2261 12.8338 9.91667 12.8338H4.08333C3.77391 12.8338 3.47717 12.7109 3.25838 12.4921C3.03958 12.2733 2.91667 11.9765 2.91667 11.667V3.49972M1.75 3.49972H12.25M4.66667 3.49972V2.33296C4.66667 2.02351 4.78958 1.72674 5.00838 1.50793C5.22717 1.28912 5.52391 1.1662 5.83333 1.1662H8.16667C8.47609 1.1662 8.77283 1.28912 8.99162 1.50793C9.21042 1.72674 9.33333 2.02351 9.33333 2.33296V3.49972"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          {$_("admin.mcpServers.actions.delete")}
         </button>
       </div>
     </header>
+
+    <!-- At-a-glance summary: the facts an admin scans first — who's on it, how
+         much it can do, and whether it's current. -->
+    <div class="co-stats">
+      {#if totalMembers > 0}
+        <div class="co-stat">
+          <span class="co-stat__label">{$_("admin.connectorOverview.people")}</span>
+          <span class="co-stat__value">
+            {connected}<span class="co-stat__sub"> / {totalMembers}</span>
+          </span>
+        </div>
+      {/if}
+      <div class="co-stat">
+        <span class="co-stat__label">{$_("admin.connectorOverview.infoTools")}</span>
+        <span class="co-stat__value">{toolCount}</span>
+      </div>
+      {#if syncedLabel}
+        <div class="co-stat">
+          <span class="co-stat__label">{$_("admin.connectorOverview.infoLastSynced")}</span>
+          <span class="co-stat__value co-stat__value--sm">{syncedLabel}</span>
+        </div>
+      {/if}
+    </div>
 
     <div class="co-grid">
       <!-- Left column -->
@@ -543,13 +686,6 @@
         <section class="co-card">
           <div class="co-side-head">
             <h3 class="co-card__title">{$_("admin.connectorOverview.people")}</h3>
-            {#if notConnectedCount > 0}
-              <span class="co-side-link"
-                >{$_("admin.connectorOverview.remindOthers", {
-                  values: { count: notConnectedCount },
-                })}</span
-              >
-            {/if}
           </div>
           <ul class="co-people">
             {#each people as person (person.user_id)}
@@ -627,6 +763,58 @@
   {/if}
 </div>
 
+<!-- ===== Delete confirmation ===== -->
+<Modal
+  variant="mcp-servers"
+  title={$_("admin.mcpServers.deleteTitle")}
+  subtitle={$_("admin.mcpServers.deleteSubtitle")}
+  isOpen={confirmOpen}
+  onclose={closeConfirm}
+>
+  {#snippet headerIcon()}
+    <span class="co-del-icon" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+        <path
+          d="M3.5 5h11M6.5 5V2.8h5V5M4.8 5l.7 10.2h7l.7-10.2"
+          stroke="currentColor"
+          stroke-width="1.3"
+          fill="none"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </span>
+  {/snippet}
+
+  {#snippet children()}
+    <div class="co-confirm-body">
+      <p>
+        {$_("admin.mcpServers.deleteConfirm", { values: { name } })}
+      </p>
+    </div>
+  {/snippet}
+
+  {#snippet footer()}
+    <div class="co-confirm-actions">
+      <button
+        class="co-btn co-btn--ghost"
+        type="button"
+        onclick={closeConfirm}
+        disabled={deleting}
+      >
+        {$_("common.cancel")}
+      </button>
+      <button
+        class="co-btn co-btn--danger-solid"
+        type="button"
+        onclick={handleDelete}
+        disabled={deleting}
+      >
+        {deleting ? $_("admin.mcpServers.deleting") : $_("admin.mcpServers.actions.delete")}
+      </button>
+    </div>
+  {/snippet}
+</Modal>
+
 <style>
   .co {
     display: flex;
@@ -698,6 +886,7 @@
   .co-pill {
     display: inline-flex;
     align-items: center;
+    gap: 7px;
     height: 25px;
     padding: 4px 11px;
     border-radius: 20px;
@@ -708,6 +897,26 @@
     line-height: 16px;
     white-space: nowrap;
   }
+  .co-pill__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  /* Tone signals health at a glance: green connected, amber waiting, grey N/A. */
+  .co-pill--ok {
+    background: var(--gx-org-primary-tint, #eef7f1);
+    color: var(--gx-org-brand-alt, #3d8c64);
+  }
+  .co-pill--warn {
+    background: var(--gx-mcp-act-warn-bg, rgba(217, 149, 46, 0.1));
+    color: var(--gx-mcp-dim, #b7791f);
+  }
+  .co-pill--neutral {
+    background: var(--gx-org-row-hover, #f2f4f7);
+    color: var(--gx-an-sub, #868c99);
+  }
   .co-desc {
     margin: 6px 0 0;
     max-width: 560px;
@@ -717,11 +926,61 @@
   }
   .co-head-actions {
     display: flex;
+    align-items: center;
     gap: 10px;
     flex-shrink: 0;
   }
+  /* Keeps the destructive Delete visually grouped away from the safe actions. */
+  .co-head-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 2px 2px;
+    background: var(--gx-hair, #dee1e6);
+  }
+
+  /* At-a-glance summary strip */
+  .co-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+  }
+  .co-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--gx-surface, #fff);
+    border: 1px solid var(--gx-hair, #dee1e6);
+  }
+  .co-stat__label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--gx-an-sub, #868c99);
+  }
+  .co-stat__value {
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 26px;
+    color: var(--gx-org-ink, #1b1e24);
+  }
+  .co-stat__value--sm {
+    font-size: 16px;
+    line-height: 26px;
+  }
+  .co-stat__sub {
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--gx-an-sub, #868c99);
+  }
 
   .co-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     height: 38px;
     padding: 0 16px;
     border-radius: 9px;
@@ -748,9 +1007,65 @@
   .co-btn--primary:hover {
     background: var(--gx-ac-cta-hover, #386ab0);
   }
+  /* Delete — solid danger action in the header. */
+  .co-btn--danger {
+    background: var(--gx-mcp-red, #b93a3e);
+    border-color: var(--gx-mcp-red, #b93a3e);
+    color: #fff;
+  }
+  .co-btn--danger:hover {
+    background: color-mix(in oklab, var(--gx-mcp-red, #b93a3e) 88%, #000);
+    border-color: color-mix(in oklab, var(--gx-mcp-red, #b93a3e) 88%, #000);
+  }
+  /* Solid danger — the confirm button inside the delete modal. */
+  .co-btn--danger-solid {
+    background: var(--gx-mcp-red, #b93a3e);
+    color: #fff;
+  }
+  .co-btn--danger-solid:hover {
+    background: color-mix(in oklab, var(--gx-mcp-red, #b93a3e) 88%, #000);
+  }
   .co-btn:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+  .co-btn__icon {
+    flex-shrink: 0;
+  }
+  /* Matches the connector-reconnect spinner geometry elsewhere in the app. */
+  .co-btn__spinner {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    animation: co-spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes co-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Delete-confirmation modal chrome. The mcp-servers Modal variant leaves the
+     body top-padding tight and the footer unpadded, so add breathing room here. */
+  .co-del-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gx-mcp-red, #b93a3e);
+  }
+  .co-confirm-body {
+    font: 400 14px/1.5 inherit;
+    color: var(--gx-org-ink, #363b45);
+    padding: 12px 0 24px;
+  }
+  .co-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 16px 24px 24px;
   }
 
   /* Layout */
@@ -1100,12 +1415,6 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-  }
-  .co-side-link {
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--gx-ac-link, #427ac6);
-    cursor: pointer;
   }
   .co-people {
     list-style: none;
