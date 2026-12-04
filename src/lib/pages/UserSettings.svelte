@@ -72,6 +72,8 @@ SPDX-License-Identifier: Apache-2.0
   function syncQueryToUrl(tab: TabId, replace = false): void {
     const url = new URL(window.location.href);
     url.searchParams.set("tab", tab);
+    // The connector deep link only means something on the integrations tab.
+    if (tab !== "integrations") url.searchParams.delete("connector");
 
     if (replace) {
       history.replaceState(null, "", url.toString());

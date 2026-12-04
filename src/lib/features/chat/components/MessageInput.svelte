@@ -502,6 +502,16 @@ SPDX-License-Identifier: Apache-2.0
   /** Which connector is mid-OAuth, so its Reconnect button shows a pending state. */
   let reconnectingId = $state<string | null>(null);
 
+  // Backing out of the provider's sign-in restores this page from the
+  // back/forward cache with the pending state still set; clear it.
+  onMount(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reconnectingId = null;
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  });
+
   /**
    * Resume the OAuth handshake for a disconnected connector, from the composer's
    * Tools menu. Mirrors UserIntegrations' `handleConnect(..., reconnect)`: on

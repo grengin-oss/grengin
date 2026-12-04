@@ -423,11 +423,15 @@
         {/if}
         <!-- Connecting an account is a member action, done from User Settings —
              not from this admin screen, which only adds and configures the
-             connector for the workspace. -->
+             connector for the workspace. The `connector` param scrolls to and
+             highlights this connector in that list, so the admin doesn't hunt for it. -->
         <button
           class="co-btn co-btn--primary"
           type="button"
-          onclick={() => navigate("/settings?tab=integrations")}
+          onclick={() =>
+            navigate(
+              `/settings?tab=integrations&connector=${encodeURIComponent(server.id)}`,
+            )}
         >
           {$_("admin.connectorOverview.connectMyAccount")}
         </button>

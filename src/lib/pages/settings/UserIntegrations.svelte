@@ -4,7 +4,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
   import LoadingSpinner from "../../admin/components/LoadingSpinner.svelte";
@@ -74,6 +74,31 @@ SPDX-License-Identifier: Apache-2.0
   function closeDetail() {
     detailId = null;
     disconnectConfirmId = null;
+  }
+
+  // `?connector=<id>` (from the admin overview's "Connect my account") points
+  // at one connector in the list: scroll to it and briefly highlight it, so
+  // the user doesn't have to hunt for it. The param is dropped once used.
+  const CONNECTOR_PARAM = "connector";
+  const HIGHLIGHT_MS = 2400;
+  let highlightId = $state<string | null>(null);
+
+  async function focusConnectorFromUrl() {
+    const url = new URL(window.location.href);
+    const wanted = url.searchParams.get(CONNECTOR_PARAM);
+    if (!wanted) return;
+    url.searchParams.delete(CONNECTOR_PARAM);
+    history.replaceState(history.state, "", url.toString());
+
+    if (!servers.some((s) => s.id === wanted)) return;
+    highlightId = wanted;
+    await tick();
+    document
+      .querySelector(`[data-server-id="${CSS.escape(wanted)}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => {
+      if (highlightId === wanted) highlightId = null;
+    }, HIGHLIGHT_MS);
   }
 
   const filteredServers = $derived.by(() => {
@@ -234,8 +259,19 @@ SPDX-License-Identifier: Apache-2.0
     });
   }
 
+  // Connect leaves the page for the provider's sign-in. If the user backs out
+  // of it, the browser restores this page from its back/forward cache with the
+  // "Connecting…" spinner still set, so clear it and refresh the statuses.
+  function handlePageShow(event: PageTransitionEvent) {
+    if (!event.persisted) return;
+    connectingId = null;
+    void loadData();
+  }
+
   onMount(() => {
-    loadData();
+    void loadData().then(focusConnectorFromUrl);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
   });
 </script>
 
@@ -556,7 +592,11 @@ SPDX-License-Identifier: Apache-2.0
         </div>
 
         {#each filteredServers as server (server.id)}
-          <div class="list-row">
+          <div
+            class="list-row"
+            class:is-highlighted={highlightId === server.id}
+            data-server-id={server.id}
+          >
             <div class="col-name">
               <ConnectorIcon src={server.icon} name={server.name} size={28} />
               <div class="col-name-text">
@@ -625,6 +665,8 @@ SPDX-License-Identifier: Apache-2.0
         {#each filteredServers as server (server.id)}
           <div
             class="mcp-card mcp-card--link"
+            class:is-highlighted={highlightId === server.id}
+            data-server-id={server.id}
             data-status={server.connected ? "connected" : "disconnected"}
             role="button"
             tabindex="0"
@@ -645,23 +687,18 @@ SPDX-License-Identifier: Apache-2.0
                 </div>
                 {#if !server.connected}
                   <button
-                    class="card-plus"
+                    class="card-connect"
                     type="button"
                     onclick={(e) => {
                       e.stopPropagation();
                       handleConnect(server);
                     }}
                     disabled={connectingId === server.id}
-                    aria-label={$_("userIntegrations.actions.connect")}
-                    title={$_("userIntegrations.actions.connect")}
                   >
                     {#if connectingId === server.id}
                       <span class="btn-spinner" aria-hidden="true"></span>
-                    {:else}
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M8 3.3v9.4M3.3 8h9.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                      </svg>
                     {/if}
+                    <span>{$_("userIntegrations.actions.connect")}</span>
                   </button>
                 {/if}
               </div>
@@ -1551,6 +1588,27 @@ SPDX-License-Identifier: Apache-2.0
     justify-content: space-between;
     border: 1px solid var(--gx-mcp-edge, var(--gx-ring-soft));
   }
+  /* Deep-linked connector (?connector=<id>): a ring that fades out. */
+  .mcp-card.is-highlighted,
+  .list-row.is-highlighted {
+    animation: connector-highlight 2.4s ease-out;
+  }
+  @keyframes connector-highlight {
+    0%,
+    60% {
+      box-shadow: 0 0 0 3px var(--us-cta);
+    }
+    100% {
+      box-shadow: 0 0 0 3px transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mcp-card.is-highlighted,
+    .list-row.is-highlighted {
+      animation: none;
+      box-shadow: 0 0 0 3px var(--us-cta);
+    }
+  }
   .mcp-card[data-status="connected"] {
     border-color: var(--gx-mcp-edge-ok, var(--us-ok, #18a957));
     border-inline-start-width: 4px;
@@ -1583,35 +1641,37 @@ SPDX-License-Identifier: Apache-2.0
     text-overflow: ellipsis;
     min-width: 0;
   }
-  .card-plus {
-    width: 28px;
+  .card-connect {
     height: 28px;
+    padding: 0 12px;
     flex-shrink: 0;
     border-radius: 7px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--gx-ring-soft);
+    gap: 6px;
+    /* A step deeper than --gx-ring-soft so the button reads on the white card. */
+    background: color-mix(in srgb, var(--gx-org-primary-500) 13%, var(--gx-card));
     color: var(--gx-org-primary-500);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 100%;
     cursor: pointer;
     transition:
       background-color 120ms ease,
       color 120ms ease;
   }
-  .card-plus:hover:not(:disabled) {
+  .card-connect:hover:not(:disabled) {
     background: var(--gx-mcp-icon-hover, var(--gx-org-primary-500));
     color: #fff;
   }
-  .card-plus:disabled {
+  .card-connect:disabled {
     opacity: 0.6;
     cursor: default;
   }
-  .card-plus:focus-visible {
+  .card-connect:focus-visible {
     outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 2px;
-  }
-  .card-plus svg {
-    display: block;
   }
   .mcp-card--link {
     cursor: pointer;
