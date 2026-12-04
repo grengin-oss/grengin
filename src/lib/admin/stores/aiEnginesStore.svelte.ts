@@ -20,6 +20,7 @@ import {
   validateAIEngineKey,
   getAIEngineModels,
   deleteAIEngineKey,
+  deleteCustomAIEngine,
   createCustomAIEngine,
   getAIEnginePluginSchema,
   validateAIEnginePlugin,
@@ -511,6 +512,17 @@ function createAIEnginesStore() {
     }
   }
 
+  /**
+   * Permanently delete a custom engine, then drop it from the list (and from
+   * the open Configure dialog) without a full reload.
+   */
+  async function deleteCustomEngine(engineKey: string) {
+    await deleteCustomAIEngine(engineKey);
+    engines = engines.filter((engine) => engine.engine_key !== engineKey);
+    if (defaultEngineKey === engineKey) defaultEngineKey = undefined;
+    if (selectedEngine?.engine_key === engineKey) closeConfigModal();
+  }
+
   async function removeApiKey() {
     if (!selectedEngine) return;
     apiKeyLoading = true;
@@ -715,6 +727,7 @@ function createAIEnginesStore() {
     addOrUpdateApiKey,
     validateApiKey,
     removeApiKey,
+    deleteCustomEngine,
     resetApiKeyState,
     getStatusMessage,
     clearError,

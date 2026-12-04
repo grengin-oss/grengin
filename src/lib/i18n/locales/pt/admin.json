@@ -1785,6 +1785,25 @@
       "configure": "Configurar",
       "connect": "Conectar"
     },
+    "deleteEngine": {
+      "button": "Excluir mecanismo",
+      "title": "Excluir {name}?",
+      "subtitle": "Isto remove permanentemente este mecanismo personalizado do seu espaço de trabalho. Não pode ser desfeito.",
+      "impactLabel": "A exclusão também vai remover",
+      "impacts": {
+        "config": "A configuração: o arquivo do provedor, o endereço e os ajustes",
+        "key": "A chave de API salva para ele",
+        "models": "{count, plural, =0 {A lista de modelos} one {O modelo que as pessoas podem usar} other {Os # modelos que as pessoas podem usar}}",
+        "chats": "O acesso para todo o espaço de trabalho: ninguém poderá escolher os modelos dele no chat",
+        "default": "O papel de mecanismo padrão: escolha outro depois"
+      },
+      "confirmLabel": "Digite {name} para confirmar",
+      "confirmHint": "Para usar este provedor de novo, será preciso adicioná-lo outra vez do zero.",
+      "confirmButton": "Excluir permanentemente",
+      "deleting": "Excluindo…",
+      "deleted": "{name} foi excluído",
+      "failed": "Não foi possível excluir este mecanismo. Tente novamente."
+    },
     "browse": {
       "cta": "Explorar provedores",
       "title": "Explorar provedores",

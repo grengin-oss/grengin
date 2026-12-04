@@ -1785,6 +1785,25 @@
       "configure": "Configurar",
       "connect": "Conectar"
     },
+    "deleteEngine": {
+      "button": "Eliminar motor",
+      "title": "¿Eliminar {name}?",
+      "subtitle": "Esto quita de forma permanente este motor personalizado de tu espacio de trabajo. No se puede deshacer.",
+      "impactLabel": "Al eliminarlo también se quitará",
+      "impacts": {
+        "config": "Su configuración: el archivo del proveedor, la dirección y los ajustes",
+        "key": "La clave de API guardada para él",
+        "models": "{count, plural, =0 {Su lista de modelos} one {El modelo que la gente puede usar} other {Los # modelos que la gente puede usar}}",
+        "chats": "El acceso para todo el espacio de trabajo: nadie podrá elegir sus modelos en el chat",
+        "default": "Su papel como motor predeterminado: elige otro después"
+      },
+      "confirmLabel": "Escribe {name} para confirmar",
+      "confirmHint": "Para volver a usar este proveedor, tendrás que añadirlo de nuevo desde cero.",
+      "confirmButton": "Eliminar definitivamente",
+      "deleting": "Eliminando…",
+      "deleted": "Se eliminó {name}",
+      "failed": "No se pudo eliminar este motor. Inténtalo de nuevo."
+    },
     "browse": {
       "cta": "Explorar proveedores",
       "title": "Explorar proveedores",

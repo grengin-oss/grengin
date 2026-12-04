@@ -1877,6 +1877,25 @@
       "configure": "Configure",
       "connect": "Connect"
     },
+    "deleteEngine": {
+      "button": "Delete Engine",
+      "title": "Delete {name}?",
+      "subtitle": "This permanently removes this custom engine from your workspace. It can't be undone.",
+      "impactLabel": "Deleting it will also remove",
+      "impacts": {
+        "config": "Its setup: the provider file, address and settings",
+        "key": "The API key saved for it",
+        "models": "{count, plural, =0 {Its model list} one {The # model people can use from it} other {The # models people can use from it}}",
+        "chats": "Access for everyone in the workspace — no one can choose its models in chat any more",
+        "default": "Its place as the workspace default engine — pick a new default afterwards"
+      },
+      "confirmLabel": "Type {name} to confirm",
+      "confirmHint": "To use this provider again later, you'll need to add it again from scratch.",
+      "confirmButton": "Delete permanently",
+      "deleting": "Deleting…",
+      "deleted": "{name} was deleted",
+      "failed": "Couldn't delete this engine. Please try again."
+    },
     "browse": {
       "cta": "Browse Providers",
       "title": "Browse Providers",

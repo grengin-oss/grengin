@@ -110,6 +110,17 @@ export async function createCustomAIEngine(
 }
 
 /**
+ * Permanently remove a custom engine (one installed from a manifest via
+ * "Add Custom Engine"). The API answers 204; built-in providers are refused
+ * with a 400.
+ */
+export async function deleteCustomAIEngine(engineKey: string): Promise<void> {
+  await request<void>(`/admin/ai-engines/${encodeURIComponent(engineKey)}`, {
+    method: 'DELETE',
+  });
+}
+
+/**
  * Step 1 "Format": the JSON Schema (draft 2020-12) a provider manifest is
  * checked against, used to drive the editor. Fetch once per session and cache;
  * it changes only with a backend release (doc 05, §1).

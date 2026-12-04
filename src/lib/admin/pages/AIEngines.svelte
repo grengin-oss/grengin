@@ -13,6 +13,7 @@ SPDX-License-Identifier: Apache-2.0
   import PageHeader from "../components/PageHeader.svelte";
   import LoadingSpinner from "../components/LoadingSpinner.svelte";
   import Modal from "../components/Modal.svelte";
+  import DestructiveConfirmModal from "../components/DestructiveConfirmModal.svelte";
   import { toast } from "../../components/Toaster.svelte";
   import { ApiError } from "../../api/client.js";
   import { getAnalyticsOverview } from "../../api/admin/analytics.js";
@@ -834,6 +835,73 @@ SPDX-License-Identifier: Apache-2.0
       toast.error(
         errorMessage || store.apiKeyMessage || $_("aiEngines.apiKey.invalid"),
       );
+    }
+  }
+
+  // ===== Delete a custom engine (DELETE /admin/ai-engines/{engine_key}) =====
+  /** The custom engine awaiting the destructive confirm, or null. */
+  let engineToDelete = $state<AIEngine | null>(null);
+  let deletingEngine = $state(false);
+
+  /** Only engines installed from a manifest ("Add Custom Engine") can be deleted. */
+  function isCustomEngine(engine: AIEngine | null | undefined): boolean {
+    return Boolean(engine?.plugin_config);
+  }
+
+  /** What deleting takes with it — shown in the confirm's impact box. */
+  const deleteEngineImpacts = $derived.by(() => {
+    const engine = engineToDelete;
+    if (!engine) return [];
+    const lines = [
+      $_("aiEngines.deleteEngine.impacts.config"),
+      $_("aiEngines.deleteEngine.impacts.key"),
+      $_("aiEngines.deleteEngine.impacts.models", {
+        values: { count: engine.whitelisted_models?.length ?? 0 },
+      }),
+      $_("aiEngines.deleteEngine.impacts.chats"),
+    ];
+    if (store.isDefaultEngine(engine.engine_key)) {
+      lines.push($_("aiEngines.deleteEngine.impacts.default"));
+    }
+    return lines;
+  });
+
+  /** Swap the Configure dialog for the confirm, so only one dialog is open. */
+  function requestDeleteEngine() {
+    const engine = store.selectedEngine;
+    if (!isCustomEngine(engine)) return;
+    store.closeConfigModal();
+    engineToDelete = engine;
+  }
+
+  /** Cancel returns the admin to the Configure dialog they came from. */
+  function cancelDeleteEngine() {
+    if (deletingEngine) return;
+    const engine = engineToDelete;
+    engineToDelete = null;
+    if (engine) openConfig(engine);
+  }
+
+  async function confirmDeleteEngine() {
+    const engine = engineToDelete;
+    if (!engine || deletingEngine) return;
+    deletingEngine = true;
+    try {
+      await store.deleteCustomEngine(engine.engine_key);
+      engineToDelete = null;
+      toast.success(
+        $_("aiEngines.deleteEngine.deleted", {
+          values: { name: engine.display_name },
+        }),
+      );
+    } catch (err: any) {
+      const errorMessage =
+        err instanceof ApiError
+          ? getLocalizedError(err, "description", $_)
+          : err?.message;
+      toast.error(errorMessage || $_("aiEngines.deleteEngine.failed"));
+    } finally {
+      deletingEngine = false;
     }
   }
 
@@ -2677,6 +2745,16 @@ SPDX-License-Identifier: Apache-2.0
 
   {#snippet footer()}
     <div class="cfg-footer-actions">
+      {#if canManageEngines && isCustomEngine(store.selectedEngine)}
+        <button
+          class="validate-btn validate-btn--danger cfg-delete-btn"
+          type="button"
+          onclick={requestDeleteEngine}
+          disabled={store.saving}
+        >
+          {$_("aiEngines.deleteEngine.button")}
+        </button>
+      {/if}
       <button
         class="btn-cancel-sm"
         type="button"
@@ -2698,6 +2776,28 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   {/snippet}
 </Modal>
+
+<!-- ================= Delete custom engine (destructive confirm) ================= -->
+{#if engineToDelete}
+  <DestructiveConfirmModal
+    title={$_("aiEngines.deleteEngine.title", {
+      values: { name: engineToDelete.display_name },
+    })}
+    subtitle={$_("aiEngines.deleteEngine.subtitle")}
+    impactLabel={$_("aiEngines.deleteEngine.impactLabel")}
+    impacts={deleteEngineImpacts}
+    confirmWord={engineToDelete.display_name}
+    confirmLabel={$_("aiEngines.deleteEngine.confirmLabel", {
+      values: { name: engineToDelete.display_name },
+    })}
+    confirmHint={$_("aiEngines.deleteEngine.confirmHint")}
+    confirmButtonLabel={$_("aiEngines.deleteEngine.confirmButton")}
+    busyLabel={$_("aiEngines.deleteEngine.deleting")}
+    isBusy={deletingEngine}
+    onCancel={cancelDeleteEngine}
+    onConfirm={confirmDeleteEngine}
+  />
+{/if}
 
 <!-- ================= Connect engine (design: .cnx-modal) ================= -->
 <Modal
@@ -5114,6 +5214,15 @@ SPDX-License-Identifier: Apache-2.0
   .cfg-footer-actions {
     display: flex;
     gap: 12px;
+    flex: 1;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  /* Delete sits apart from Cancel/Save, on the footer's far side. */
+  .cfg-delete-btn {
+    height: 37px;
+    margin-inline-end: auto;
   }
 
   .btn-cancel-sm {
