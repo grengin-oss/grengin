@@ -36,7 +36,9 @@ SPDX-License-Identifier: Apache-2.0
   let totalPages = $state(0);
   let nameSort = $state<NameSort>(null);
   let searchQuery = $state("");
+  /** Range and search of the last request, so the effects below only refetch on a real change. */
   let pendingDate: { startDate: string; endDate: string } | null = null;
+  let lastSearch = "";
   let isInitialLoadCompleted = $state(false);
   let latestRequestId = 0;
 
@@ -47,6 +49,7 @@ SPDX-License-Identifier: Apache-2.0
     const requestId = ++latestRequestId;
     isLoading = true;
     pendingDate = { startDate: newStartDate, endDate: newEndDate };
+    lastSearch = searchQuery.trim();
 
     try {
       const params: GetDepartmentAnalyticsParams = {
@@ -73,7 +76,6 @@ SPDX-License-Identifier: Apache-2.0
     } finally {
       if (requestId !== latestRequestId) return;
       isLoading = false;
-      pendingDate = null;
       isInitialLoadCompleted = true;
     }
   }
@@ -165,9 +167,14 @@ SPDX-License-Identifier: Apache-2.0
       return;
     }
 
-    pendingDate = { startDate, endDate };
-
     const pendingDateUpdateTimer = setTimeout(() => {
+      // onMount (or another fetch) may already have asked for this range.
+      if (
+        pendingDate?.startDate === startDate &&
+        pendingDate?.endDate === endDate
+      ) {
+        return;
+      }
       currentPage = 0;
       fetchDepartmentAnalytics(startDate, endDate);
     }, 1000);
@@ -179,13 +186,11 @@ SPDX-License-Identifier: Apache-2.0
     };
   });
 
-  // Auto-search when the query changes (with 300ms debounce)
+  // Auto-search when the query changes (with 300ms debounce). Skips a query
+  // that was already fetched, so finishing the first load doesn't refetch.
   $effect(() => {
-    if (
-      !isInitialLoadCompleted ||
-      searchQuery === null ||
-      searchQuery === undefined
-    ) {
+    const query = searchQuery?.trim() ?? "";
+    if (!isInitialLoadCompleted || query === lastSearch) {
       return;
     }
 

@@ -352,10 +352,12 @@ SPDX-License-Identifier: Apache-2.0
     return $_('analytics.overview.vsPreviousDays', { values: { count: diffDays } });
   });
 
-  // Track previous values to detect what changed
-  let prevStartDate = $state<string | undefined>(undefined);
-  let prevEndDate = $state<string | undefined>(undefined);
-  let prevGranularity = $state<Granularity | undefined>(undefined);
+  // Track previous values to detect what changed. Plain (non-reactive) on
+  // purpose: as $state, the effect below wrote what it read and re-ran
+  // before the first response landed, fetching Overview twice.
+  let prevStartDate: string | undefined;
+  let prevEndDate: string | undefined;
+  let prevGranularity: Granularity | undefined;
 
   $effect(() => {
     if (currentTab !== 'overview' && currentTab !== 'by-model') return;
