@@ -29,10 +29,13 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../../api/models";
   import { specialtyLabel, priceTierLabel, shouldShowSpecialtyBadge } from "../modelCatalog";
   import { uploadDocument, type UploadedFile } from "../../../api/chatApi";
+  import { ApiError } from "../../../api/client.js";
   import { loadDraft, saveDraft, clearDraft } from "../../../utils/drafts";
   import type { MCPServer } from "../../../admin/types.js";
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
+  import { startMcpAuthorization } from "../../../api/mcpAuthorize.js";
+  import { toast } from "../../../components/Toaster.svelte";
   import { permissionsStore } from "../../auth/index.js";
   import SkillPicker from "./SkillPicker.svelte";
   import ComposerSuggestions from "./ComposerSuggestions.svelte";
@@ -496,10 +499,70 @@ SPDX-License-Identifier: Apache-2.0
     return server.status === "connected";
   }
 
+  /** Which connector is mid-OAuth, so its Reconnect button shows a pending state. */
+  let reconnectingId = $state<string | null>(null);
+
+  /**
+   * Resume the OAuth handshake for a disconnected connector, from the composer's
+   * Tools menu. Mirrors UserIntegrations' `handleConnect(..., reconnect)`: on
+   * success the page reloads back here; otherwise we redirect to the broker.
+   */
+  async function handleReconnect(server: MCPServer & { connected?: boolean }) {
+    if (reconnectingId) return;
+    reconnectingId = server.id;
+    try {
+      const authorization = await startMcpAuthorization(server.id, {
+        reconnect: true,
+      });
+      if (authorization?.connected) {
+        toast.success(
+          $_("chat.messageInput.connectorReconnected", {
+            values: { name: server.name },
+          }),
+        );
+        reconnectingId = null;
+      } else if (authorization) {
+        sessionStorage.setItem("mcp_oauth_origin", "user");
+        sessionStorage.setItem(
+          "mcp_oauth_redirect_url",
+          window.location.pathname + window.location.search,
+        );
+        window.location.href = authorization.authorizationUrl;
+      } else {
+        toast.error($_("chat.messageInput.connectorReconnectNoUrl"));
+        reconnectingId = null;
+      }
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.description ||
+            $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            })
+          : error instanceof Error
+            ? error.message
+            : $_("chat.messageInput.connectorReconnectFailed", {
+                values: { name: server.name },
+              });
+      toast.error(message);
+      reconnectingId = null;
+    }
+  }
+
   /** Skills currently on — reported upward by SkillPicker for the Tools badge. */
   let activeSkillCount = $state(0);
   const toolsBadgeCount = $derived(
     selectedMcpServers.length + activeSkillCount,
+  );
+
+  /** How many connectors the user has actually connected (per-user OAuth). */
+  const connectedConnectorCount = $derived(
+    (mcpServers ?? []).filter(isConnectorConnected).length,
+  );
+  /** Connectors exist but none is connected — the Tools chip flags this so the
+      user knows to connect one before relying on tools this session. */
+  const noConnectorsConnected = $derived(
+    (mcpServers ?? []).length > 0 && connectedConnectorCount === 0,
   );
 
   // Voice input state
@@ -2380,8 +2443,20 @@ SPDX-License-Identifier: Apache-2.0
                 e.stopPropagation();
                 toggleMenu("tools");
               }}
-              title={$_("chat.messageInput.selectConnectors")}
-              aria-label={$_("chat.messageInput.selectConnectors")}
+              title={noConnectorsConnected
+                ? $_("chat.messageInput.noToolsConnected")
+                : toolsBadgeCount > 0
+                  ? $_("chat.messageInput.toolsActiveCount", {
+                      values: { count: toolsBadgeCount },
+                    })
+                  : $_("chat.messageInput.selectConnectors")}
+              aria-label={noConnectorsConnected
+                ? $_("chat.messageInput.noToolsConnected")
+                : toolsBadgeCount > 0
+                  ? $_("chat.messageInput.toolsActiveCount", {
+                      values: { count: toolsBadgeCount },
+                    })
+                  : $_("chat.messageInput.selectConnectors")}
               aria-expanded={openMenu === "tools"}
             >
               <span class="chip__icon">
@@ -2401,7 +2476,16 @@ SPDX-License-Identifier: Apache-2.0
               <span class="chip__label">{connectorsLabel}</span>
               {@render chevron(openMenu === "tools")}
               {#if toolsBadgeCount > 0}
-                <span class="tools-badge">{toolsBadgeCount}</span>
+                <!-- Active-tools count: a numeric pill (design: "Tools [2]")
+                     showing how many skills/connectors are on this session. -->
+                <span class="chip__count" aria-hidden="true">{toolsBadgeCount}</span
+                >
+              {/if}
+              {#if noConnectorsConnected}
+                <!-- Warning indicator: connectors exist but none is connected.
+                     Sits at the chip's top-right corner, over the count pill. -->
+                <span class="chip__dot chip__dot--warning" aria-hidden="true"
+                ></span>
               {/if}
             </button>
 
@@ -2460,57 +2544,118 @@ SPDX-License-Identifier: Apache-2.0
                   <span class="cx-state cx-state--error">{mcpServersError}</span
                   >
                 {:else if mcpServers.length === 0}
-                  <span class="cx-state"
-                    >{$_("chat.messageInput.noConnectors")}</span
-                  >
+                  <div class="cx-empty">
+                    <span class="cx-empty__icon" aria-hidden="true">
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M9 2v6" />
+                        <path d="M15 2v6" />
+                        <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
+                        <path d="M12 17v5" />
+                      </svg>
+                    </span>
+                    <span class="cx-empty__title"
+                      >{$_("chat.messageInput.noConnectors")}</span
+                    >
+                    <button
+                      class="cx-empty__btn"
+                      type="button"
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        closeMenus();
+                        navigate("/settings?tab=integrations");
+                      }}
+                    >
+                      {$_("chat.messageInput.connectApps")}
+                    </button>
+                  </div>
                 {:else}
                   {#each mcpServers as server (server.id)}
                     {@const on = selectedMcpServers.includes(server.id)}
                     {@const connected = isConnectorConnected(server)}
                     <div class="connector-row">
-                      <span class="connector-icon">
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.8"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M9 2v6" />
-                          <path d="M15 2v6" />
-                          <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
-                          <path d="M12 17v5" />
-                        </svg>
+                      <span class="connector-tile">
+                        {#if server.icon}
+                          <img
+                            class="connector-tile__img"
+                            src={server.icon}
+                            alt=""
+                            aria-hidden="true"
+                          />
+                        {:else}
+                          <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M9 2v6" />
+                            <path d="M15 2v6" />
+                            <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
+                            <path d="M12 17v5" />
+                          </svg>
+                        {/if}
                       </span>
                       <span class="connector-text">
                         <span class="connector-name" title={server.name}
                           >{server.name}</span
                         >
-                        <span
-                          class="connector-status"
-                          class:connector-status--on={connected}
-                          class:connector-status--off={!connected}
-                        >
-                          {connected
-                            ? $_("chat.messageInput.connectorConnected")
-                            : $_("chat.messageInput.connectorDisconnected")}
-                        </span>
+                        {#if !connected}
+                          <span class="connector-status connector-status--off">
+                            <span
+                              class="connector-dot"
+                              aria-hidden="true"
+                            ></span>
+                            {reconnectingId === server.id
+                              ? $_("chat.messageInput.connectorReconnecting")
+                              : $_("chat.messageInput.connectorDisconnected")}
+                          </span>
+                        {/if}
                       </span>
-                      <button
-                        type="button"
-                        class="toggle"
-                        class:toggle--on={on}
-                        aria-pressed={on}
-                        aria-label={server.name}
-                        onclick={(e) => {
-                          e.stopPropagation();
-                          onMcpToggle?.(server.id);
-                        }}
-                      ></button>
+                      {#if connected}
+                        <button
+                          type="button"
+                          class="toggle"
+                          class:toggle--on={on}
+                          aria-pressed={on}
+                          aria-label={server.name}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onMcpToggle?.(server.id);
+                          }}
+                        ></button>
+                      {:else}
+                        <button
+                          type="button"
+                          class="connector-reconnect"
+                          disabled={reconnectingId === server.id}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            void handleReconnect(server);
+                          }}
+                        >
+                          {#if reconnectingId === server.id}
+                            <span
+                              class="connector-reconnect__spinner"
+                              aria-hidden="true"
+                            ></span>
+                          {/if}
+                          {$_("chat.messageInput.connectorReconnect")}
+                        </button>
+                      {/if}
                     </div>
                   {/each}
                 {/if}
@@ -3355,6 +3500,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /* ---- chip: 26px pill, hairline ring, 5/8/5/10 padding ---- */
   .chip {
+    position: relative;
     height: 26px;
     padding: 5px 8px 5px 10px;
     border: none;
@@ -3370,6 +3516,44 @@ SPDX-License-Identifier: Apache-2.0
     transition:
       background-color 120ms ease,
       box-shadow 120ms ease;
+  }
+
+  /* Active-tools dot riding on the top-right of the Tools chip (frame
+     2139:21082, "default closed"). The ring matches the composer surface so the
+     dot reads as a cut-out badge rather than sitting flat on the border. */
+  .chip__dot {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--gx-tools-badge);
+    box-shadow: 0 0 0 2px var(--gx-card);
+    pointer-events: none;
+  }
+
+  /* No connector connected — amber, matching the connector "Disconnected" dot. */
+  .chip__dot--warning {
+    background: var(--gx-cx-warn-dot);
+  }
+
+  /* Active-tools count pill (design: "Tools [2]"). */
+  .chip__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    margin-left: 2px;
+    border-radius: 9px;
+    background: var(--gx-tools-badge);
+    color: #fff;
+    font-family: var(--gx-font);
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 1;
   }
 
   .chip:hover {
@@ -3416,25 +3600,6 @@ SPDX-License-Identifier: Apache-2.0
     width: 14px;
     height: 14px;
     display: block;
-  }
-
-  /* Enabled-tools counter riding on the Tools chip. */
-  .tools-badge {
-    min-width: 19px;
-    height: 16px;
-    border-radius: 8px;
-    background: var(--gx-tools-badge);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1px 6px;
-    box-sizing: border-box;
-    font-family: var(--gx-font);
-    font-weight: 700;
-    font-size: 10px;
-    line-height: 100%;
-    color: #fff;
-    flex-shrink: 0;
   }
 
   /* ---- image pill: 28px, squarer ring, its own locked state ---- */
@@ -3590,8 +3755,8 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-org-primary-500);
   }
 
-  .dropdown-anchor.is-open > .chip .tools-badge {
-    background: var(--gx-org-primary-500);
+  .dropdown-anchor.is-open > .chip .chip__dot {
+    box-shadow: 0 0 0 2px var(--gx-ring-soft);
   }
 
   /* =================== panels =================== */
@@ -3634,6 +3799,59 @@ SPDX-License-Identifier: Apache-2.0
 
   .cx-state--error {
     color: var(--gx-danger);
+  }
+
+  /* Empty state for a section with no connectors (design: centred icon, title
+     and a "Connect apps" button). */
+  .cx-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 12px;
+    text-align: center;
+  }
+  .cx-empty__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--gx-cx-tile-bg);
+    color: var(--gx-cx-sub);
+  }
+  .cx-empty__title {
+    font-family: var(--gx-font);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-cx-ink);
+  }
+  .cx-empty__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 9px;
+    background: var(--gx-tools-badge);
+    color: #fff;
+    font-family: var(--gx-font);
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: filter 120ms ease;
+  }
+  .cx-empty__btn:hover {
+    filter: brightness(1.05);
+  }
+  .cx-empty__btn:focus-visible {
+    outline: 2px solid var(--gx-tools-badge);
+    outline-offset: 2px;
   }
 
   /* ---- attach menu ---- */
@@ -4066,7 +4284,7 @@ SPDX-License-Identifier: Apache-2.0
      its own box: the head and the "Manage connectors" footer stay put instead
      of scrolling out of the panel. */
   .tools-menu {
-    width: 300px;
+    width: 356px;
     max-height: min(560px, var(--dropdown-max-h, calc(100vh - 140px)));
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -4094,23 +4312,23 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .tools-skills-box {
-    max-height: 160px;
+    max-height: 200px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border-radius: 12px;
-    box-shadow: inset 0 0 0 1px var(--gx-cx-panel-ring);
+    border-radius: 14px;
+    background: var(--gx-cx-box-bg);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 6px 8px;
+    gap: 10px;
+    padding: 13px;
     flex-shrink: 0;
   }
 
   .tools-section-label {
     font-family: var(--gx-font);
-    font-weight: 700;
+    font-weight: 600;
     font-size: 11px;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     color: var(--gx-cx-sub);
     text-transform: uppercase;
     flex-shrink: 0;
@@ -4119,9 +4337,9 @@ SPDX-License-Identifier: Apache-2.0
   .tools-connectors {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
     padding: 6px 0;
-    max-height: 190px;
+    max-height: 220px;
     overflow-y: auto;
     overscroll-behavior: contain;
     flex-shrink: 0;
@@ -4129,14 +4347,29 @@ SPDX-License-Identifier: Apache-2.0
 
   .connector-row {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
   }
 
-  .connector-icon {
+  /* Rounded 34x34 app tile (frame 2139:21082); holds the connector's published
+     icon, or a generic plug glyph for custom servers. */
+  .connector-tile {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--gx-cx-tile-bg);
+    color: var(--gx-cx-tile-icon);
     display: inline-flex;
-    color: var(--gx-slate-600);
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .connector-tile__img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
   }
 
   .connector-text {
@@ -4150,7 +4383,7 @@ SPDX-License-Identifier: Apache-2.0
   .connector-name {
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 13px;
+    font-size: 15px;
     color: var(--gx-cx-ink);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4158,30 +4391,75 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .connector-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: var(--gx-font);
-    font-size: 11px;
-  }
-
-  .connector-status--on {
-    color: var(--gx-cx-toggle-on);
+    font-weight: 500;
+    font-size: 12px;
   }
 
   .connector-status--off {
-    color: var(--gx-cx-sub);
+    color: var(--gx-cx-warn-text);
   }
 
-  /* 36x20 track / 16px thumb — same switch the skills rows use. */
-  .toggle {
-    width: 36px;
-    height: 20px;
-    min-width: 36px;
+  .connector-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 4px;
+    background: var(--gx-cx-warn-dot);
+    flex-shrink: 0;
+  }
+
+  /* "Reconnect" pill shown for a disconnected connector in place of the toggle;
+     clicking it resumes the OAuth handshake (handleReconnect). */
+  .connector-reconnect {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    border: 1px solid var(--gx-cx-reconnect-border);
     border-radius: 10px;
+    background: var(--gx-cx-reconnect-bg);
+    padding: 8px 14px;
+    font-family: var(--gx-font);
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-cx-warn-text);
+    cursor: pointer;
+    box-shadow: none;
+    transition: opacity 120ms ease;
+  }
+
+  .connector-reconnect:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  /* Spinner shown inside the Reconnect button while the handshake is in flight. */
+  .connector-reconnect__spinner {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1.5px solid var(--gx-cx-warn-text);
+    border-top-color: transparent;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  /* 44x26 track / 20px thumb (frame 2139:21082) — same switch the skills rows use. */
+  .toggle {
+    width: 44px;
+    height: 26px;
+    min-width: 44px;
+    border-radius: 13px;
     border: none;
     background: var(--gx-cx-toggle-off);
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 2px;
+    padding: 3px;
     box-sizing: border-box;
     flex-shrink: 0;
     cursor: pointer;
@@ -4191,8 +4469,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .toggle::after {
     content: "";
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: #fff;
   }
@@ -4207,6 +4485,10 @@ SPDX-License-Identifier: Apache-2.0
   .tools-menu__footer,
   .model-picker__footer {
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     text-align: center;
     padding: 6px 0;
     border: none;
@@ -4214,8 +4496,8 @@ SPDX-License-Identifier: Apache-2.0
     box-shadow: none;
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 13px;
-    color: var(--gx-tools-badge);
+    font-size: 14px;
+    color: var(--gx-cx-footer-link);
     cursor: pointer;
   }
 

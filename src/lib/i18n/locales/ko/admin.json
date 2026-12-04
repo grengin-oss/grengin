@@ -1255,6 +1255,7 @@
         "mutation_put_me_metadata": "프로필 메타데이터 업데이트됨",
         "mutation_post_admin_sso_providers": "SSO 공급자 생성됨",
         "mutation_post_admin_ai_engines_engine_key_validate": "AI 엔진 키 검증됨",
+        "mutation_post_admin_ai_engines_engine_key_test": "AI 엔진 키 테스트됨",
         "mutation_post_admin_provider_plugins_provider_key_enable": "공급자 플러그인 활성화됨",
         "mutation_post_admin_provider_plugins_provider_key_test": "공급자 플러그인 테스트됨",
         "mutation_post_projects_id_mcp_servers": "프로젝트 MCP 서버 추가됨",

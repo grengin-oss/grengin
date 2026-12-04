@@ -137,7 +137,11 @@
       "removedUnsupportedPdfs": "添付 PDF を削除しました — このモデルは PDF に対応していません。",
       "removedUnsupportedFiles": "添付ファイルを削除しました — このモデルはそれらのファイルに対応していません。",
       "removedExtraImages": "余分な画像を削除しました — このモデルは 1 メッセージにつき画像 1 枚のみ対応しています。",
-      "earlierFilesUnsupported": "以前のメッセージのファイルは、このモデルでは読み取れない場合があります。"
+      "earlierFilesUnsupported": "以前のメッセージのファイルは、このモデルでは読み取れない場合があります。",
+      "connectorReconnect": "再接続",
+      "connectorReconnected": "接続しました",
+      "connectorReconnectNoUrl": "認証URLを取得できませんでした",
+      "connectorReconnectFailed": "{name}に再接続できませんでした"
     },
     "message": {
       "copy": "コピー",

@@ -137,7 +137,11 @@
       "removedUnsupportedPdfs": "تمت إزالة ملفات PDF المرفقة — لا يدعم هذا النموذج ملفات PDF.",
       "removedUnsupportedFiles": "تمت إزالة الملفات المرفقة — لا يدعم هذا النموذج تلك الملفات.",
       "removedExtraImages": "تمت إزالة الصور الإضافية — يدعم هذا النموذج صورة واحدة فقط لكل رسالة.",
-      "earlierFilesUnsupported": "قد لا يتمكن هذا النموذج من قراءة ملفات الرسائل السابقة."
+      "earlierFilesUnsupported": "قد لا يتمكن هذا النموذج من قراءة ملفات الرسائل السابقة.",
+      "connectorReconnect": "إعادة الاتصال",
+      "connectorReconnected": "تم الاتصال بنجاح",
+      "connectorReconnectNoUrl": "فشل في الحصول على رابط التفويض",
+      "connectorReconnectFailed": "فشل في إعادة الاتصال بـ {name}"
     },
     "message": {
       "copy": "نسخ",

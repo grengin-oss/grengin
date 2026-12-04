@@ -383,6 +383,17 @@
   --gx-cx-toggle-off: rgb(228, 231, 236);
   --gx-cx-img-accent: rgb(110, 79, 201);
   --gx-cx-img-tint: rgb(243, 239, 253);
+  /* Tools picker refresh (frame 2139:21082): filled section box, rounded icon
+     tiles, the connector "needs reconnect" row and the centred footer links.
+     Light values are canonical; the dark block below remaps every one. */
+  --gx-cx-box-bg: rgb(248, 250, 253);
+  --gx-cx-tile-bg: rgb(234, 240, 251);
+  --gx-cx-tile-icon: rgb(61, 102, 173);
+  --gx-cx-warn-dot: rgb(245, 184, 75);
+  --gx-cx-warn-text: rgb(122, 75, 0);
+  --gx-cx-reconnect-bg: rgb(255, 244, 214);
+  --gx-cx-reconnect-border: rgb(227, 184, 87);
+  --gx-cx-footer-link: rgb(61, 102, 173);
 
   /* ---- Chat transcript (chat-empty-state.html, round 4) ----
      The conversation view: AI logo/avatar, the 500px image card, the
@@ -798,6 +809,15 @@
     --gx-cx-toggle-off: rgba(255, 255, 255, 0.24);
     --gx-cx-img-accent: #b494f5;
     --gx-cx-img-tint: rgba(110, 79, 201, 0.24);
+    /* Tools picker refresh — dark remaps */
+    --gx-cx-box-bg: rgba(255, 255, 255, 0.04);
+    --gx-cx-tile-bg: rgba(255, 255, 255, 0.09);
+    --gx-cx-tile-icon: #8fb2f5;
+    --gx-cx-warn-dot: rgb(245, 184, 75);
+    --gx-cx-warn-text: rgb(245, 184, 75);
+    --gx-cx-reconnect-bg: rgba(227, 184, 87, 0.16);
+    --gx-cx-reconnect-border: rgb(227, 184, 87);
+    --gx-cx-footer-link: #8fb2f5;
 
     /* Chat transcript */
     --gx-tx-logo-bg: rgba(255, 255, 255, 0.14);
