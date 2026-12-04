@@ -425,6 +425,8 @@ SPDX-License-Identifier: Apache-2.0
     flex-direction: column;
     gap: 20px;
     width: 100%;
+    flex: 1;
+    min-height: 0;
     font-family: var(--gx-font);
   }
 
@@ -435,14 +437,24 @@ SPDX-License-Identifier: Apache-2.0
     padding: 64px 20px;
   }
 
-  /* Long user lists scroll inside the card, header pinned. */
+  /* The card fills the page's remaining height; long user lists scroll
+     inside it, header pinned. */
   .table-container {
+    flex: 1 1 auto;
+    min-height: 240px;
     overflow: auto;
-    max-height: calc(100vh - 280px);
     border-radius: 12px;
     background: var(--gx-card);
     box-shadow: inset 0 0 0 1px var(--gx-hair);
     align-self: stretch;
+  }
+
+  /* Phones: the page flows, so cap the card instead. */
+  @media (max-width: 768px) {
+    .table-container {
+      flex: none;
+      max-height: calc(100dvh - 280px);
+    }
   }
 
   /* Design (247:24146): one flex row per user, 240/240/160/160 + flexible

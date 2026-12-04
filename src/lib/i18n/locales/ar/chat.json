@@ -112,7 +112,7 @@
       "noModels": "لا توجد نماذج متاحة",
       "modelCount": "{count} نموذجًا",
       "latestTag": "الأحدث",
-      "showLegacyModels": "إظهار {count} من النماذج القديمة…",
+      "showLegacyModels": "إظهار {count} نماذج أخرى…",
       "manageProviders": "إدارة المزودين",
       "toolsSubtitle": "القدرات التي يمكن للنموذج استخدامها في هذه الجلسة",
       "connectorsSection": "الموصلات",

@@ -283,7 +283,7 @@ SPDX-License-Identifier: Apache-2.0
   // ===== Registry-derived model groupings =====
   // Keep the registry's newest-first order (same convention as
   // modelPreferences.ts); models past VISIBLE_MODELS_PER_BRAND are folded
-  // behind the "legacy models" link.
+  // behind the "Show N more models" link.
   const VISIBLE_MODELS_PER_BRAND = 2;
 
   interface BrandGroup {

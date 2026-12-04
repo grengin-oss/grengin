@@ -112,7 +112,7 @@
       "noModels": "No hay modelos disponibles",
       "modelCount": "{count} modelos",
       "latestTag": "RECIENTE",
-      "showLegacyModels": "Mostrar {count} modelos antiguos…",
+      "showLegacyModels": "Mostrar {count} modelos más…",
       "manageProviders": "Gestionar proveedores",
       "toolsSubtitle": "Capacidades que el modelo puede usar en esta sesión",
       "connectorsSection": "Conectores",

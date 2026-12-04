@@ -112,7 +112,7 @@
       "noModels": "利用できるモデルがありません",
       "modelCount": "{count} 個のモデル",
       "latestTag": "最新",
-      "showLegacyModels": "旧モデルを {count} 件表示…",
+      "showLegacyModels": "さらに {count} 件のモデルを表示…",
       "manageProviders": "プロバイダーを管理",
       "toolsSubtitle": "このセッションでモデルが使用できる機能",
       "connectorsSection": "コネクタ",

@@ -177,7 +177,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 </script>
 
-<div class="org-page">
+<div class="org-page" class:org-page--fill={currentTab === 'users'}>
   <div class="org-main">
     <div class="page-header">
       <div class="header-text">
@@ -355,6 +355,21 @@ SPDX-License-Identifier: Apache-2.0
     gap: 28px;
     padding: 32px;
     align-items: flex-start;
+  }
+
+  /* Users tab: the page is exactly one viewport tall so the users table
+     card stretches down to the bottom padding and scrolls inside itself. */
+  .org-page--fill {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .org-page--fill .org-main {
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
   }
 
   /* ---------------- page header ---------------- */
@@ -584,6 +599,14 @@ SPDX-License-Identifier: Apache-2.0
 
   .panel-wrap[hidden] {
     display: none;
+  }
+
+  /* Phones have the mobile header above the page; let the page flow. */
+  @media (max-width: 768px) {
+    .org-page--fill {
+      height: auto;
+      display: block;
+    }
   }
 
   @media (max-width: 1024px) {

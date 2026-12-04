@@ -122,7 +122,7 @@
       "noModels": "No models available",
       "modelCount": "{count} models",
       "latestTag": "LATEST",
-      "showLegacyModels": "Show {count} legacy models…",
+      "showLegacyModels": "Show {count, plural, one {# more model} other {# more models}}…",
       "manageProviders": "Manage Providers",
       "toolsSubtitle": "Capabilities the model can use this session",
       "connectorsSection": "Connectors",
