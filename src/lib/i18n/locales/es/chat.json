@@ -137,7 +137,11 @@
       "removedUnsupportedPdfs": "Se eliminaron los PDF adjuntos: este modelo no admite PDF.",
       "removedUnsupportedFiles": "Se eliminaron los archivos adjuntos: este modelo no admite esos archivos.",
       "removedExtraImages": "Se eliminaron las imágenes adicionales: este modelo admite solo una imagen por mensaje.",
-      "earlierFilesUnsupported": "Es posible que este modelo no pueda leer los archivos de mensajes anteriores."
+      "earlierFilesUnsupported": "Es posible que este modelo no pueda leer los archivos de mensajes anteriores.",
+      "connectorReconnect": "Reconectar",
+      "connectorReconnected": "Conectado correctamente",
+      "connectorReconnectNoUrl": "No se pudo obtener la URL de autorización",
+      "connectorReconnectFailed": "No se pudo reconectar {name}"
     },
     "message": {
       "copy": "Copiar",

@@ -137,7 +137,11 @@
       "removedUnsupportedPdfs": "PDF joints supprimés — ce modèle ne prend pas en charge les PDF.",
       "removedUnsupportedFiles": "Fichiers joints supprimés — ce modèle ne prend pas en charge ces fichiers.",
       "removedExtraImages": "Images supplémentaires supprimées — ce modèle n'accepte qu'une seule image par message.",
-      "earlierFilesUnsupported": "Les fichiers des messages précédents pourraient ne pas être lisibles par ce modèle."
+      "earlierFilesUnsupported": "Les fichiers des messages précédents pourraient ne pas être lisibles par ce modèle.",
+      "connectorReconnect": "Reconnecter",
+      "connectorReconnected": "Connexion réussie",
+      "connectorReconnectNoUrl": "Échec de l'obtention de l'URL d'autorisation",
+      "connectorReconnectFailed": "Échec de la reconnexion à {name}"
     },
     "message": {
       "copy": "Copier",

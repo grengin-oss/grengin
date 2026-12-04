@@ -83,10 +83,16 @@ the full catalog is shown (from the MCP Servers page).
     return (c.members ?? []).map((key) => byKey.get(key)).filter((m): m is ConnectorCatalogEntry => !!m);
   }
 
+  /** A catalog key the org already has — an admin added it, or it's connected. */
+  const isTaken = (key: string) => connectedKeys.has(key) || (addedKeys?.has(key) ?? false);
+  /** Only connectors not added yet. Added ones leave the picker and live on the
+      MCP Servers list instead. Member resolution still uses the full catalog. */
+  const available = $derived(entries.filter((c) => !isTaken(c.key)));
+
   /** A suite matches when it, or any app it combines, matches the search and category. */
   const filtered = $derived.by(() => {
     const q = query.trim();
-    return entries.filter((c) =>
+    return available.filter((c) =>
       [c, ...membersOf(c)].some((e) => matches(e, q) && (category === 'all' || e.category === category)),
     );
   });
@@ -115,10 +121,10 @@ the full catalog is shown (from the MCP Servers page).
     return group.variants.find((v) => v.key === key) ?? group.variants[0];
   }
   const regionDuplicates = $derived(
-    entries.filter((c) => c.members?.length).length -
-      new Set(entries.filter((c) => c.members?.length).map((c) => [...(c.members ?? [])].sort().join(","))).size,
+    available.filter((c) => c.members?.length).length -
+      new Set(available.filter((c) => c.members?.length).map((c) => [...(c.members ?? [])].sort().join(","))).size,
   );
-  const visibleCount = $derived(entries.filter((c) => !suiteMembers.has(c.key)).length - regionDuplicates);
+  const visibleCount = $derived(available.filter((c) => !suiteMembers.has(c.key)).length - regionDuplicates);
 
   /** Category tabs, in catalog order (connectors.html `.cat-row`: always all of them). */
   const tabs = $derived(categories.map((c) => c.id));
@@ -179,7 +185,7 @@ the full catalog is shown (from the MCP Servers page).
   {/snippet}
 
   {#snippet children()}
-    {#if entries.length === 0}
+    {#if available.length === 0}
       <p class="bp-empty">{$_("admin.connectors.allConnected")}</p>
     {:else}
       <div class="bp-tabs" role="group" aria-label={$_("admin.connectors.categoryLabel")}>

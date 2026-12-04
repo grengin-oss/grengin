@@ -102,9 +102,12 @@ region selection beside the connection action.
         {adding ? $_("admin.connectors.adding") : $_("admin.connectors.add")}
       </button>
     {:else}
-      <button class="cn-card-action" type="button" disabled={adding || connecting} onclick={onConnect}>
-        {connecting ? $_("connectors.connecting") : $_("admin.connectors.connect")}
-      </button>
+      <!-- Added but not connected. Connecting an account is a member action, done
+           from User Settings, so the admin catalog only shows that it's added. -->
+      <span class="cn-added" title={$_("admin.connectors.added")}>
+        <span class="cn-dot cn-dot--muted" aria-hidden="true"></span>
+        {$_("admin.connectors.addedLabel")}
+      </span>
     {/if}
   </div>
 </article>
@@ -271,4 +274,14 @@ region selection beside the connection action.
     color: var(--gx-slate-900);
   }
   .cn-dot { width: 6px; height: 6px; border-radius: 50%; background: rgb(76, 169, 122); flex: none; }
+  .cn-added {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gx-an-sub);
+  }
+  .cn-dot--muted { background: var(--gx-hair-strong); }
 </style>

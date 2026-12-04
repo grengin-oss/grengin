@@ -29,6 +29,8 @@
       "countSelected": "{count} skills",
       "loading": "Loading skills…",
       "empty": "No skills available. Create one in Settings.",
+      "emptyTitle": "No skills yet.",
+      "createSkill": "Create a skill",
       "builtin": "Built-in",
       "updateFailed": "Failed to update skill"
     },
@@ -85,8 +87,11 @@
       "loadingModels": "Loading models...",
       "modelUnavailable": "Your last model is no longer available. Switched to {model}.",
       "selectConnectors": "Select connectors",
+      "noToolsConnected": "No tools connected — open to connect one",
       "loadingConnectors": "Loading connectors...",
-      "noConnectors": "No connectors available",
+      "noConnectors": "No connectors yet",
+      "connectApps": "Connect apps",
+      "toolsActiveCount": "Tools, {count} active this session",
       "tools": "Tools",
       "enableWebSearch": "Enable web search",
       "disableWebSearch": "Disable web search",
@@ -128,6 +133,7 @@
       "connectorsSection": "Connectors",
       "connectorConnected": "Connected",
       "connectorDisconnected": "Disconnected",
+      "connectorReconnecting": "Reconnecting…",
       "manageConnectors": "+ Manage connectors",
       "manageSkills": "+ Manage Skills",
       "imageGenTitle": "Image Generation",
@@ -147,7 +153,11 @@
       "removedUnsupportedPdfs": "Removed attached PDFs — this model doesn't support PDFs.",
       "removedUnsupportedFiles": "Removed attached files — this model doesn't support those files.",
       "removedExtraImages": "Removed extra images — this model supports only one image per message.",
-      "earlierFilesUnsupported": "Files from earlier messages may not be readable by this model."
+      "earlierFilesUnsupported": "Files from earlier messages may not be readable by this model.",
+      "connectorReconnect": "Reconnect",
+      "connectorReconnected": "{name} reconnected",
+      "connectorReconnectNoUrl": "Failed to get authorization URL",
+      "connectorReconnectFailed": "Failed to reconnect {name}"
     },
     "message": {
       "copy": "Copy",

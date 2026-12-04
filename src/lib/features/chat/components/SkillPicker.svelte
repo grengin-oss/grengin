@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import { onMount } from "svelte";
+  import { navigate } from "svelte-routing";
   import { _ } from "svelte-i18n";
   import {
     listSkills,
@@ -166,7 +167,19 @@ SPDX-License-Identifier: Apache-2.0
 {#if loading}
   <span class="cx-state">{$_("chat.skills.loading")}</span>
 {:else if available.length === 0}
-  <span class="cx-state">{$_("chat.skills.empty")}</span>
+  <span class="cx-state cx-state--empty">
+    {$_("chat.skills.emptyTitle")}
+    <button
+      type="button"
+      class="cx-link"
+      onclick={(e) => {
+        e.stopPropagation();
+        navigate("/settings?tab=skills");
+      }}
+    >
+      {$_("chat.skills.createSkill")}
+    </button>
+  </span>
 {:else}
   {#each available as skill (skill.id)}
     {@const on = selectedIds.includes(skill.id)}
@@ -207,21 +220,48 @@ SPDX-License-Identifier: Apache-2.0
     padding: 2px 0;
   }
 
+  /* "No skills yet. Create a skill" — the action reads as an inline link. */
+  .cx-state--empty {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .cx-link {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--gx-org-primary-500);
+    cursor: pointer;
+    box-shadow: none;
+    text-decoration: none;
+  }
+  .cx-link:hover {
+    text-decoration: underline;
+  }
+  .cx-link:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
   .tools-skill-row {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
   }
 
   .skill-emoji {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    background: var(--gx-cx-tag-bg);
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--gx-cx-tile-bg);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    font-size: 18px;
     flex-shrink: 0;
   }
 
@@ -236,32 +276,33 @@ SPDX-License-Identifier: Apache-2.0
   .skill-title {
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 13px;
+    font-size: 15px;
     color: var(--gx-cx-ink);
   }
 
   .skill-sub {
     font-family: var(--gx-font);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--gx-cx-sub);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* 36x20 track, 16px thumb — app.css's global button rule would otherwise
-     add padding, a blur and centering, so all three are reset here. */
+  /* 44x26 track, 20px thumb (frame 2139:21082) — app.css's global button rule
+     would otherwise add padding, a blur and centering, so all three are reset
+     here. Shared geometry with the connector toggles in MessageInput. */
   .toggle {
-    width: 36px;
-    height: 20px;
-    min-width: 36px;
-    border-radius: 10px;
+    width: 44px;
+    height: 26px;
+    min-width: 44px;
+    border-radius: 13px;
     border: none;
     background: var(--gx-cx-toggle-off);
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 2px;
+    padding: 3px;
     box-sizing: border-box;
     flex-shrink: 0;
     cursor: pointer;
@@ -273,8 +314,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .toggle::after {
     content: "";
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: #fff;
   }

@@ -137,7 +137,11 @@
       "removedUnsupportedPdfs": "첨부된 PDF를 제거했습니다 — 이 모델은 PDF를 지원하지 않습니다.",
       "removedUnsupportedFiles": "첨부된 파일을 제거했습니다 — 이 모델은 해당 파일을 지원하지 않습니다.",
       "removedExtraImages": "추가 이미지를 제거했습니다 — 이 모델은 메시지당 이미지 한 개만 지원합니다.",
-      "earlierFilesUnsupported": "이전 메시지의 파일은 이 모델에서 읽지 못할 수 있습니다."
+      "earlierFilesUnsupported": "이전 메시지의 파일은 이 모델에서 읽지 못할 수 있습니다.",
+      "connectorReconnect": "다시 연결",
+      "connectorReconnected": "연결되었습니다",
+      "connectorReconnectNoUrl": "인증 URL을 가져오지 못했습니다",
+      "connectorReconnectFailed": "{name}에 다시 연결하지 못했습니다"
     },
     "message": {
       "copy": "복사",

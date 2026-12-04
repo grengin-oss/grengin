@@ -355,8 +355,15 @@
           {/if}
         </button>
         {/if}
-        <button class="co-btn co-btn--primary" type="button" onclick={onConnect}>
-          {$_("admin.connectorOverview.connectMyAccount")}
+        <!-- Connecting an account is a member action, done from User Settings —
+             not from this admin screen, which only adds and configures the
+             connector for the workspace. -->
+        <button
+          class="co-btn co-btn--primary"
+          type="button"
+          onclick={() => navigate("/settings?tab=integrations")}
+        >
+          {$_("admin.connectorOverview.connectInSettings")}
         </button>
       </div>
     </header>
