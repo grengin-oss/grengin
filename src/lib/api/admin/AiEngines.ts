@@ -20,13 +20,15 @@ export async function getAIEngines(): Promise<AIEngine[]> {
   return response;
 }
 
-export async function getAIProviderSuggestions(): Promise<{ providers: (AIEngine & { category?: string })[]; categories: ProviderCategoryDef[] }> {
+export async function getAIProviderSuggestions(): Promise<{ providers: (AIEngine & { category?: string; model_count?: number })[]; categories: ProviderCategoryDef[] }> {
   const response = await request<{
-    providers: Array<{ id: string; name: string; icon?: string | null; icon_dark?: string | null; category?: string }>;
+    providers: Array<{ id: string; name: string; icon?: string | null; icon_dark?: string | null; category?: string; model_count?: number | null }>;
     categories?: ProviderCategoryDef[];
   }>('/discovery/ai-providers', { method: 'GET' });
   return { categories: response.categories ?? [], providers: response.providers.map((provider) => ({
     category: provider.category,
+    // Models the provider's manifest ships, known before it is connected.
+    model_count: typeof provider.model_count === 'number' ? provider.model_count : undefined,
     engine_key: provider.id,
     display_name: provider.name,
     icon: provider.icon ?? undefined,

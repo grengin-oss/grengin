@@ -528,9 +528,13 @@ SPDX-License-Identifier: Apache-2.0
     categoryIdOrder.filter((key) => browseTabCounts.counts[key] > 0),
   );
 
-  /** Models the catalog knows about for this provider, else its whitelist. */
+  /**
+   * Models for a ".bp-card": the discovery manifest's count first (known before
+   * the provider is connected), then the chat catalog, then the whitelist.
+   */
   function providerModelCount(engine: AIEngine): number {
     return (
+      store.providerModelCounts[engine.engine_key.toLowerCase()] ??
       providerModelCounts[engine.engine_key.toLowerCase()] ??
       providerModelCounts[engine.display_name.toLowerCase()] ??
       engine.whitelisted_models?.length ??

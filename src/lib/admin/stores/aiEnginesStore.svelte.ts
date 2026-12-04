@@ -43,6 +43,10 @@ function createAIEnginesStore() {
   let catalogError = $state<string | null>(null);
   // Grouping from the same discovery response as provider suggestions.
   let providerCategoriesData = $state<ProviderCategoriesData | null>(null);
+  // Model counts from the same discovery response, keyed by lower-cased
+  // provider id. Kept apart from the suggestions because an installed engine
+  // record replaces its suggestion in `suggestedEngines`.
+  let providerModelCounts = $state<Record<string, number>>({});
   let isLoading = $state(false);
   let error = $state<any | null>(null);
   let defaultEngineKey = $state<string | undefined>(undefined);
@@ -129,6 +133,9 @@ function createAIEnginesStore() {
           .filter((provider) => provider.category)
           .map((provider) => [provider.engine_key.toLowerCase(), provider.category!])),
       };
+      providerModelCounts = Object.fromEntries(suggestions.providers
+        .filter((provider) => provider.model_count !== undefined)
+        .map((provider) => [provider.engine_key.toLowerCase(), provider.model_count!]));
     } catch (err: any) {
       error = err;
       throw err;
@@ -547,6 +554,7 @@ function createAIEnginesStore() {
     providerSuggestions = [];
     catalogError = null;
     providerCategoriesData = null;
+    providerModelCounts = {};
     isLoading = false;
     error = null;
     defaultEngineKey = undefined;
@@ -582,6 +590,9 @@ function createAIEnginesStore() {
     },
     get providerCategoriesData() {
       return providerCategoriesData;
+    },
+    get providerModelCounts() {
+      return providerModelCounts;
     },
     get isLoading() {
       return isLoading;
