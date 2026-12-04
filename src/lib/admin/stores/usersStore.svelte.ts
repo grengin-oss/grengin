@@ -228,7 +228,10 @@ function createUsersStore() {
     async create(userData: CreateUserData) {
       try {
         const created = await createUser(userData);
-        await updateUsersInBackground();
+        // Refresh the visible page AND the unassigned scan so the Teams KPIs
+        // (Total People / Unassigned) and the Unassigned panel update live —
+        // a brand-new user with no department lands in that population.
+        await Promise.all([updateUsersInBackground(), fetchUnassignedUsers()]);
         // A teammate completes half of the Setup guide (ENGG-447).
         void onboarding.refreshSetupStatus();
         return created;
@@ -241,7 +244,9 @@ function createUsersStore() {
     async update(userId: string, updates: Partial<User>) {
       try {
         await updateUser(userId, updates);
-        return updateUsersInBackground();
+        // An edit can move a user in or out of "no department", so refresh the
+        // unassigned scan too to keep the KPIs and panel in step.
+        await Promise.all([updateUsersInBackground(), fetchUnassignedUsers()]);
       } catch (err: any) {
         error = err;
         throw err;

@@ -171,6 +171,49 @@ router.get('/admin/users', requireAuth, (req, res) => {
   })
 })
 
+/**
+ * Keep department head-counts in step with user↔department membership, the way
+ * the real API does. Moving a user adjusts the direct `member_count` of the
+ * old/new department and the `total_member_count` of that department and every
+ * ancestor, so the Teams tab badge and the details "Members (N)" tab stay
+ * correct after a user is created, edited or removed.
+ */
+function adjustDepartmentMembership(
+  oldDeptId: string | null | undefined,
+  newDeptId: string | null | undefined,
+) {
+  const from = oldDeptId || null
+  const to = newDeptId || null
+  if (from === to) return
+
+  const bump = (deptId: string | null, delta: number) => {
+    const dept = deptId ? departments.get(deptId) : undefined
+    if (!dept) return
+    const now = new Date().toISOString()
+    departments.set(dept.id, {
+      ...dept,
+      member_count: Math.max(0, dept.member_count + delta),
+      total_member_count: Math.max(0, dept.total_member_count + delta),
+      updated_at: now,
+    })
+    // The total rolls up through every ancestor.
+    let parentId = dept.parent_id
+    while (parentId) {
+      const parent = departments.get(parentId)
+      if (!parent) break
+      departments.set(parent.id, {
+        ...parent,
+        total_member_count: Math.max(0, parent.total_member_count + delta),
+        updated_at: now,
+      })
+      parentId = parent.parent_id
+    }
+  }
+
+  bump(from, -1)
+  bump(to, +1)
+}
+
 router.post('/admin/users', requireAuth, (req, res) => {
   const user = {
     id: crypto.randomUUID(),
@@ -184,6 +227,7 @@ router.post('/admin/users', requireAuth, (req, res) => {
   // Empty-workspace sessions persist via the emptyWorkspace middleware; keep
   // normal-session creations here so they survive a list refresh.
   if (!workspace.empty) createdUsers.push(user)
+  adjustDepartmentMembership(null, user.department_id)
   res.status(201).json(user)
 })
 
@@ -212,12 +256,25 @@ router.put('/admin/users/:userId', requireAuth, (req, res) => {
   // Persist edits to users added this session.
   const idx = createdUsers.findIndex((u) => u.id === req.params.userId)
   if (idx !== -1) createdUsers[idx] = updated
+  // An edit may move the user between teams — keep the counts honest.
+  adjustDepartmentMembership(
+    (user as Record<string, unknown>).department_id as string | null,
+    (updated as Record<string, unknown>).department_id as string | null,
+  )
   res.json(updated)
 })
 
 router.delete('/admin/users/:userId', requireAuth, (req, res) => {
+  const removed = findUser(req.params.userId)
   const idx = createdUsers.findIndex((u) => u.id === req.params.userId)
   if (idx !== -1) createdUsers.splice(idx, 1)
+  // Drop the user from their department's head-count.
+  if (removed) {
+    adjustDepartmentMembership(
+      (removed as Record<string, unknown>).department_id as string | null,
+      null,
+    )
+  }
   res.status(204).send()
 })
 
@@ -631,8 +688,18 @@ router.get('/admin/departments/:departmentId/members', requireAuth, (req, res) =
 
   const { include_sub_departments } = req.query
 
+  // The live user population: the empty workspace keeps its people in
+  // `workspace.users` (plus the signed-in creator); a normal session is the
+  // fixtures plus anyone added this session. Filtering this — not the fixtures
+  // alone — means a just-created user shows up under their team.
+  const pool = (
+    workspace.empty
+      ? [...(ssoSession.creator ? [ssoSession.creator] : []), ...workspace.users]
+      : [...usersListExample.users, ...createdUsers]
+  ) as Array<Record<string, unknown>>
+
   // Filter users by department_id
-  let members = usersListExample.users.filter(u => u.department_id === req.params.departmentId)
+  let members = pool.filter(u => u.department_id === req.params.departmentId)
 
   if (include_sub_departments === 'true') {
     // Get all descendant department IDs
@@ -641,7 +708,7 @@ router.get('/admin/departments/:departmentId/members', requireAuth, (req, res) =
       return children.map(c => c.id).concat(children.flatMap(c => getDescendantIds(c.id)))
     }
     const descendantIds = getDescendantIds(req.params.departmentId)
-    const subMembers = usersListExample.users.filter(u => descendantIds.includes(u.department_id))
+    const subMembers = pool.filter(u => descendantIds.includes(u.department_id as string))
     members = members.concat(subMembers)
   }
 

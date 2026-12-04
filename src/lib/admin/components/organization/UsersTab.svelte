@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { usersStore } from "../../stores/index.js";
+  import { departmentsStore, usersStore } from "../../stores/index.js";
   import LoadingSpinner from "../LoadingSpinner.svelte";
   import UserFormModal from "../UserFormModal.svelte";
   import DepartmentScopingModal from "../access-control/DepartmentScopingModal.svelte";
@@ -120,6 +120,23 @@ SPDX-License-Identifier: Apache-2.0
     return Object.keys(formErrors).length === 0;
   }
 
+  /**
+   * Pull the department tree and administered list again so member counts the
+   * Teams tab shows (the tree-row badge and the details "Members (N)" tab) stay
+   * in step after a user is created or moved. Best-effort: a failure here must
+   * not surface as a user create/update error, which already succeeded.
+   */
+  async function refreshDepartmentCounts() {
+    try {
+      await Promise.all([
+        departmentsStore.fetchDepartmentsTree(),
+        departmentsStore.fetchAdministeredDepartments(),
+      ]);
+    } catch {
+      // The create/update itself succeeded; a stale count self-heals on reload.
+    }
+  }
+
   async function handleCreate() {
     if (!validateForm()) return;
 
@@ -130,6 +147,10 @@ SPDX-License-Identifier: Apache-2.0
         name: formData.name,
         department_id: formData.department_id ?? null,
       });
+      // A new user assigned to a team changes that department's member count —
+      // refresh the tree/admin lists so the Teams tab badge and the details
+      // Members tab update without a page reload.
+      await refreshDepartmentCounts();
       showCreateModal = false;
       formData = { email: "", name: "", department_id: "", department_name: "" };
       toast.success($_('admin.users.userCreatedSuccessfully'));
@@ -151,6 +172,9 @@ SPDX-License-Identifier: Apache-2.0
         name: formData.name,
         department_id: formData.department_id ?? null,
       });
+      // The edit may move the user between teams (or in/out of one), so refresh
+      // the department member counts too.
+      await refreshDepartmentCounts();
       isEditModalOpen = false;
       selectedUser = null;
       toast.success($_('admin.users.userUpdatedSuccessfully'));

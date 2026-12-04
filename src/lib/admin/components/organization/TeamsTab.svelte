@@ -553,7 +553,8 @@ SPDX-License-Identifier: Apache-2.0
             <LoadingSpinner />
             <p>{$_('admin.departments.loading')}</p>
           </div>
-        {:else if store.departmentsTree.length === 0}
+        {:else if store.departmentsTree.length === 0 && !(showUnassignedNode && unassignedCount > 0)}
+          <!-- Nothing to show at all: no departments and no unassigned people. -->
           <div class="tree-state">
             <p class="tree-state__title">{$_('admin.departments.noDepartments')}</p>
             <p>{$_('admin.departments.noDepartmentsDescription')}</p>
@@ -563,7 +564,7 @@ SPDX-License-Identifier: Apache-2.0
               </button>
             {/if}
           </div>
-        {:else if visibleTree.length === 0}
+        {:else if store.departmentsTree.length > 0 && visibleTree.length === 0}
           <div class="tree-state">
             <p>{$_('admin.organization.noDepartmentsMatch')}</p>
           </div>
@@ -579,6 +580,19 @@ SPDX-License-Identifier: Apache-2.0
                 role="tree"
                 aria-label={$_('admin.departments.organizationStructure')}
               >
+            {#if store.departmentsTree.length === 0}
+              <!-- Only unassigned people exist so far — surface the Unassigned
+                   node (below) and keep a slim prompt to create the first team. -->
+              <div class="tree-empty-hint">
+                <p class="tree-empty-hint__title">{$_('admin.departments.noDepartments')}</p>
+                <p class="tree-empty-hint__body">{$_('admin.departments.noDepartmentsDescription')}</p>
+                {#if canManageDepartments}
+                  <button type="button" class="btn-primary" onclick={openCreateModal}>
+                    {$_('admin.departments.createDepartment')}
+                  </button>
+                {/if}
+              </div>
+            {/if}
             {#each visibleTree as dept (dept.id)}
               <DepartmentTreeNode
                 department={dept}
@@ -1173,6 +1187,36 @@ SPDX-License-Identifier: Apache-2.0
 
   .unassigned-row {
     margin-top: 4px;
+  }
+
+  /* Slim prompt shown inside the tree when no departments exist yet but there
+     are unassigned people to manage (so the Unassigned node stays reachable). */
+  .tree-empty-hint {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    background: var(--gx-org-field-bg);
+    box-shadow: inset 0 0 0 1px var(--gx-org-hair-soft);
+  }
+
+  .tree-empty-hint__title {
+    margin: 0;
+    font-weight: 700;
+    font-size: 13px;
+    line-height: 120%;
+    color: var(--gx-slate-900);
+  }
+
+  .tree-empty-hint__body {
+    margin: 0;
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 130%;
+    color: var(--gx-slate-500);
   }
 
   .tree-row__toggle {
