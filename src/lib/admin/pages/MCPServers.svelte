@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { navigate } from "svelte-routing";
+  import { navigate, useLocation } from "svelte-routing";
   import { _ } from "svelte-i18n";
   import PageHeader from "../components/PageHeader.svelte";
   import Modal from "../components/Modal.svelte";
@@ -149,14 +149,49 @@ SPDX-License-Identifier: Apache-2.0
   let pollInterval: ReturnType<typeof setInterval> | null = null;
   const POLL_INTERVAL_MS = 30_000;
   let viewMode = $state<"grid" | "list">("grid");
-  let selectedServer = $state<MCPServer | null>(null);
   let detailTab = $state<"access" | "tools" | "connection">("access");
+
+  // The open connector and its detail screen live in the URL, so a detail page
+  // is directly linkable/shareable: `?server=<id>` opens the overview, and
+  // `&view=advanced` opens the Access/Tools/Connection tabs. Deriving the state
+  // from the URL (rather than a local flag) means a pasted link opens straight
+  // onto that connector, and Back/forward navigate between list and detail.
+  const location = useLocation();
+  const detailParams = $derived(new URLSearchParams($location.search));
+  const selectedServerId = $derived(detailParams.get("server"));
+  /** The open server object, resolved from the URL id against the loaded list. */
+  const selectedServer = $derived(
+    selectedServerId
+      ? (servers.find((s) => s.id === selectedServerId) ?? null)
+      : null,
+  );
   /**
    * Which detail screen is showing for the open server: the connector
    * "overview" (default) or the "advanced" Access/Tools/Connection tabs,
    * reached from the overview's Advanced row.
    */
-  let detailView = $state<"overview" | "advanced">("overview");
+  const detailView = $derived<"overview" | "advanced">(
+    selectedServerId && detailParams.get("view") === "advanced"
+      ? "advanced"
+      : "overview",
+  );
+
+  const MCP_PATH = "/admin/mcp-servers";
+  function detailUrl(id: string, view: "overview" | "advanced" = "overview") {
+    const q = new URLSearchParams({ server: id });
+    if (view === "advanced") q.set("view", "advanced");
+    return `${MCP_PATH}?${q.toString()}`;
+  }
+
+  // Reset the Advanced view's inner tab when the open connector changes, so a
+  // freshly opened server always lands on its first tab.
+  let lastDetailId = $state<string | null>(null);
+  $effect(() => {
+    if (selectedServerId !== lastDetailId) {
+      lastDetailId = selectedServerId;
+      detailTab = "access";
+    }
+  });
 
   /** ".search-row" — filters both views by name and description. */
   let query = $state("");
@@ -285,12 +320,8 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const response = await getMcpServers();
       servers = response.servers;
-      // Keep the open detail view's reference pointing at the fresh object, so
-      // actions that read it (e.g. the overview's enable toggle) use current state.
-      if (selectedServer) {
-        const fresh = servers.find((s) => s.id === selectedServer!.id);
-        if (fresh) selectedServer = fresh;
-      }
+      // The open detail view reads `selectedServer`, which is derived from this
+      // list, so it refreshes to the fresh object automatically.
       // Drop stale error cards for servers that no longer exist.
       const liveIds = new Set(servers.map((server) => server.id));
       testErrors = Object.fromEntries(
@@ -497,16 +528,16 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function openServerDetail(server: MCPServer) {
-    selectedServer = server;
-    detailTab = "access";
-    detailView = "overview";
-    stopPolling();
+    // Pushing the URL (rather than flipping a flag) makes the detail a real,
+    // shareable location and lets Back return to the list. Polling keeps
+    // running but its guard (`!selectedServer`) pauses list refreshes while a
+    // detail is open, so browser Back/forward need no extra bookkeeping.
+    navigate(detailUrl(server.id));
   }
 
   function closeServerDetail() {
-    selectedServer = null;
+    navigate(MCP_PATH);
     loadServers();
-    startPolling();
   }
 
   function openCreateModal() {
@@ -1129,14 +1160,18 @@ SPDX-License-Identifier: Apache-2.0
       displayName={selectedConnector?.display_name}
       iconSrc={serverIcon(selectedServer)}
       onBack={closeServerDetail}
-      onAdvanced={() => (detailView = "advanced")}
+      onAdvanced={() => navigate(detailUrl(selectedServer!.id, "advanced"))}
       onConnect={() => handleConnect(selectedServer!, true)}
       onToggleEnabled={() => toggleServerEnabled(selectedServer!)}
     />
   {:else if selectedServer}
     <!-- ===== Server detail view (Advanced) — mcp-server-detail.html ".main" ===== -->
     <div class="detail-view">
-      <button class="back-link" type="button" onclick={() => (detailView = "overview")}>
+      <button
+        class="back-link"
+        type="button"
+        onclick={() => navigate(detailUrl(selectedServer!.id, "overview"))}
+      >
         <span class="back-link__arrow" aria-hidden="true">&#8592;</span>
         <span>{$_("admin.connectorOverview.backToOverview")}</span>
       </button>
