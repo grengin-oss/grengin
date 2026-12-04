@@ -39,6 +39,9 @@ SPDX-License-Identifier: Apache-2.0
   $effect(() => {
     department.id;
     includeSubDepartments;
+    // Re-read when the member count shifts (e.g. a user was just added to this
+    // team from the Users tab) so the list stays in step with the badge.
+    department.member_count;
     loadMembers();
   });
   
