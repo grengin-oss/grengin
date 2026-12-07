@@ -113,6 +113,8 @@
       "resultsGroup": "Resultados",
       "noModelMatches": "Nenhum modelo corresponde à sua pesquisa",
       "noModels": "Nenhum modelo disponível",
+      "addEngineFirst": "Conecte um motor de IA para começar a conversar — sua mensagem foi salva.",
+      "askAdminForEngine": "Ainda não há modelos de IA configurados. Peça ao administrador do seu espaço de trabalho para conectar um motor de IA — sua mensagem foi salva.",
       "modelCount": "{count} modelos",
       "latestTag": "RECENTE",
       "showLegacyModels": "Mostrar mais {count} modelos…",

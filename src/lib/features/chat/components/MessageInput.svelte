@@ -37,6 +37,7 @@ SPDX-License-Identifier: Apache-2.0
   import { startMcpAuthorization } from "../../../api/mcpAuthorize.js";
   import { toast } from "../../../components/Toaster.svelte";
   import { permissionsStore } from "../../auth/index.js";
+  import { onboarding } from "../../onboarding/onboardingState.svelte.js";
   import SkillPicker from "./SkillPicker.svelte";
   import ComposerSuggestions from "./ComposerSuggestions.svelte";
   import {
@@ -388,6 +389,16 @@ SPDX-License-Identifier: Apache-2.0
    * page, so it is only offered to users who can actually open it.
    */
   const canManageProviders = $derived(permissionsStore.canViewAiEngines());
+
+  /**
+   * No AI engine is connected yet: the registry loaded with no text model.
+   * Send stays clickable so it can explain instead of sitting disabled — it
+   * takes users who can open AI Engines there to connect one, and tells
+   * everyone else to ask their workspace admin.
+   */
+  const noEngineYet = $derived(
+    !loadingModels && !modelsError && textBrands.length === 0,
+  );
 
   let modelQuery = $state("");
   const modelQueryTerm = $derived(modelQuery.trim().toLowerCase());
@@ -1096,6 +1107,17 @@ SPDX-License-Identifier: Apache-2.0
 
   async function handleSend() {
     const trimmed = message.trim();
+    if (noEngineYet && (trimmed || attachedFiles.length > 0)) {
+      // Keep the message and its draft: it is still here once a key is added.
+      if (!canManageProviders) {
+        toast($_("chat.messageInput.askAdminForEngine"));
+        return;
+      }
+      toast($_("chat.messageInput.addEngineFirst"));
+      if (onboarding.currentStep === "prompt") onboarding.goToStep("apiKey");
+      else navigate("/admin/ai-engines");
+      return;
+    }
     if ((trimmed || attachedFiles.length > 0) && !disabled && !isUploading) {
       // Collect already-uploaded file results
       const uploadedFiles: UploadedFile[] = [];
@@ -2900,7 +2922,7 @@ SPDX-License-Identifier: Apache-2.0
             onclick={handleSend}
             disabled={disabled ||
               isUploading ||
-              !modelReady ||
+              (!modelReady && !noEngineYet) ||
               (!message.trim() && attachedFiles.length === 0)}
             aria-label={isUploading
               ? $_("chat.messageInput.uploading")

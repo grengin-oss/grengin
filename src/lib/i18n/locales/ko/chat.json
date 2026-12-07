@@ -113,6 +113,8 @@
       "resultsGroup": "검색 결과",
       "noModelMatches": "검색과 일치하는 모델이 없습니다",
       "noModels": "사용할 수 있는 모델이 없습니다",
+      "addEngineFirst": "채팅을 시작하려면 AI 엔진을 연결하세요. 메시지는 저장되었습니다.",
+      "askAdminForEngine": "아직 설정된 AI 모델이 없습니다. 워크스페이스 관리자에게 AI 엔진 연결을 요청하세요. 메시지는 저장되었습니다.",
       "modelCount": "{count}개 모델",
       "latestTag": "최신",
       "showLegacyModels": "모델 {count}개 더 보기…",

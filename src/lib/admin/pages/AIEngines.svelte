@@ -1702,7 +1702,7 @@ SPDX-License-Identifier: Apache-2.0
     {#snippet children()}
       {#if canManageEngines}
         <!-- ".header-ctas" -->
-        <button class="cta-btn" type="button" onclick={openBrowse}>
+        <button class="cta-btn" type="button" data-tour="browse-providers" onclick={openBrowse}>
           <svg
             width="16"
             height="16"

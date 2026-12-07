@@ -18,9 +18,14 @@
  *                   7            finished or skipped — never opens by itself again
  *
  * `/admin/ai-engines` and `/admin/users` drive the Setup guide checklist: setup
- * is complete once an engine holds an API key and the workspace has a user
- * besides the owner. Until then — after the tour is finished or skipped — the
- * Setup guide pill stays pinned top-right on every Chat and Control Hub page.
+ * is complete once an engine holds an API key (or the Grengin engine is on,
+ * running on Grengin AI Credits) and the workspace has a user besides the
+ * owner. Until then — after the tour is finished or skipped — the Setup guide
+ * pill stays pinned top-right on every Chat and Control Hub page.
+ *
+ * "Resume guided tour" in the Setup guide replays only the steps still to do
+ * (Add an API key, Invite Users) — not the whole tour. That replay is
+ * in-memory: `guidePageCount` stays at 7.
  *
  * The guide's close (✕) is in-memory only: it hides the pill until the next
  * page refresh.
@@ -54,6 +59,12 @@ const STEP_PATH: Record<TourStepId, string> = {
   prompt: '/',
 };
 
+/**
+ * Engine key of the built-in Grengin engine, which runs on the workspace's
+ * Grengin AI Credits. It comes pre-connected, so it is not "your own" API key.
+ */
+const GRENGIN_ENGINE_KEY = 'grengin';
+
 /** `guidePageCount` once the tour was finished or skipped. */
 const TOUR_DONE = TOUR_STEPS.length + 1;
 
@@ -77,7 +88,21 @@ function createOnboardingStore() {
   let apiKeyConnected = $state(false);
   let apiKeyProvider = $state<string | null>(null);
   let teammateAdded = $state(false);
+  /** The Grengin engine (AI Credits) is on, so the team can chat without a key. */
+  let grenginCredits = $state(false);
   let tourSeen = $state(false);
+  /**
+   * The steps this run of the tour walks through. The first run shows all six;
+   * a resume from the Setup guide shows only the steps whose task is still
+   * open (see `openSteps`).
+   */
+  let steps = $state<TourStepId[]>([...TOUR_STEPS]);
+  /**
+   * A resume from the Setup guide (after the tour was finished or skipped).
+   * It is not written to `/me/metadata`, which keeps saying "done": a reload
+   * ends it, and the Setup guide pill is still there to resume again.
+   */
+  let resuming = $state(false);
   let step = $state(-1);
   /** Guide closed with ✕ / "Remind me later" — lasts until the page reloads. */
   let guideDismissed = $state(false);
@@ -101,14 +126,24 @@ function createOnboardingStore() {
   // and a module-level derived can go stale once the effect that last read it
   // is torn down (the guide re-mounts on every page). Reading the `$state`
   // fields directly keeps every caller reactive.
-  const setupComplete = () => apiKeyConnected && teammateAdded;
-  const tourActive = () => isOwner && step >= 0 && step < TOUR_STEPS.length;
-  const currentStep = (): TourStepId | null => (tourActive() ? TOUR_STEPS[step] : null);
+  // With Grengin AI Credits, the team can already chat: an own key is optional.
+  const setupComplete = () => (grenginCredits || apiKeyConnected) && teammateAdded;
+  const tourActive = () => isOwner && step >= 0 && step < steps.length;
+  const currentStep = (): TourStepId | null => (tourActive() ? steps[step] : null);
+
+  /** Steps whose task isn't done yet: what a resumed tour walks through. */
+  function openSteps(): TourStepId[] {
+    const open: TourStepId[] = [];
+    if (!apiKeyConnected) open.push('apiKey');
+    if (!teammateAdded) open.push('invite');
+    return open;
+  }
   const guideVisible = () =>
     isOwner && statusLoaded && tourSeen && !tourActive() && !setupComplete() && !guideDismissed;
 
   /** The tour's progress as `/me/metadata` stores it. */
   function pageCount(): number {
+    if (resuming) return TOUR_DONE;
     if (tourActive()) return step + 1;
     return tourSeen ? TOUR_DONE : 0;
   }
@@ -135,7 +170,10 @@ function createOnboardingStore() {
     apiKeyConnected = false;
     apiKeyProvider = null;
     teammateAdded = false;
+    grenginCredits = false;
     tourSeen = false;
+    steps = [...TOUR_STEPS];
+    resuming = false;
     step = -1;
     guideDismissed = false;
     guideOpen = false;
@@ -158,7 +196,14 @@ function createOnboardingStore() {
         getUsers({ limit: 1, offset: 0 }),
       ]);
       if (userId !== forUser) return;
-      const withKey = engines.find((engine) => engine.api_key_configured);
+      // The Grengin engine is pre-connected on AI Credits; only the admin's own
+      // provider keys count as "an API key".
+      const withKey = engines.find(
+        (engine) => engine.engine_key !== GRENGIN_ENGINE_KEY && engine.api_key_configured,
+      );
+      grenginCredits = engines.some(
+        (engine) => engine.engine_key === GRENGIN_ENGINE_KEY && engine.is_enabled,
+      );
       apiKeyConnected = !!withKey;
       apiKeyProvider = withKey?.display_name ?? null;
       teammateAdded = (users.total ?? 0) > 1;
@@ -248,22 +293,29 @@ function createOnboardingStore() {
 
   function enterStep(index: number): void {
     const leaving = currentStep();
-    if (leaving === 'invite' && TOUR_STEPS[index] !== 'invite') inviteDialogRequest = 'close';
+    if (leaving === 'invite' && steps[index] !== 'invite') inviteDialogRequest = 'close';
     step = index;
     syncPageCount();
     goToStepScreen();
-    if (TOUR_STEPS[index] === 'invite') inviteDialogRequest = 'open';
+    if (steps[index] === 'invite') inviteDialogRequest = 'open';
   }
 
+  /**
+   * First run: the whole tour. Resumed from the Setup guide once the tour was
+   * finished or skipped: only the steps still to do.
+   */
   function start(): void {
     if (!isOwner) return;
     guideOpen = false;
+    const open = tourSeen ? openSteps() : [];
+    resuming = open.length > 0;
+    steps = resuming ? open : [...TOUR_STEPS];
     enterStep(0);
   }
 
   function next(): void {
     if (!tourActive()) return;
-    if (step >= TOUR_STEPS.length - 1) {
+    if (step >= steps.length - 1) {
       finish();
       return;
     }
@@ -275,10 +327,19 @@ function createOnboardingStore() {
     enterStep(step - 1);
   }
 
+  /** Jump the running tour to a step (and its screen). */
+  function goToStep(id: TourStepId): void {
+    if (!tourActive()) return;
+    const index = steps.indexOf(id);
+    if (index >= 0 && index !== step) enterStep(index);
+  }
+
   /** Finish tour and Skip tour both end it for good; it never auto-opens again. */
   function finish(): void {
     if (currentStep() === 'invite') inviteDialogRequest = 'close';
     step = -1;
+    steps = [...TOUR_STEPS];
+    resuming = false;
     tourSeen = true;
     syncPageCount();
     void refreshSetupStatus();
@@ -308,9 +369,12 @@ function createOnboardingStore() {
     get apiKeyConnected() { return apiKeyConnected; },
     get apiKeyProvider() { return apiKeyProvider; },
     get teammateAdded() { return teammateAdded; },
+    get grenginCredits() { return grenginCredits; },
     get setupComplete() { return setupComplete(); },
     get tourActive() { return tourActive(); },
     get stepIndex() { return step; },
+    /** The steps of this run of the tour (all six, or a resume's open ones). */
+    get steps() { return steps; },
     get currentStep() { return currentStep(); },
     get guideVisible() { return guideVisible(); },
     get guideOpen() { return guideOpen; },
@@ -320,6 +384,7 @@ function createOnboardingStore() {
     start,
     next,
     back,
+    goToStep,
     finish,
     dismissGuide,
     setGuideOpen,

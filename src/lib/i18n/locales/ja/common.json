@@ -68,8 +68,13 @@
       },
       "apiKey": {
         "title": "最初の API キーを追加",
-        "body": "ここをクリックして、OpenAI や Anthropic などのプロバイダーを接続します。ダッシュボードで生成したキーを貼り付けてください。キーは保存時に暗号化されます。",
-        "cta": "クリックして続行"
+        "body": "OpenAI や Anthropic などのプロバイダーを接続すると、チームがチャットを始められます。ダッシュボードで生成したキーを貼り付けてください。キーは保存時に暗号化されます。この手順はスキップして後から追加することもできます。",
+        "skip": "今はスキップ",
+        "cta": "続行"
+      },
+      "apiKeyCredits": {
+        "title": "独自の API キーを追加",
+        "body": "Grengin AI Credits はすでに追加済みなので、チームはすぐにいくつかのモデルを試せます。ご自身の OpenAI や Anthropic のアカウントを使う場合は、ここで API キーを追加してください（任意）。"
       },
       "invite": {
         "title": "ユーザーを招待",
@@ -101,9 +106,11 @@
       "apiKey": {
         "title": "API キーを追加",
         "description": "AIエンジンでプロバイダーを接続すると、チームがチャットを始められます。",
+        "creditsDescription": "チームは Grengin AI Credits を利用中です。独自のプロバイダーキーはいつでも追加できます。",
         "done": "{provider} のキーが AIエンジンに接続されました。",
         "doneGeneric": "API キーが AIエンジンに接続されました。",
-        "action": "AIエンジンへ移動"
+        "action": "AIエンジンへ移動",
+        "optional": "任意"
       },
       "teammate": {
         "title": "チームメンバーを招待",

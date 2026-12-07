@@ -113,6 +113,8 @@
       "resultsGroup": "検索結果",
       "noModelMatches": "検索に一致するモデルがありません",
       "noModels": "利用できるモデルがありません",
+      "addEngineFirst": "チャットを始めるには AIエンジンを接続してください。メッセージは保存されています。",
+      "askAdminForEngine": "AI モデルがまだ設定されていません。ワークスペースの管理者に AIエンジンの接続を依頼してください。メッセージは保存されています。",
       "modelCount": "{count} 個のモデル",
       "latestTag": "最新",
       "showLegacyModels": "さらに {count} 件のモデルを表示…",

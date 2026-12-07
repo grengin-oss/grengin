@@ -43,9 +43,14 @@ SPDX-License-Identifier: Apache-2.0
   const PANEL_WIDTH = 414;
   const PANEL_HEIGHT = 440;
 
+  // With Grengin AI Credits on, the team can already chat: adding an own API
+  // key stays on the list, but as optional and outside the progress count.
+  const keyOptional = $derived(onboarding.grenginCredits && !onboarding.apiKeyConnected);
+  const total = $derived(keyOptional ? 1 : 2);
   const done = $derived(
-    (onboarding.apiKeyConnected ? 1 : 0) + (onboarding.teammateAdded ? 1 : 0),
+    (!keyOptional && onboarding.apiKeyConnected ? 1 : 0) + (onboarding.teammateAdded ? 1 : 0),
   );
+  const percent = $derived(Math.round((done / total) * 100));
   const open = $derived(onboarding.guideOpen);
 
   const HEADER_ACTIONS =
@@ -278,14 +283,14 @@ SPDX-License-Identifier: Apache-2.0
       type="button"
       aria-expanded={open}
       aria-controls="setup-guide-panel"
-      aria-label="{$_('onboarding.guide.label')} {done}/2 — {open
+      aria-label="{$_('onboarding.guide.label')} {done}/{total} — {open
         ? $_('onboarding.guide.hideChecklist')
         : $_('onboarding.guide.showChecklist')}"
       onclick={() => setOpen(!open)}
     >
       <span class="guide-icon" aria-hidden="true"><i></i></span>
       <span class="guide-label">{$_("onboarding.guide.label")}</span>
-      <span class="guide-badge" class:is-progress={done > 0}>{done}/2</span>
+      <span class="guide-badge" class:is-progress={done > 0}>{done}/{total}</span>
       <span class="guide-chevron" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 9l6 6 6-6" />
@@ -310,7 +315,7 @@ SPDX-License-Identifier: Apache-2.0
           <div>
             <h2 class="guide-title">{$_("onboarding.guide.title")}</h2>
             <p class="guide-sub">
-              {done === 1 ? $_("onboarding.guide.oneLeft") : $_("onboarding.guide.twoLeft")}
+              {total - done === 1 ? $_("onboarding.guide.oneLeft") : $_("onboarding.guide.twoLeft")}
             </p>
           </div>
           <button
@@ -326,17 +331,17 @@ SPDX-License-Identifier: Apache-2.0
         <div class="guide-progress">
           <div class="guide-progress-labels">
             <span>{$_("onboarding.guide.progress")}</span>
-            <span>{done * 50}%</span>
+            <span>{percent}%</span>
           </div>
           <div
             class="guide-track"
             role="progressbar"
             aria-label={$_("onboarding.guide.progress")}
             aria-valuemin="0"
-            aria-valuemax="2"
+            aria-valuemax={total}
             aria-valuenow={done}
           >
-            <div class="guide-fill" style:width="{done * 50}%"></div>
+            <div class="guide-fill" style:width="{percent}%"></div>
           </div>
         </div>
 
@@ -347,9 +352,12 @@ SPDX-License-Identifier: Apache-2.0
             ? onboarding.apiKeyProvider
               ? $_("onboarding.guide.apiKey.done", { values: { provider: onboarding.apiKeyProvider } })
               : $_("onboarding.guide.apiKey.doneGeneric")
-            : $_("onboarding.guide.apiKey.description"),
+            : keyOptional
+              ? $_("onboarding.guide.apiKey.creditsDescription")
+              : $_("onboarding.guide.apiKey.description"),
           $_("onboarding.guide.apiKey.action"),
           "/admin/ai-engines",
+          keyOptional,
         )}
         <div class="guide-divider"></div>
         {@render item(
@@ -384,7 +392,7 @@ SPDX-License-Identifier: Apache-2.0
   </svg>
 {/snippet}
 
-{#snippet item(isDone: boolean, title: string, description: string, action: string, path: string)}
+{#snippet item(isDone: boolean, title: string, description: string, action: string, path: string, optional = false)}
   <div class="guide-item" class:is-done={isDone}>
     <span class="guide-status">
       {#if isDone}
@@ -395,7 +403,12 @@ SPDX-License-Identifier: Apache-2.0
       {/if}
     </span>
     <div class="guide-item-copy">
-      <span class="guide-item-title">{title}</span>
+      <span class="guide-item-title">
+        {title}
+        {#if optional}
+          <span class="guide-optional">{$_("onboarding.guide.apiKey.optional")}</span>
+        {/if}
+      </span>
       <span class="guide-item-desc">{description}</span>
       {#if !isDone}
         <button class="guide-link" type="button" onclick={() => goTo(path)}>
@@ -710,6 +723,18 @@ SPDX-License-Identifier: Apache-2.0
     line-height: 19px;
     font-weight: 600;
     color: var(--guide-ink);
+  }
+
+  .guide-optional {
+    margin-inline-start: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    line-height: 15px;
+    font-weight: 600;
+    vertical-align: 1px;
+    color: var(--guide-muted);
+    border: 1px solid var(--guide-faint);
   }
 
   .is-done .guide-item-title {

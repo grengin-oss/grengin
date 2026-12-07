@@ -68,8 +68,13 @@
       },
       "apiKey": {
         "title": "Ajoutez votre première clé API",
-        "body": "Cliquez ici pour connecter un fournisseur comme OpenAI ou Anthropic. Collez la clé générée depuis son tableau de bord — nous la chiffrons au repos.",
-        "cta": "Cliquer pour continuer"
+        "body": "Connectez un fournisseur comme OpenAI ou Anthropic pour que votre équipe puisse commencer à discuter. Collez la clé générée depuis son tableau de bord — nous la chiffrons au repos. Vous pouvez passer cette étape et en ajouter une plus tard.",
+        "skip": "Passer pour le moment",
+        "cta": "Continuer"
+      },
+      "apiKeyCredits": {
+        "title": "Ajoutez votre propre clé API",
+        "body": "Nous avons déjà ajouté des Grengin AI Credits pour que votre équipe puisse tester quelques modèles tout de suite. Pour utiliser votre propre compte OpenAI ou Anthropic, ajoutez sa clé API ici — c'est facultatif."
       },
       "invite": {
         "title": "Inviter des utilisateurs",
@@ -101,9 +106,11 @@
       "apiKey": {
         "title": "Ajouter une clé API",
         "description": "Connectez un fournisseur dans Moteurs IA pour que votre équipe puisse commencer à discuter.",
+        "creditsDescription": "Votre équipe utilise les Grengin AI Credits. Ajoutez votre propre clé fournisseur quand vous le souhaitez.",
         "done": "Clé {provider} connectée dans Moteurs IA.",
         "doneGeneric": "Clé API connectée dans Moteurs IA.",
-        "action": "Aller à Moteurs IA"
+        "action": "Aller à Moteurs IA",
+        "optional": "Facultatif"
       },
       "teammate": {
         "title": "Inviter un collègue",

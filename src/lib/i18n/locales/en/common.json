@@ -68,8 +68,13 @@
       },
       "apiKey": {
         "title": "Add your first API key",
-        "body": "Click here to connect a provider like OpenAI or Anthropic. Paste in the key you generated from their dashboard — we encrypt it at rest.",
-        "cta": "Click to continue"
+        "body": "Connect a provider like OpenAI or Anthropic so your team can start chatting. Paste in the key from their dashboard — we encrypt it at rest. You can skip this and add one later.",
+        "skip": "Skip for now",
+        "cta": "Continue"
+      },
+      "apiKeyCredits": {
+        "title": "Add your own API key",
+        "body": "We've already added Grengin AI Credits, so your team can try a few models right away. To use your own OpenAI or Anthropic account, add its API key here — it's optional."
       },
       "invite": {
         "title": "Invite Users",
@@ -101,9 +106,11 @@
       "apiKey": {
         "title": "Add an API key",
         "description": "Connect a provider in AI Engines so your team can start chatting.",
+        "creditsDescription": "Your team is using Grengin AI Credits. Add your own provider key anytime.",
         "done": "{provider} key connected in AI Engines.",
         "doneGeneric": "API key connected in AI Engines.",
-        "action": "Go to AI Engines"
+        "action": "Go to AI Engines",
+        "optional": "Optional"
       },
       "teammate": {
         "title": "Invite a teammate",

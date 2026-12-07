@@ -15,15 +15,15 @@ SPDX-License-Identifier: Apache-2.0
 <script lang="ts">
   import { tick } from "svelte";
   import { _ } from "svelte-i18n";
-  import { onboarding, TOUR_STEPS, type TourStepId } from "./onboardingState.svelte.js";
+  import { onboarding, type TourStepId } from "./onboardingState.svelte.js";
 
   type Side = "top" | "bottom" | "left" | "right";
 
   interface StepConfig {
     /** Centered welcome card with no spotlight. */
     modal?: boolean;
-    title: string;
-    body: string;
+    title: () => string;
+    body: () => string;
     cta: () => string;
     ctaArrow?: boolean;
     target?: () => HTMLElement[] | null;
@@ -53,14 +53,14 @@ SPDX-License-Identifier: Apache-2.0
   const STEPS: Record<TourStepId, StepConfig> = {
     welcome: {
       modal: true,
-      title: "onboarding.tour.welcome.title",
-      body: "onboarding.tour.welcome.body",
+      title: () => "onboarding.tour.welcome.title",
+      body: () => "onboarding.tour.welcome.body",
       cta: () => "onboarding.tour.welcome.cta",
       ctaArrow: true,
     },
     controlHub: {
-      title: "onboarding.tour.controlHub.title",
-      body: "onboarding.tour.controlHub.body",
+      title: () => "onboarding.tour.controlHub.title",
+      body: () => "onboarding.tour.controlHub.body",
       cta: () => "onboarding.tour.controlHub.cta",
       // Figma: the whole profile section (menu + user row) is lit, Control
       // Hub is tinted in it, and the arrow points at Control Hub.
@@ -70,19 +70,36 @@ SPDX-License-Identifier: Apache-2.0
       side: () => "right",
       pad: 0,
     },
+    // Optional either way. With Grengin AI Credits on, the team can already
+    // chat, so the step says so and points at Browse Providers for an own key.
     apiKey: {
-      title: "onboarding.tour.apiKey.title",
-      body: "onboarding.tour.apiKey.body",
-      cta: () => "onboarding.tour.apiKey.cta",
-      // The empty state's button; once a key exists, the engines it connected.
+      title: () =>
+        onboarding.grenginCredits
+          ? "onboarding.tour.apiKeyCredits.title"
+          : "onboarding.tour.apiKey.title",
+      body: () =>
+        onboarding.grenginCredits
+          ? "onboarding.tour.apiKeyCredits.body"
+          : "onboarding.tour.apiKey.body",
+      cta: () =>
+        onboarding.apiKeyConnected
+          ? "onboarding.tour.apiKey.cta"
+          : "onboarding.tour.apiKey.skip",
+      // Credits: the Browse Providers button. Otherwise the empty state's
+      // button; once a key exists, the engines it connected.
       target: () =>
-        one('[data-tour="add-api-key"]') ?? one('[data-tour="engines-list"]'),
+        onboarding.grenginCredits
+          ? one('[data-tour="browse-providers"]') ?? one('[data-tour="engines-list"]')
+          : one('[data-tour="add-api-key"]') ?? one('[data-tour="engines-list"]'),
       side: () => "bottom",
+      get align(): "center" | "end" {
+        return onboarding.grenginCredits ? "end" : "center";
+      },
       pad: 6,
     },
     invite: {
-      title: "onboarding.tour.invite.title",
-      body: "onboarding.tour.invite.body",
+      title: () => "onboarding.tour.invite.title",
+      body: () => "onboarding.tour.invite.body",
       cta: () =>
         onboarding.teammateAdded
           ? "onboarding.tour.invite.cta"
@@ -93,8 +110,8 @@ SPDX-License-Identifier: Apache-2.0
       keepPageFocus: true,
     },
     signIn: {
-      title: "onboarding.tour.signIn.title",
-      body: "onboarding.tour.signIn.body",
+      title: () => "onboarding.tour.signIn.title",
+      body: () => "onboarding.tour.signIn.body",
       cta: () => "onboarding.tour.signIn.cta",
       target: () => {
         const cards = document.querySelectorAll<HTMLElement>(
@@ -107,8 +124,8 @@ SPDX-License-Identifier: Apache-2.0
       pad: 6,
     },
     prompt: {
-      title: "onboarding.tour.prompt.title",
-      body: "onboarding.tour.prompt.body",
+      title: () => "onboarding.tour.prompt.title",
+      body: () => "onboarding.tour.prompt.body",
       cta: () => "onboarding.tour.prompt.cta",
       target: () => one('[data-tour="composer"]'),
       side: () => "bottom",
@@ -359,7 +376,7 @@ SPDX-License-Identifier: Apache-2.0
   );
 
   const stepLabel = $derived(
-    $_("onboarding.tour.stepOf", { values: { current: index + 1, total: TOUR_STEPS.length } }),
+    $_("onboarding.tour.stepOf", { values: { current: index + 1, total: onboarding.steps.length } }),
   );
 </script>
 
@@ -424,14 +441,14 @@ SPDX-License-Identifier: Apache-2.0
           </span>
         {/if}
         <div class="tour-copy">
-          <h2 class="tour-title" id="onboarding-tour-title">{$_(config.title)}</h2>
-          <p class="tour-text" id="onboarding-tour-body">{$_(config.body)}</p>
+          <h2 class="tour-title" id="onboarding-tour-title">{$_(config.title())}</h2>
+          <p class="tour-text" id="onboarding-tour-body">{$_(config.body())}</p>
         </div>
       </div>
 
       <div class="tour-foot">
         <span class="tour-dots" role="img" aria-label={stepLabel}>
-          {#each TOUR_STEPS as id, i (id)}
+          {#each onboarding.steps as id, i (id)}
             <span class="tour-dot" class:is-done={i < index} class:is-current={i === index}></span>
           {/each}
         </span>

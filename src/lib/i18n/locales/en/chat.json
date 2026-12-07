@@ -125,6 +125,8 @@
       "resultsGroup": "Results",
       "noModelMatches": "No models match your search",
       "noModels": "No models available",
+      "addEngineFirst": "Connect an AI engine to start chatting — your message is saved.",
+      "askAdminForEngine": "No AI models are set up yet. Ask your workspace admin to connect an AI engine — your message is saved.",
       "modelCount": "{count} models",
       "latestTag": "LATEST",
       "showLegacyModels": "Show {count, plural, one {# more model} other {# more models}}…",
