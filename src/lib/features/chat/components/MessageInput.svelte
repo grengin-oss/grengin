@@ -4318,8 +4318,10 @@ SPDX-License-Identifier: Apache-2.0
   .tools-menu {
     width: 356px;
     max-height: min(560px, var(--dropdown-max-h, calc(100vh - 140px)));
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    /* The panel itself never scrolls: the connectors list takes whatever
+       height is left and scrolls alone, so the last row and the footer are
+       always reachable (two nested scrollers clipped the list before). */
+    overflow: hidden;
   }
 
   .tools-menu__head {
@@ -4353,7 +4355,9 @@ SPDX-License-Identifier: Apache-2.0
     flex-direction: column;
     gap: 10px;
     padding: 13px;
-    flex-shrink: 0;
+    /* May shrink when space is tight, but always keeps one full skill row. */
+    flex: 0 1 auto;
+    min-height: 96px;
   }
 
   .tools-section-label {
@@ -4370,11 +4374,11 @@ SPDX-License-Identifier: Apache-2.0
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 6px 0;
-    max-height: 220px;
+    padding: 6px 4px 6px 0;
+    flex: 1 1 auto;
+    min-height: 96px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    flex-shrink: 0;
   }
 
   .connector-row {
@@ -4449,15 +4453,17 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    min-height: 36px;
+    gap: 5px;
+    height: 28px;
     border: 1px solid var(--gx-cx-reconnect-border);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--gx-cx-reconnect-bg);
-    padding: 8px 14px;
+    padding: 0 10px;
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
     color: var(--gx-cx-warn-text);
     cursor: pointer;
     box-shadow: none;
@@ -4471,8 +4477,8 @@ SPDX-License-Identifier: Apache-2.0
 
   /* Spinner shown inside the Reconnect button while the handshake is in flight. */
   .connector-reconnect__spinner {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
     border: 1.5px solid var(--gx-cx-warn-text);
     border-top-color: transparent;
