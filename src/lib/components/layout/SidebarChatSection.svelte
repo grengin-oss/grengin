@@ -18,6 +18,7 @@ SPDX-License-Identifier: Apache-2.0
   import { ApiError } from '../../api/client';
   import { getLocalizedError } from '../../utils/errorLocalization';
   import { toast } from '../Toaster.svelte';
+  import ShareChatModal from '../../features/chat/components/ShareChatModal.svelte';
 
   interface Props {
     isCollapsed: boolean;
@@ -51,6 +52,21 @@ SPDX-License-Identifier: Apache-2.0
   let renameInputElement = $state<HTMLInputElement | null>(null);
   let searchOpen = $state(false);
   let searchInputElement = $state<HTMLInputElement | null>(null);
+
+  // The conversation whose share links are being managed (null = modal closed).
+  let shareChatId = $state<string | null>(null);
+  let shareChatTitle = $state<string | null>(null);
+
+  function openShareDialog(chat: any) {
+    shareChatId = chat.id;
+    shareChatTitle = chat.title ?? null;
+    activeChatMenu = null;
+  }
+
+  function closeShareDialog() {
+    shareChatId = null;
+    shareChatTitle = null;
+  }
 
   let pinnedChats = $derived(chatHistory.filter((chat) => chat.pinned));
   let unpinnedChats = $derived(chatHistory.filter((chat) => !chat.pinned));
@@ -623,6 +639,16 @@ SPDX-License-Identifier: Apache-2.0
                     </svg>
                     {$_('sidebar.rename')}
                   </button>
+                  <button class="menu-item" onclick={() => openShareDialog(chat)} aria-label={$_('chat.share.menuItem')} title={$_('chat.share.menuItem')}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="18" cy="5" r="3"></circle>
+                      <circle cx="6" cy="12" r="3"></circle>
+                      <circle cx="18" cy="19" r="3"></circle>
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    {$_('chat.share.menuItem')}
+                  </button>
                   <button class="menu-item menu-item--danger" onclick={() => deleteChat(chat.id)} aria-label={$_('sidebar.delete')} title={$_('sidebar.delete')}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <polyline points="3,6 5,6 21,6"></polyline>
@@ -818,7 +844,17 @@ SPDX-License-Identifier: Apache-2.0
                         </svg>
                         {$_('sidebar.rename')}
                       </button>
-                      <button class="menu-item menu-item--danger" onclick={() => deleteChat(chat.id)} aria-label={$_('sidebar.delete')} title={$_('sidebar.delete')}>
+                      <button class="menu-item" onclick={() => openShareDialog(chat)} aria-label={$_('chat.share.menuItem')} title={$_('chat.share.menuItem')}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="18" cy="5" r="3"></circle>
+                      <circle cx="6" cy="12" r="3"></circle>
+                      <circle cx="18" cy="19" r="3"></circle>
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    {$_('chat.share.menuItem')}
+                  </button>
+                  <button class="menu-item menu-item--danger" onclick={() => deleteChat(chat.id)} aria-label={$_('sidebar.delete')} title={$_('sidebar.delete')}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                           <polyline points="3,6 5,6 21,6"></polyline>
                           <path d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"></path>
@@ -860,6 +896,14 @@ SPDX-License-Identifier: Apache-2.0
     isBusy={deletingChat}
     onCancel={cancelDeleteChat}
     onConfirm={confirmDeleteChat}
+  />
+{/if}
+
+{#if shareChatId}
+  <ShareChatModal
+    conversationId={shareChatId}
+    conversationTitle={shareChatTitle}
+    onclose={closeShareDialog}
   />
 {/if}
 

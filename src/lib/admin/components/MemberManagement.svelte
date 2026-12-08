@@ -95,8 +95,12 @@ SPDX-License-Identifier: Apache-2.0
       toast.success($_('admin.departments.membersRemoved', { values: { count } }));
       selectedMembers = new Set(); // Create new Set to trigger reactivity
       await loadMembers();
-      // Refresh departments to update member counts
-      await departmentsStore.fetchAdministeredDepartments();
+      // Refresh both the flat list and the tree so counts update everywhere
+      // (left-side STRUCTURE tree renders from departmentsTree).
+      await Promise.all([
+        departmentsStore.fetchAdministeredDepartments(),
+        departmentsStore.fetchDepartmentsTree(),
+      ]);
     } catch (error) {
       const errorMessage = error instanceof ApiError 
         ? getLocalizedError(error, 'description', $_) 
@@ -109,8 +113,12 @@ SPDX-License-Identifier: Apache-2.0
   
   async function handleMemberAdded() {
     await loadMembers();
-    // Refresh departments to update member counts
-    await departmentsStore.fetchAdministeredDepartments();
+    // Refresh both the flat list and the tree so counts update everywhere
+    // (left-side STRUCTURE tree renders from departmentsTree).
+    await Promise.all([
+      departmentsStore.fetchAdministeredDepartments(),
+      departmentsStore.fetchDepartmentsTree(),
+    ]);
   }
   
 </script>

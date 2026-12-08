@@ -25,6 +25,7 @@ import auditLogsRoutes from './routes/auditLogs.js'
 import promptMetricsRoutes from './routes/promptMetrics.js'
 import discoveryRoutes from './routes/discovery.js'
 import connectorsRoutes from './routes/connectors.js'
+import sharesRoutes from './routes/shares.js'
 
 // Seed initial data
 seedData()
@@ -41,6 +42,8 @@ app.use(emptyWorkspace)
 
 // Mount routes
 app.use(authRoutes)
+// Shares before chat so /chat/:id/shares is never shadowed by /chat/:id.
+app.use(sharesRoutes)
 app.use(chatRoutes)
 app.use(artifactsRoutes)
 app.use(filesRoutes)
