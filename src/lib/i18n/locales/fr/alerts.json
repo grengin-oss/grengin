@@ -16,6 +16,9 @@
     "earlier": "Plus tôt",
     "markAllRead": "Tout marquer comme lu",
     "markAllReadError": "Impossible de marquer toutes les alertes comme lues",
-    "reviewBudget": "Vérifier le budget"
+    "reviewBudget": "Vérifier le budget",
+    "openSharedChat": "Ouvrir la conversation",
+    "sharedChatUnavailable": "Cette conversation partagée n'est plus disponible.",
+    "sharedChatError": "Impossible d'ouvrir la conversation partagée."
   }
 }

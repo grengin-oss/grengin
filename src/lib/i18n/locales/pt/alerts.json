@@ -16,6 +16,9 @@
     "earlier": "Anteriores",
     "markAllRead": "Marcar tudo como lido",
     "markAllReadError": "Não foi possível marcar todos os alertas como lidos",
-    "reviewBudget": "Rever orçamento"
+    "reviewBudget": "Rever orçamento",
+    "openSharedChat": "Abrir chat",
+    "sharedChatUnavailable": "Este chat partilhado já não está disponível.",
+    "sharedChatError": "Não foi possível abrir o chat partilhado."
   }
 }

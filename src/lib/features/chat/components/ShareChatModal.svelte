@@ -132,7 +132,7 @@ SPDX-License-Identifier: Apache-2.0
     return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
   }
 
-  function toLocalInput(iso: string | null): string {
+  function toLocalInput(iso?: string | null): string {
     if (!iso) return '';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';

@@ -16,6 +16,9 @@
     "earlier": "سابقاً",
     "markAllRead": "تحديد الكل كمقروء",
     "markAllReadError": "تعذر تحديد جميع التنبيهات كمقروءة",
-    "reviewBudget": "مراجعة الميزانية"
+    "reviewBudget": "مراجعة الميزانية",
+    "openSharedChat": "فتح المحادثة",
+    "sharedChatUnavailable": "لم تعد هذه المحادثة المشتركة متاحة.",
+    "sharedChatError": "تعذر فتح المحادثة المشتركة."
   }
 }
