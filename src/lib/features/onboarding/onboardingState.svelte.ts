@@ -138,6 +138,16 @@ function createOnboardingStore() {
     if (!teammateAdded) open.push('invite');
     return open;
   }
+
+  /**
+   * The steps the first run of the tour walks through. The AI Engines step is
+   * dropped when an engine already holds an API key — the engines list already
+   * has data, so there is nothing to set up on that screen. (A resume from the
+   * Setup guide uses `openSteps()` instead.)
+   */
+  function firstRunSteps(): TourStepId[] {
+    return TOUR_STEPS.filter((id) => !(id === 'apiKey' && apiKeyConnected));
+  }
   const guideVisible = () =>
     isOwner && statusLoaded && tourSeen && !tourActive() && !setupComplete() && !guideDismissed;
 
@@ -244,6 +254,17 @@ function createOnboardingStore() {
     await refreshSetupStatus();
     if (seq !== loadSeq) return;
 
+    // A tour that was mid-run before the reload: rebuild this run's steps from
+    // current setup status (dropping the AI Engines step when a key now exists)
+    // and map the saved position — a full-list index — onto them. A saved index
+    // that pointed at the now-dropped step lands on the step that follows it.
+    if (!tourSeen && step >= 0) {
+      const savedId = TOUR_STEPS[step];
+      steps = firstRunSteps();
+      const mapped = steps.indexOf(savedId);
+      step = mapped >= 0 ? mapped : Math.min(step, steps.length - 1);
+    }
+
     // First login: open the tour on the chat screen.
     if (!tourSeen && step < 0 && onChatScreen(window.location.pathname)) {
       start();
@@ -309,7 +330,7 @@ function createOnboardingStore() {
     guideOpen = false;
     const open = tourSeen ? openSteps() : [];
     resuming = open.length > 0;
-    steps = resuming ? open : [...TOUR_STEPS];
+    steps = resuming ? open : firstRunSteps();
     enterStep(0);
   }
 
