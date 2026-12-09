@@ -2157,6 +2157,7 @@
     "tabs": {
       "metrics": "Metrics",
       "maintenance": "Maintenance"
-    }
+    },
+    "breadcrumb": "System metrics"
   }
 }

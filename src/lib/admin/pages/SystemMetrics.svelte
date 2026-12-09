@@ -15,10 +15,16 @@ SPDX-License-Identifier: Apache-2.0
     getHealthStatus,
   } from "../../api/admin/systemMetrics.js";
   import type { HealthStatus } from "../../api/admin/systemMetrics.js";
+  import {
+    getReconfigureAvailable,
+    type ReconfigureAvailableResponse,
+  } from "../../api/admin/reconfigure.js";
   import type { SystemMetrics } from "../types.js";
   import { toast } from "../../components/Toaster.svelte";
   import { ApiError } from "../../api/client.js";
   import { permissionsStore } from "../../features/auth/index.js";
+  import { PERMISSIONS } from "../../features/auth/permissions.js";
+  import { navigate } from "svelte-routing";
   import { _ } from "svelte-i18n";
   import { setPageTitle } from "../../utils/pageTitle";
 
@@ -30,20 +36,71 @@ SPDX-License-Identifier: Apache-2.0
   type SystemTab = "metrics" | "maintenance";
   let currentTab = $state<SystemTab>("metrics");
   const canMaintain = $derived(permissionsStore.canMaintainSystem());
+  // Same rule the sidebar uses to show Overview; without it the crumb is text.
+  const canViewOverview = $derived(
+    permissionsStore.isPermissionGlobal(PERMISSIONS.analytics.view),
+  );
+
+  // ---- Maintenance availability ----
+  // The Maintenance tab is optional: it only appears when this host actually
+  // ships the reconfigure scripts. Hosts without them (e.g. managed/container
+  // installs) get a plain breadcrumb instead of a tab row.
+  let preflight = $state<ReconfigureAvailableResponse | null>(null);
+  let preflightChecked = $state(false);
+  let preflightRequested = false;
+
+  async function loadMaintenanceAvailability() {
+    try {
+      preflight = await getReconfigureAvailable();
+    } catch (err: unknown) {
+      // 403 / 404 / network — treat as "no maintenance on this host".
+      preflight = null;
+      console.error("Reconfigure availability check failed:", err);
+    } finally {
+      preflightChecked = true;
+    }
+  }
+
+  // Permissions can resolve after mount, so react to `canMaintain` rather than
+  // checking once in onMount.
+  $effect(() => {
+    if (canMaintain && !preflightRequested) {
+      preflightRequested = true;
+      loadMaintenanceAvailability();
+    }
+  });
+
+  const showMaintenance = $derived(
+    canMaintain &&
+      !!preflight &&
+      (preflight.domain.exists || preflight.binaries.exists),
+  );
+  // Known either way: non-maintainers never get the tab; maintainers once the
+  // preflight has answered.
+  const maintenanceResolved = $derived(!canMaintain || preflightChecked);
 
   type TabConfig = { id: string; label: string; ariaLabel?: string };
   let tabs = $derived<TabConfig[]>([
     { id: "metrics", label: $_("systemMetrics.tabs.metrics") },
-    ...(canMaintain
-      ? [{ id: "maintenance", label: $_("systemMetrics.tabs.maintenance") }]
-      : []),
+    { id: "maintenance", label: $_("systemMetrics.tabs.maintenance") },
   ]);
 
-  // If the user loses access to a tab (e.g. only Metrics remains), fall back.
+  // If the Maintenance tab goes away (lost access, or a re-check found the
+  // scripts gone), fall back to Metrics.
   $effect(() => {
-    console.log("effect ran", currentTab, canMaintain);
-    if (currentTab === "maintenance" && !canMaintain) {
+    if (currentTab === "maintenance" && !showMaintenance) {
       currentTab = "metrics";
+    }
+  });
+
+  // Without tabs, drop a stale `?tab=` (e.g. a ?tab=maintenance deep link)
+  // so the URL matches what is on screen.
+  $effect(() => {
+    if (!maintenanceResolved || showMaintenance) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("tab")) {
+      url.searchParams.delete("tab");
+      history.replaceState(history.state, "", url.toString());
     }
   });
 
@@ -250,6 +307,33 @@ SPDX-License-Identifier: Apache-2.0
       </button>
     </div>
   </PageHeader>
+
+  {#snippet overviewIcon()}
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      ><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect
+        x="14"
+        y="3"
+        width="7"
+        height="7"
+        rx="1"
+      ></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect
+        x="14"
+        y="14"
+        width="7"
+        height="7"
+        rx="1"
+      ></rect></svg
+    >
+  {/snippet}
 
   {#snippet metricsContent()}
     {#if isLoading}
@@ -966,7 +1050,9 @@ SPDX-License-Identifier: Apache-2.0
     {/if}
   {/snippet}
 
-  {#if canMaintain}
+  {#if showMaintenance}
+    <!-- Mounted only once the preflight confirms the scripts exist, so
+         AdminTabs reads a ?tab=maintenance deep link on its own mount. -->
     <div class="tabs-wrapper">
       <AdminTabs
         {tabs}
@@ -998,12 +1084,58 @@ SPDX-License-Identifier: Apache-2.0
       {#if currentTab === "maintenance"}
         <MaintenanceTab
           {healthData}
+          initialAvailable={preflight}
           {runWithAutoRefreshSuspended}
           onhealthrefresh={(health) => (healthData = health)}
+          onavailabilitychange={(next) => (preflight = next)}
         />
       {/if}
     </div>
   {:else}
+    <!-- Only one view: a single breadcrumb stands in for the tab row. -->
+    <nav class="page-crumbs" aria-label={$_("topBar.breadcrumb")}>
+      <ol class="page-crumbs__list">
+        <li class="page-crumbs__item">
+          {#if canViewOverview}
+            <a
+              class="page-crumb page-crumb--link"
+              href="/admin/overview"
+              onclick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)
+                  return;
+                e.preventDefault();
+                navigate("/admin/overview");
+              }}
+            >
+              {@render overviewIcon()}
+              {$_("sidebar.overview")}
+            </a>
+          {:else}
+            <span class="page-crumb">
+              {@render overviewIcon()}
+              {$_("sidebar.overview")}
+            </span>
+          {/if}
+        </li>
+        <li class="page-crumbs__item" aria-current="page">
+          <svg
+            class="page-crumbs__sep"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg
+          >
+          <span class="page-crumb page-crumb--current"
+            >{$_("systemMetrics.breadcrumb")}</span
+          >
+        </li>
+      </ol>
+    </nav>
     {@render metricsContent()}
   {/if}
 </div>
@@ -1024,6 +1156,81 @@ SPDX-License-Identifier: Apache-2.0
 
   .tab-panel {
     outline: none;
+  }
+
+  /* ====== Breadcrumb (no-tabs layout) ====== */
+  .page-crumbs {
+    margin-bottom: var(--space-xl);
+  }
+
+  .page-crumbs__list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .page-crumbs__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .page-crumbs__sep {
+    flex-shrink: 0;
+    color: var(--gx-slate-400);
+  }
+
+  /* Chevrons point the reading direction. */
+  :global([dir="rtl"]) .page-crumbs__sep {
+    transform: scaleX(-1);
+  }
+
+  .page-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-weight: 500;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--gx-slate-500);
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  .page-crumb :global(svg) {
+    flex-shrink: 0;
+    opacity: 0.8;
+  }
+
+  .page-crumb--link {
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .page-crumb--link:hover {
+    background: color-mix(in oklab, var(--brand) 8%, transparent);
+    color: var(--brand);
+  }
+
+  .page-crumb--link:focus-visible {
+    outline: 2px solid var(--brand-ring);
+    outline-offset: 1px;
+  }
+
+  .page-crumb--current {
+    font-weight: 600;
+    color: var(--gx-slate-900);
   }
 
   .tab-panel:focus-visible {

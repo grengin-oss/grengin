@@ -2065,7 +2065,8 @@
     "tabs": {
       "metrics": "Métricas",
       "maintenance": "Mantenimiento"
-    }
+    },
+    "breadcrumb": "Métricas del sistema"
   },
   "adminSkills": {
     "title": "Habilidades",

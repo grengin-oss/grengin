@@ -2065,7 +2065,8 @@
     "tabs": {
       "metrics": "المقاييس",
       "maintenance": "الصيانة"
-    }
+    },
+    "breadcrumb": "مقاييس النظام"
   },
   "adminSkills": {
     "title": "المهارات",

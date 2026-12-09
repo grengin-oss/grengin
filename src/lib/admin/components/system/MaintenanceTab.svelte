@@ -38,12 +38,21 @@ SPDX-License-Identifier: Apache-2.0
      * page's version badge agrees with the Binaries card.
      */
     onhealthrefresh?: (health: HealthStatus) => void;
+    /**
+     * Preflight already fetched by the page (it decides whether this tab is
+     * shown at all). When given, the first open skips a duplicate request.
+     */
+    initialAvailable?: ReconfigureAvailableResponse | null;
+    /** Lifts every fresh preflight so the page's tab visibility stays current. */
+    onavailabilitychange?: (available: ReconfigureAvailableResponse) => void;
   }
 
   let {
     healthData = null,
     runWithAutoRefreshSuspended = (fn) => fn(),
     onhealthrefresh,
+    initialAvailable = null,
+    onavailabilitychange,
   }: MaintenanceTabProps = $props();
 
   const canMaintain = $derived(permissionsStore.canMaintainSystem());
@@ -65,6 +74,7 @@ SPDX-License-Identifier: Apache-2.0
     forbidden = false;
     try {
       available = await getReconfigureAvailable();
+      onavailabilitychange?.(available);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 403) {
         forbidden = true;
@@ -81,8 +91,16 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // Lazy: this component is only mounted when the Maintenance tab is opened,
-  // so mounting is the "first open" the PRD calls for.
-  onMount(loadPreflight);
+  // so mounting is the "first open" the PRD calls for. Reuse the page's
+  // preflight when it has one; it is kept fresh via onavailabilitychange.
+  onMount(() => {
+    if (initialAvailable) {
+      available = initialAvailable;
+      isLoading = false;
+    } else {
+      loadPreflight();
+    }
+  });
 </script>
 
 {#if !canMaintain}

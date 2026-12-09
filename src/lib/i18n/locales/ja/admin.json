@@ -2065,7 +2065,8 @@
     "tabs": {
       "metrics": "メトリクス",
       "maintenance": "メンテナンス"
-    }
+    },
+    "breadcrumb": "システムメトリクス"
   },
   "adminSkills": {
     "title": "スキル",
