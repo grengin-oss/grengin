@@ -68,6 +68,29 @@ SPDX-License-Identifier: Apache-2.0
   /** ".pills-group" shows three domain pills, then a "+N" overflow pill. */
   const MAX_DOMAIN_CHIPS = 3;
 
+  /**
+   * The Grengin SSO proxy is only ever offered for Google and Azure — the API
+   * rejects it (400, code 6200) for any other provider, and the removed
+   * `grengin_proxy_available` flag was only ever true for these two (doc 08).
+   */
+  const PROXY_PROVIDERS = ["google", "azure"];
+  /** The sentinel client_id the API stores while a provider is on the proxy. */
+  const PROXY_CLIENT_ID = "managed-by-grengin-proxy";
+
+  function supportsProxy(providerKey: string): boolean {
+    return PROXY_PROVIDERS.includes(providerKey);
+  }
+
+  /**
+   * Whether a client_id is the customer's own credential (as opposed to empty
+   * or the proxy sentinel). Turning the proxy on over one of these replaces it,
+   * so it's the trigger for the "you'll lose your client" warning.
+   */
+  function hasOwnClient(clientId: string | undefined): boolean {
+    const id = clientId?.trim();
+    return Boolean(id) && id !== "<empty>" && id !== PROXY_CLIENT_ID;
+  }
+
   let providers = $state<SSOProvider[]>([]);
   let isLoading = $state(false);
   let error = $state<string | null>(null);
@@ -94,6 +117,9 @@ SPDX-License-Identifier: Apache-2.0
     is_enabled: false,
     allow_self_provisioning: false,
     allowed_domains: [] as string[],
+    // Draft proxy mode for the Configure dialog. Flipping it only shows/hides
+    // the credential fields; it's persisted on Save (doc 08 / ENGG-556).
+    use_grengin_proxy: false,
   });
   let clientSecretPreview = $state("");
   let isTenantFieldAvailable = $state(false);
@@ -167,6 +193,19 @@ SPDX-License-Identifier: Apache-2.0
   /** AC7 — the vendor setup guide, when one exists for this provider. */
   const editDocsUrl = $derived(PROVIDER_DOCS[editProviderKey] ?? "");
 
+  /** The saved proxy state of the provider open in the dialog (server truth). */
+  const savedProxyOn = $derived(editingProvider?.use_grengin_proxy ?? false);
+  /**
+   * Warn before Save when the admin has switched a provider onto the proxy and
+   * it still carries its own client — turning the proxy on replaces that client
+   * and it can't be restored (doc 08).
+   */
+  const proxyReplacesClient = $derived(
+    editForm.use_grengin_proxy &&
+      !savedProxyOn &&
+      hasOwnClient(editingProvider?.client_id.value),
+  );
+
   /** The blurb under the provider name, reused as the Configure dialog's subtitle. */
   function describeProviderKey(key: string, name: string): string {
     if (DESCRIBED_PROVIDERS.includes(key)) {
@@ -236,6 +275,70 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  /* ---------------------------------------------------------------------
+     Grengin SSO proxy (doc 08 / ENGG-556). The proxy is switched only inside
+     the Configure dialog: the toggle drives which fields are shown, and Save
+     sends the PUT for whichever mode is selected (see handleEditSubmit).
+     --------------------------------------------------------------------- */
+
+  /**
+   * Map a PUT failure to the right surface: a 6307 field conflict pins an inline
+   * error on the matching input; the proxy-verification and last-admin codes get
+   * their own copy; everything else falls back to a toast (doc 08).
+   */
+  function handleUpdateError(err: any): void {
+    const code = err?.code;
+    const status = err?.status;
+    const field = err?.params?.field;
+
+    if (code === 6307 && typeof field === "string") {
+      const known = ["client_id", "client_secret", "tenant_id"];
+      if (known.includes(field)) {
+        editErrors = {
+          ...editErrors,
+          [field]: $_("admin.settings.oauthProviders.proxy.errors.fieldConflict"),
+        };
+        return;
+      }
+      toast.error(
+        $_("admin.settings.oauthProviders.proxy.errors.fieldConflict"),
+      );
+      return;
+    }
+
+    if (status === 503 || code === 6000) {
+      toast.error($_("admin.settings.oauthProviders.proxy.errors.unreachable"));
+      return;
+    }
+    if (status === 409 || code === 6403) {
+      toast.error(
+        err?.message ||
+          $_("admin.settings.oauthProviders.proxy.errors.lastAdmin"),
+      );
+      return;
+    }
+    toast.error(
+      err?.message || $_("admin.settings.oauthProviders.toasts.updateError"),
+    );
+  }
+
+  /**
+   * When the admin turns the proxy off to move to their own OAuth app, clear the
+   * managed placeholders so the client ID / secret / tenant start empty instead
+   * of showing Grengin's sentinel values. A provider's own client (if it was on
+   * its own app before toggling) is left untouched.
+   */
+  function onProxyToggle(): void {
+    if (!editForm.use_grengin_proxy && !hasOwnClient(editForm.client_id)) {
+      editForm.client_id = "";
+      editForm.client_secret = "";
+      if (editForm.tenant_id === "common") {
+        editForm.tenant_id = "";
+      }
+      editErrors = {};
+    }
+  }
+
   function promptDelete(provider: SSOProvider) {
     if (isLoading || isDeleting) return;
 
@@ -280,6 +383,7 @@ SPDX-License-Identifier: Apache-2.0
       is_enabled: false,
       allow_self_provisioning: false,
       allowed_domains: [],
+      use_grengin_proxy: false,
     };
     editTitle = provider.name;
     editProviderKey = provider.provider;
@@ -306,6 +410,7 @@ SPDX-License-Identifier: Apache-2.0
         is_enabled: data.is_enabled,
         allow_self_provisioning: data.jit_provisioning ?? false,
         allowed_domains: data.allowed_domains || [],
+        use_grengin_proxy: data.use_grengin_proxy ?? false,
       };
       tick().then(() => {
         editClientIdInputEl?.focus();
@@ -333,6 +438,13 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function validateEditForm(): boolean {
+    /* On the proxy there are no client ID, secret or tenant to validate — the
+       dialog only edits domains, JIT and the enable switch. */
+    if (editForm.use_grengin_proxy) {
+      editErrors = {};
+      return true;
+    }
+
     const errors: Record<string, string> = {};
     const allowedPattern = /^[A-Za-z0-9_.\-]+$/;
     const clientId = editForm.client_id.trim();
@@ -395,6 +507,33 @@ SPDX-License-Identifier: Apache-2.0
       return;
     }
     if (!validateEditForm()) {
+      return;
+    }
+
+    /* Saving in proxy mode: Grengin manages the client, so there's no
+       validation step and no client ID / secret / tenant in the payload. The
+       flag is always sent, so flipping the toggle on here also switches a
+       provider that had its own app onto the proxy (doc 08). */
+    if (editForm.use_grengin_proxy) {
+      isEditSaving = true;
+      try {
+        const payload: UpdateSSOProviderPayload = {
+          use_grengin_proxy: true,
+          allowed_domains: editForm.allowed_domains.map((domain) =>
+            domain.trim(),
+          ),
+          is_enabled: editForm.is_enabled,
+          jit_provisioning: editForm.allow_self_provisioning,
+        };
+        await updateSSOProvider(editingProvider.id, payload);
+        editSaved = true;
+        savedEnabled = editForm.is_enabled;
+        await loadProviders();
+      } catch (err: any) {
+        handleUpdateError(err);
+      } finally {
+        isEditSaving = false;
+      }
       return;
     }
 
@@ -481,6 +620,13 @@ SPDX-License-Identifier: Apache-2.0
         payload.validation_token = validationToken;
       }
 
+      /* Was on the proxy, now saving with its own credentials: take it off the
+         proxy explicitly. (New credentials do this on their own, but sending
+         the flag keeps the intent clear and is accepted.) */
+      if (savedProxyOn) {
+        payload.use_grengin_proxy = false;
+      }
+
       await updateSSOProvider(editingProvider.id, payload);
       /* The design replaces the toast-and-close flow with an inline confirmation:
          the dialog stays open, its fields go read-only, and the footer becomes a
@@ -490,9 +636,9 @@ SPDX-License-Identifier: Apache-2.0
       savedEnabled = editForm.is_enabled;
       await loadProviders();
     } catch (err: any) {
-      toast.error(
-        err?.message || $_("admin.settings.oauthProviders.toasts.updateError"),
-      );
+      /* Switching to the customer's own app can trip a 6307 field conflict
+         (e.g. a client ID without its secret) — map it to the input. */
+      handleUpdateError(err);
     } finally {
       isEditSaving = false;
     }
@@ -865,6 +1011,16 @@ SPDX-License-Identifier: Apache-2.0
                       </span>
                     </span>
                   {/if}
+                  {#if provider.use_grengin_proxy && !editingDomains}
+                    <!-- Read-only marker: the proxy is switched in the Configure
+                         dialog, not here. -->
+                    <span class="proxy-badge">
+                      {@render powerGlyph()}
+                      <span
+                        >{$_("admin.settings.oauthProviders.proxy.badge")}</span
+                      >
+                    </span>
+                  {/if}
                 </div>
                 <span class="provider-desc">{describeProvider(provider)}</span>
               </div>
@@ -1211,19 +1367,30 @@ SPDX-License-Identifier: Apache-2.0
           >
         </div>
 
-        <div class="field-group">
-          <span class="field-label field-label--required"
-            >{$_("admin.settings.oauthProviders.form.clientId")}</span
-          >
-          <div class="readonly-field">{editForm.client_id}</div>
-        </div>
+        {#if editForm.use_grengin_proxy}
+          <div class="field-group">
+            <span class="field-label field-label--required"
+              >{$_("admin.settings.oauthProviders.proxy.label")}</span
+            >
+            <div class="readonly-field">
+              {$_("admin.settings.oauthProviders.proxy.badge")}
+            </div>
+          </div>
+        {:else}
+          <div class="field-group">
+            <span class="field-label field-label--required"
+              >{$_("admin.settings.oauthProviders.form.clientId")}</span
+            >
+            <div class="readonly-field">{editForm.client_id}</div>
+          </div>
 
-        <div class="field-group">
-          <span class="field-label field-label--required"
-            >{$_("admin.settings.oauthProviders.form.clientSecret")}</span
-          >
-          <div class="readonly-field">{"•".repeat(24)}</div>
-        </div>
+          <div class="field-group">
+            <span class="field-label field-label--required"
+              >{$_("admin.settings.oauthProviders.form.clientSecret")}</span
+            >
+            <div class="readonly-field">{"•".repeat(24)}</div>
+          </div>
+        {/if}
 
         {#if isTenantFieldAvailable}
           <div class="field-group">
@@ -1243,8 +1410,75 @@ SPDX-License-Identifier: Apache-2.0
           handleEditSubmit();
         }}
       >
-        <div class="field-group">
-          <label class="field-label field-label--required" for="edit-client-id"
+        <!-- Grengin SSO proxy switch — Google and Azure only. It just chooses
+             which fields show; the mode is persisted on Save (handleEditSubmit). -->
+        {#if supportsProxy(editProviderKey)}
+          <div class="switch-field">
+            <span class="switch-label-row">
+              {@render powerGlyph()}
+              <span class="switch-title"
+                >{$_("admin.settings.oauthProviders.proxy.label")}</span
+              >
+              <span
+                class="info-icon-btn"
+                role="button"
+                tabindex="0"
+                aria-label={$_("admin.settings.oauthProviders.proxy.hint")}
+              >
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                <span class="info-tooltip"
+                  >{$_("admin.settings.oauthProviders.proxy.hint")}</span
+                >
+              </span>
+            </span>
+            <label class="status-switch status-switch--lg">
+              <input
+                type="checkbox"
+                bind:checked={editForm.use_grengin_proxy}
+                onchange={onProxyToggle}
+              />
+              <span class="toggle"><span class="toggle-thumb"></span></span>
+              <span class="switch-state">
+                {editForm.use_grengin_proxy
+                  ? $_("admin.settings.oauthProviders.common.enabled")
+                  : $_("admin.settings.oauthProviders.common.disabled")}
+              </span>
+            </label>
+          </div>
+
+          {#if editForm.use_grengin_proxy}
+            <div class="proxy-notice" role="note">
+              {@render alertCircleGlyph()}
+              <span>{$_("admin.settings.oauthProviders.proxy.notice")}</span>
+            </div>
+          {/if}
+          {#if proxyReplacesClient}
+            <div class="proxy-notice proxy-notice--warn" role="alert">
+              {@render alertGlyph(16)}
+              <span
+                >{$_("admin.settings.oauthProviders.proxy.replaceWarning")}</span
+              >
+            </div>
+          {/if}
+        {/if}
+
+        {#if !editForm.use_grengin_proxy}
+          <div class="field-group">
+            <label class="field-label field-label--required" for="edit-client-id"
             >{$_("admin.settings.oauthProviders.form.clientId")}</label
           >
           <div
@@ -1361,44 +1595,64 @@ SPDX-License-Identifier: Apache-2.0
             >
           {/if}
         </div>
+        {/if}
 
         <!-- AC11 — the provider-specific required field sits directly under the
-             client secret. -->
+             client secret. On the proxy, Azure signs in through Microsoft's
+             `common` endpoint, so the tenant is shown read-only (doc 08). -->
         {#if isTenantFieldAvailable}
-          <div class="field-group">
-            <label class="field-label field-label--required" for="edit-tenant-id"
-              >{$_("admin.settings.oauthProviders.form.tenantId")}</label
-            >
-            <div
-              class="input-wrapper"
-              class:input-wrapper--error={editErrors.tenant_id}
-            >
-              <input
-                id="edit-tenant-id"
-                type="text"
-                bind:value={editForm.tenant_id}
-                placeholder={$_(
-                  "admin.settings.oauthProviders.form.tenantIdPlaceholder",
-                )}
-                aria-invalid={Boolean(editErrors.tenant_id)}
-                aria-describedby={editErrors.tenant_id
-                  ? "edit-tenant-id-error"
-                  : "edit-tenant-id-hint"}
-              />
-            </div>
-            {#if editErrors.tenant_id}
-              <span class="field-error" id="edit-tenant-id-error">
-                {@render alertCircleGlyph()}
-                <span>{editErrors.tenant_id}</span>
-              </span>
-            {:else}
-              <span class="field-hint" id="edit-tenant-id-hint"
+          {#if editForm.use_grengin_proxy}
+            <div class="field-group">
+              <span class="field-label field-label--required"
+                >{$_("admin.settings.oauthProviders.form.tenantId")}</span
+              >
+              <div class="readonly-field">
+                {editForm.tenant_id || "common"}
+              </div>
+              <span class="field-hint"
                 >{$_(
-                  "admin.settings.oauthProviders.form.hints.tenantId",
+                  "admin.settings.oauthProviders.proxy.tenantManaged",
                 )}</span
               >
-            {/if}
-          </div>
+            </div>
+          {:else}
+            <div class="field-group">
+              <label
+                class="field-label field-label--required"
+                for="edit-tenant-id"
+                >{$_("admin.settings.oauthProviders.form.tenantId")}</label
+              >
+              <div
+                class="input-wrapper"
+                class:input-wrapper--error={editErrors.tenant_id}
+              >
+                <input
+                  id="edit-tenant-id"
+                  type="text"
+                  bind:value={editForm.tenant_id}
+                  placeholder={$_(
+                    "admin.settings.oauthProviders.form.tenantIdPlaceholder",
+                  )}
+                  aria-invalid={Boolean(editErrors.tenant_id)}
+                  aria-describedby={editErrors.tenant_id
+                    ? "edit-tenant-id-error"
+                    : "edit-tenant-id-hint"}
+                />
+              </div>
+              {#if editErrors.tenant_id}
+                <span class="field-error" id="edit-tenant-id-error">
+                  {@render alertCircleGlyph()}
+                  <span>{editErrors.tenant_id}</span>
+                </span>
+              {:else}
+                <span class="field-hint" id="edit-tenant-id-hint"
+                  >{$_(
+                    "admin.settings.oauthProviders.form.hints.tenantId",
+                  )}</span
+                >
+              {/if}
+            </div>
+          {/if}
         {/if}
 
         <!-- AC10 — both switches are retained, restyled to the new dialog's
@@ -1602,6 +1856,11 @@ SPDX-License-Identifier: Apache-2.0
     --oa-ok-ring: rgb(198, 246, 213);
     /* ".readonly-field" / ".scopes-card" — the two inert surfaces. */
     --oa-inert-bg: rgb(248, 250, 252);
+    /* ".proxy-badge" — violet, so "managed by Grengin" reads as a platform
+       marker rather than another blue status chip. */
+    --oa-badge-fg: rgb(124, 58, 237);
+    --oa-badge-bg: rgb(245, 243, 255);
+    --oa-badge-ring: rgb(221, 214, 254);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -1629,6 +1888,9 @@ SPDX-License-Identifier: Apache-2.0
       --oa-ok-bg: rgba(45, 144, 107, 0.16);
       --oa-ok-ring: rgba(45, 144, 107, 0.34);
       --oa-inert-bg: var(--gx-ring-soft);
+      --oa-badge-fg: rgb(183, 160, 253);
+      --oa-badge-bg: rgba(124, 58, 237, 0.2);
+      --oa-badge-ring: rgba(139, 92, 246, 0.38);
     }
   }
 
@@ -1866,6 +2128,30 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--oa-toggle-on);
   }
 
+  /* "Managed by Grengin proxy" — a quiet tinted pill beside the status, shown
+     only while the provider is on the proxy. Read-only; the switch is in the
+     Configure dialog. */
+  .proxy-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--oa-badge-bg);
+    border: 1px solid var(--oa-badge-ring);
+    color: var(--oa-badge-fg);
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .proxy-badge :global(svg) {
+    width: 11px;
+    height: 11px;
+    flex: none;
+  }
+
   .provider-desc {
     font-weight: 400;
     font-size: 13px;
@@ -2037,6 +2323,35 @@ SPDX-License-Identifier: Apache-2.0
     border-top: 1px solid var(--gx-hair);
     padding-top: 16px;
     align-self: stretch;
+  }
+
+  /* The in-dialog "this provider is managed by Grengin" note, and its warning
+     variant shown when turning the proxy on would replace an existing client. */
+  .proxy-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--oa-inert-bg);
+    color: var(--oa-body);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .proxy-notice :global(svg) {
+    flex: none;
+    margin-top: 1px;
+    color: var(--oa-link);
+  }
+
+  .proxy-notice--warn {
+    background: var(--oa-err-bg);
+    color: var(--oa-err);
+  }
+
+  .proxy-notice--warn :global(svg) {
+    color: var(--oa-err);
   }
 
   .domains-content {

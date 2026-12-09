@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "주제나 팀별로 채팅, 소스, 지침을 한곳에 모아 두세요.",
+    "sortLabel": "프로젝트 정렬",
+    "sortRecentlyUpdated": "최근 업데이트순",
+    "sortRecentlyCreated": "최근 생성순",
+    "sortNameAsc": "이름 A–Z",
+    "noDescription": "아직 설명이 없습니다",
+    "colName": "이름",
+    "colTag": "태그",
+    "colAccess": "액세스",
+    "newProjectCardTitle": "새 프로젝트",
+    "newProjectCardDesc": "주제, 클라이언트 또는 팀을 위한 작업 공간을 시작하세요.",
     "loadingProject": "프로젝트 로딩 중...",
     "backToProjects": "프로젝트 목록으로 돌아가기",
     "team": "팀",

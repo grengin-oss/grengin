@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "トピックやチームごとにチャット、ソース、指示をまとめて管理できます。",
+    "sortLabel": "プロジェクトを並べ替え",
+    "sortRecentlyUpdated": "最近更新した順",
+    "sortRecentlyCreated": "最近作成した順",
+    "sortNameAsc": "名前 A–Z",
+    "noDescription": "説明はまだありません",
+    "colName": "名前",
+    "colTag": "タグ",
+    "colAccess": "アクセス",
+    "newProjectCardTitle": "新規プロジェクト",
+    "newProjectCardDesc": "トピック、クライアント、チームのワークスペースを作成します。",
     "loadingProject": "プロジェクトを読み込み中...",
     "backToProjects": "プロジェクト一覧に戻る",
     "team": "チーム",

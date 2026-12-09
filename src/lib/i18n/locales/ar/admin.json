@@ -356,7 +356,9 @@
           "deleteError": "تعذر حذف مزود SSO",
           "validationFailed": "فشل التحقق من بيانات اعتماد SSO. يرجى التحقق من بيانات الاعتماد والمحاولة مرة أخرى.",
           "updated": "تم تحديث مزود SSO",
-          "updateError": "تعذر تحديث المزود"
+          "updateError": "تعذر تحديث المزود",
+          "proxyEnabled": "يسجّل {name} الدخول الآن عبر وكيل Grengin.",
+          "proxyDisabled": "لم يعد {name} يستخدم وكيل Grengin."
         },
         "form": {
           "clientId": "معرف العميل",
@@ -393,7 +395,8 @@
           "showClientSecret": "إظهار سر العميل",
           "removeDomain": "إزالة النطاق {domain}",
           "moreDomains": "{count} نطاقات إضافية: {domains}",
-          "editDomains": "تعديل النطاقات المسموح بها لـ {name}"
+          "editDomains": "تعديل النطاقات المسموح بها لـ {name}",
+          "toggleProxy": "تبديل وكيل Grengin لـ {name}"
         },
         "selfProvisioning": {
           "label": "التوفير التلقائي",
@@ -426,6 +429,28 @@
         },
         "domains": {
           "placeholder": "اكتب نطاقًا واضغط Enter (مثال: grengin.com)"
+        },
+        "proxy": {
+          "label": "وكيل تسجيل الدخول من Grengin",
+          "cardHint": "اترك Grengin يدير تطبيق OAuth بدلاً من عميلك الخاص.",
+          "hint": "سجّل دخول المستخدمين عبر تطبيق OAuth الخاص بـ Grengin، دون الحاجة إلى إنشاء معرّف عميل أو سر.",
+          "notice": "يسجّل هذا المزود الدخول عبر وكيل Grengin. يدير Grengin عميل OAuth، لذا لا حاجة لإدخال معرّف عميل أو سر هنا.",
+          "replaceWarning": "تفعيل هذا يستبدل معرّف العميل والسر الحاليين. لا يمكن استعادتهما، وسيتعيّن عليك إدخالهما مجددًا للعودة.",
+          "badge": "مُدار بواسطة وكيل Grengin",
+          "tenantManaged": "يسجّل الوكيل دخول مستخدمي Azure عبر نقطة النهاية common من Microsoft. استخدم النطاقات المسموح بها لتقييد من يمكنه تسجيل الدخول.",
+          "confirmOnTitle": "التبديل إلى وكيل Grengin؟",
+          "confirmOnMessage": "سيسجّل {name} الدخول عبر تطبيق OAuth المُدار من Grengin. سيتم استبدال معرّف العميل والسر الحاليين ولا يمكن استعادتهما، وسيتعيّن عليك إدخالهما مجددًا للعودة.",
+          "confirmOnButton": "استخدام وكيل Grengin",
+          "confirmOffTitle": "إيقاف وكيل Grengin؟",
+          "confirmOffMessage": "سيتم تعطيل {name} وإزالة اتصاله المُدار من Grengin. أضف معرّف العميل والسر الخاصين بك لتسجيل الدخول باستخدام تطبيق OAuth الخاص بك.",
+          "confirmOffButton": "إيقاف الوكيل",
+          "errors": {
+            "unreachable": "خدمة تسجيل الدخول من Grengin غير متاحة. أعد المحاولة بعد قليل.",
+            "lastAdmin": "سيؤدي هذا التغيير إلى منع جميع المسؤولين من الدخول. سجّل الدخول عبر مزود آخر أولاً ثم أعد المحاولة.",
+            "notSupported": "وكيل Grengin متاح فقط لـ Google وMicrosoft.",
+            "fieldConflict": "لا يمكن تغيير هذا الحقل أثناء استخدام المزود لوكيل Grengin.",
+            "generic": "تعذّر تغيير إعداد وكيل Grengin. أعد المحاولة."
+          }
         }
       }
     },

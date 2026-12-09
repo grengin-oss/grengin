@@ -1304,28 +1304,124 @@ router.get('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   // `jit_provisioning` flag the API returns (ENGG-525 item 7).
   const field = (value: unknown, editable = true) => ({ editable, value: String(value ?? '') })
   const p = provider as Record<string, unknown>
+  const providerKey = String(p.provider ?? p.provider_type ?? p.type ?? 'google')
+  const onProxy = (p.use_grengin_proxy as boolean | undefined) ?? false
+  const isAzure = providerKey === 'azure'
   res.json({
     id: p.id,
-    provider: field(p.provider_type ?? p.type ?? 'google', false),
+    provider: field(providerKey, false),
     name: field(p.name),
     client_id: field(p.client_id),
     client_secret_preview: field('••••••••', false),
     issuer_url: field(p.issuer_url ?? 'https://accounts.google.com'),
     redirect_url: field(p.redirect_url ?? 'https://chat.example.com/auth/google/callback', false),
+    // Azure carries a tenant. While on the proxy it's Microsoft's `common`
+    // endpoint and the API marks it non-editable (doc 08 / ENGG-556).
+    ...(isAzure
+      ? { tenant_id: field(onProxy ? 'common' : (p.tenant_id ?? ''), !onProxy) }
+      : {}),
     allowed_domains: (p.allowed_domains as string[]) ?? [],
     is_enabled: p.is_enabled ?? true,
     jit_provisioning: (p.jit_provisioning as boolean | undefined) ?? true,
+    use_grengin_proxy: onProxy,
     created_at: p.created_at ?? new Date().toISOString(),
     updated_at: p.updated_at ?? new Date().toISOString(),
   })
 })
+
+// A rich error body in the shape src/lib/api/client.ts parses (ApiError).
+function richError(code: number, description: string, field?: string) {
+  return {
+    detail: {
+      type: 'rich',
+      code,
+      description,
+      solution: '',
+      description_key: '',
+      solution_key: '',
+      params: field ? { field } : {},
+      external_code: null,
+    },
+  }
+}
 
 router.put('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   const idx = ssoProviders.findIndex((p) => p.id === req.params.providerId)
   if (idx === -1) {
     return res.status(404).json({ detail: 'SSO provider not found' })
   }
-  const updated = { ...ssoProviders[idx], ...req.body, updated_at: new Date().toISOString() }
+  const current = ssoProviders[idx] as Record<string, unknown>
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const providerKey = String(current.provider ?? current.provider_type ?? current.type ?? 'google')
+
+  // ---- Grengin SSO proxy mode switch (doc 08 / ENGG-556) ----
+  if (typeof body.use_grengin_proxy === 'boolean') {
+    // Test hooks so the toggle's 409/503 branches can be exercised locally.
+    const domains = (body.allowed_domains as string[] | undefined) ?? (current.allowed_domains as string[] | undefined) ?? []
+    if (domains.includes('fail-503')) {
+      return res.status(503).json(
+        richError(6000, "The Grengin SSO proxy couldn't be verified. Try again shortly."),
+      )
+    }
+    if (domains.includes('fail-409')) {
+      return res.status(409).json(
+        richError(6403, 'This change would leave no administrator able to sign in. Sign in with another provider first.'),
+      )
+    }
+
+    if (body.use_grengin_proxy === true) {
+      if (providerKey !== 'google' && providerKey !== 'azure') {
+        return res.status(400).json(
+          richError(6200, 'The Grengin proxy is only available for Google and Microsoft.'),
+        )
+      }
+      const updated = {
+        ...current,
+        ...body,
+        use_grengin_proxy: true,
+        client_id: 'managed-by-grengin-proxy',
+        is_enabled: body.is_enabled === false ? false : true,
+        redirect_url: `https://chat.example.com/auth/${providerKey}/callback`,
+        ...(providerKey === 'azure' ? { tenant_id: 'common' } : {}),
+        updated_at: new Date().toISOString(),
+      }
+      ssoProviders[idx] = updated
+      return res.json(updated)
+    }
+
+    // Turning the proxy off: can't also enable in the same call.
+    if (body.is_enabled === true) {
+      return res.status(400).json(
+        richError(6307, 'A disabled provider with no client cannot be enabled.', 'client_id'),
+      )
+    }
+    const updated = {
+      ...current,
+      ...body,
+      use_grengin_proxy: false,
+      client_id: '<empty>',
+      is_enabled: false,
+      updated_at: new Date().toISOString(),
+    }
+    ssoProviders[idx] = updated
+    return res.json(updated)
+  }
+
+  // ---- Ordinary update. While on the proxy, the client can't be changed. ----
+  if (current.use_grengin_proxy === true) {
+    const incomingClientId = body.client_id as string | undefined
+    if (
+      typeof incomingClientId === 'string' &&
+      incomingClientId !== current.client_id &&
+      !body.client_secret
+    ) {
+      return res.status(400).json(
+        richError(6307, 'Switching to your own app needs both a client ID and secret.', 'client_secret'),
+      )
+    }
+  }
+
+  const updated = { ...current, ...body, updated_at: new Date().toISOString() }
   ssoProviders[idx] = updated
   res.json(updated)
 })

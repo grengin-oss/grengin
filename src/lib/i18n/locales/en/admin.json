@@ -448,7 +448,9 @@
           "deleteError": "Failed to delete SSO provider",
           "validationFailed": "SSO credentials validation failed. Please check your credentials and try again.",
           "updated": "SSO provider updated",
-          "updateError": "Failed to update provider"
+          "updateError": "Failed to update provider",
+          "proxyEnabled": "{name} now signs in through the Grengin proxy.",
+          "proxyDisabled": "{name} no longer uses the Grengin proxy."
         },
         "form": {
           "clientId": "Client ID",
@@ -485,7 +487,8 @@
           "showClientSecret": "Show client secret",
           "removeDomain": "Remove domain {domain}",
           "moreDomains": "{count} more domains: {domains}",
-          "editDomains": "Edit allowed domains for {name}"
+          "editDomains": "Edit allowed domains for {name}",
+          "toggleProxy": "Toggle the Grengin proxy for {name}"
         },
         "selfProvisioning": {
           "label": "Auto-provisioning",
@@ -518,6 +521,28 @@
         },
         "domains": {
           "placeholder": "Type a domain and press Enter (e.g. grengin.com)"
+        },
+        "proxy": {
+          "label": "Grengin sign-in proxy",
+          "cardHint": "Let Grengin manage the OAuth app instead of your own client.",
+          "hint": "Sign users in through Grengin's own OAuth app, so you don't have to create a client ID or secret.",
+          "notice": "This provider signs in through the Grengin proxy. Grengin manages the OAuth client, so there's no client ID or secret to enter here.",
+          "replaceWarning": "Turning this on replaces your current client ID and secret. They can't be restored — you'd re-enter them to switch back.",
+          "badge": "Managed by Grengin proxy",
+          "tenantManaged": "The proxy signs Azure users in through Microsoft's common endpoint. Use allowed domains to restrict who can sign in.",
+          "confirmOnTitle": "Switch to the Grengin proxy?",
+          "confirmOnMessage": "{name} will sign in through Grengin's managed OAuth app. Its current client ID and secret will be replaced and can't be restored — you'd have to enter them again to switch back.",
+          "confirmOnButton": "Use Grengin proxy",
+          "confirmOffTitle": "Turn off the Grengin proxy?",
+          "confirmOffMessage": "{name} will be disabled and its Grengin-managed connection removed. Add your own client ID and secret to sign in with your own OAuth app.",
+          "confirmOffButton": "Turn off proxy",
+          "errors": {
+            "unreachable": "The Grengin sign-in service isn't reachable. Try again shortly.",
+            "lastAdmin": "This change would lock out every administrator. Sign in with another provider first, then try again.",
+            "notSupported": "The Grengin proxy is only available for Google and Microsoft.",
+            "fieldConflict": "This field can't be changed while the provider is on the Grengin proxy.",
+            "generic": "Couldn't change the Grengin proxy setting. Try again."
+          }
         }
       }
     },

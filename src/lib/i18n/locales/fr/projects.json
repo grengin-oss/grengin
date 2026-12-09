@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "Regroupez discussions, sources et instructions pour chaque sujet ou équipe.",
+    "sortLabel": "Trier les projets",
+    "sortRecentlyUpdated": "Récemment mis à jour",
+    "sortRecentlyCreated": "Récemment créés",
+    "sortNameAsc": "Nom A–Z",
+    "noDescription": "Pas encore de description",
+    "colName": "Nom",
+    "colTag": "Étiquette",
+    "colAccess": "Accès",
+    "newProjectCardTitle": "Nouveau projet",
+    "newProjectCardDesc": "Créez un espace de travail pour un sujet, un client ou une équipe.",
     "loadingProject": "Chargement du projet...",
     "backToProjects": "Retour aux projets",
     "team": "Equipe",
