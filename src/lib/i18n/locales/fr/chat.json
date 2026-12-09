@@ -333,7 +333,27 @@
       "revokeConfirm": "Révoquer ce lien ?",
       "revokeSuccess": "Lien révoqué.",
       "revokeError": "Impossible de révoquer le lien.",
-      "done": "Terminé"
+      "done": "Terminé",
+      "viewer": {
+        "title": "Conversation partagée",
+        "badge": "Partagée avec vous",
+        "untitled": "Conversation sans titre",
+        "readOnly": "Copie en lecture seule d'une conversation partagée avec vous",
+        "loading": "Ouverture de la conversation partagée…",
+        "unavailableTitle": "Ce lien n'est pas disponible",
+        "unavailableBody": "Il a peut-être expiré ou été révoqué, ou il ne vous a pas été partagé. Demandez un nouveau lien à la personne qui l'a partagé.",
+        "errorTitle": "Impossible d'ouvrir cette conversation",
+        "errorBody": "Une erreur s'est produite lors du chargement. Réessayez dans un instant.",
+        "goHome": "Aller aux conversations",
+        "continueLabel": "Continuer dans une nouvelle conversation",
+        "continuing": "Copie…",
+        "continueError": "Impossible de copier cette conversation. Réessayez.",
+        "continueRetry": "La conversation partagée a changé pendant la copie. Réessayez.",
+        "files": "Pièces jointes",
+        "download": "Télécharger",
+        "fileUnavailable": "Ce fichier n'est plus disponible",
+        "downloadError": "Impossible de télécharger le fichier."
+      }
     }
   }
 }

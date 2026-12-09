@@ -114,3 +114,10 @@ export function needsAttention(n: NotificationItem, now?: Date): boolean {
 export function isBudgetAlert(n: NotificationItem): boolean {
   return isBudgetKind(kindOf(n));
 }
+
+/** The share id a `chat.shared` alert points at; the link itself is resolved on click. */
+export function sharedChatId(n: NotificationItem): string | null {
+  if (kindOf(n) !== 'chat.shared') return null;
+  const id = n.payload?.share_id;
+  return typeof id === 'string' && id ? id : null;
+}

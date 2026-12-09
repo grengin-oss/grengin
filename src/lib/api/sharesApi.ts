@@ -109,20 +109,19 @@ export async function revokeChatShare(
  * owner, department, expiry and revocation before returning a URL. Do not cache
  * or log the returned token.
  */
-export async function resolveSharedChatLink(conversationId: string): Promise<SharedChatLink> {
-  return request<SharedChatLink>(
-    `/me/shared-chats/${encodeURIComponent(conversationId)}/link`,
-  );
+export async function resolveSharedChatLink(shareId: string): Promise<SharedChatLink> {
+  return request<SharedChatLink>(`/me/shared-chats/${encodeURIComponent(shareId)}/link`);
 }
 
 /**
  * Fetch the read-only snapshot of a shared chat (active signed-in viewers
- * only). Returns visible user/assistant text, safe attachment metadata and
+ * only). `token` is the last segment of the link (`/share/<token>`), not the
+ * share's id. Returns visible user/assistant text, safe attachment metadata and
  * artifacts — not tool data, system prompts or hidden branches. Missing and
  * denied links are indistinguishable (both 404).
  */
-export async function getSharedChat(shareId: string): Promise<SharedChatView> {
-  return request<SharedChatView>(`/share/${encodeURIComponent(shareId)}`);
+export async function getSharedChat(token: string): Promise<SharedChatView> {
+  return request<SharedChatView>(`/share/${encodeURIComponent(token)}`);
 }
 
 /**
@@ -134,8 +133,8 @@ export async function getSharedChat(shareId: string): Promise<SharedChatView> {
  * Uses a raw `fetch()` (not `request()`) so the binary body is read as a Blob,
  * with the same one-shot 401 refresh the rest of the app uses.
  */
-export async function downloadSharedChatFile(shareId: string, fileId: string): Promise<Blob> {
-  const url = `${API_BASE}/share/${encodeURIComponent(shareId)}/files/${encodeURIComponent(fileId)}`;
+export async function downloadSharedChatFile(token: string, fileId: string): Promise<Blob> {
+  const url = `${API_BASE}/share/${encodeURIComponent(token)}/files/${encodeURIComponent(fileId)}`;
   const buildHeaders = (bearer: string | null): HeadersInit => ({
     Accept: 'application/octet-stream',
     ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
@@ -166,8 +165,8 @@ export async function downloadSharedChatFile(shareId: string, fileId: string): P
  * each successful call creates a new copy. A 409 means the snapshot changed
  * during preparation — retry.
  */
-export async function forkSharedChat(shareId: string): Promise<ForkSharedChatResponse> {
-  return request<ForkSharedChatResponse>(`/share/${encodeURIComponent(shareId)}/fork`, {
+export async function forkSharedChat(token: string): Promise<ForkSharedChatResponse> {
+  return request<ForkSharedChatResponse>(`/share/${encodeURIComponent(token)}/fork`, {
     method: 'POST',
   });
 }

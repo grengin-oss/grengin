@@ -5,12 +5,13 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import { Route } from 'svelte-routing';
-  import { Chat, AlertsPage, Forbidden, NotFound, UserSettings, McpOAuthCallback, ProjectsPage, ProjectDetailPage } from './user-chunk';
+  import { Chat, SharedChatPage, AlertsPage, Forbidden, NotFound, UserSettings, McpOAuthCallback, ProjectsPage, ProjectDetailPage } from './user-chunk';
 </script>
 
 <Route path="/"><Chat /></Route>
 <Route path="/chat"><Chat /></Route>
 <Route path="/chat/:id"><Chat /></Route>
+<Route path="/share/:token" let:params><SharedChatPage token={params.token} /></Route>
 <Route path="/projects"><ProjectsPage /></Route>
 <Route path="/projects/:id" let:params><ProjectDetailPage id={params.id} /></Route>
 <Route path="/alerts"><AlertsPage /></Route>

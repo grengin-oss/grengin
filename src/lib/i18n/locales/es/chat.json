@@ -333,7 +333,27 @@
       "revokeConfirm": "¿Revocar este enlace?",
       "revokeSuccess": "Enlace revocado.",
       "revokeError": "No se pudo revocar el enlace.",
-      "done": "Listo"
+      "done": "Listo",
+      "viewer": {
+        "title": "Chat compartido",
+        "badge": "Compartido contigo",
+        "untitled": "Chat sin título",
+        "readOnly": "Copia de solo lectura de una conversación compartida contigo",
+        "loading": "Abriendo chat compartido…",
+        "unavailableTitle": "Este enlace no está disponible",
+        "unavailableBody": "Puede haber caducado o haberse revocado, o no se compartió contigo. Pide un enlace nuevo a quien lo compartió.",
+        "errorTitle": "No se pudo abrir este chat",
+        "errorBody": "Algo salió mal al cargarlo. Inténtalo de nuevo en un momento.",
+        "goHome": "Ir a los chats",
+        "continueLabel": "Continuar en un chat nuevo",
+        "continuing": "Copiando…",
+        "continueError": "No se pudo copiar este chat. Inténtalo de nuevo.",
+        "continueRetry": "El chat compartido cambió mientras se copiaba. Inténtalo de nuevo.",
+        "files": "Adjuntos",
+        "download": "Descargar",
+        "fileUnavailable": "Este archivo ya no está disponible",
+        "downloadError": "No se pudo descargar el archivo."
+      }
     }
   }
 }
