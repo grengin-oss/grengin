@@ -16,6 +16,9 @@
     "earlier": "それ以前",
     "markAllRead": "すべて既読にする",
     "markAllReadError": "すべてのアラートを既読にできませんでした",
-    "reviewBudget": "予算を確認"
+    "reviewBudget": "予算を確認",
+    "openSharedChat": "チャットを開く",
+    "sharedChatUnavailable": "この共有チャットは利用できなくなりました。",
+    "sharedChatError": "共有チャットを開けませんでした。"
   }
 }

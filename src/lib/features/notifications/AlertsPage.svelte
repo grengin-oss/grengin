@@ -16,7 +16,8 @@ SPDX-License-Identifier: Apache-2.0
   import { toast } from '../../components/Toaster.svelte';
   import LoadingSpinner from '../../admin/components/LoadingSpinner.svelte';
   import AlertIcon from './AlertIcon.svelte';
-  import { isBudgetAlert, isUnread, needsAttention, severityOf } from './alertPresentation.js';
+  import { isBudgetAlert, isUnread, needsAttention, severityOf, sharedChatId } from './alertPresentation.js';
+  import { resolveSharedChatLink } from '../../api/sharesApi';
   import { getNotificationsState, markNotificationReadLocal, fetchNotificationFeed } from './index.js';
   import { permissionsStore } from '../auth/index.js';
   import { PERMISSIONS } from '../auth/permissions.js';
@@ -199,6 +200,29 @@ SPDX-License-Identifier: Apache-2.0
     navigate('/admin/departments');
   }
 
+  let openingShare = $state<string | null>(null);
+
+  // The notification isn't access: the API rechecks it and returns the current link.
+  async function openSharedChat(shareId: string): Promise<void> {
+    if (openingShare) return;
+    openingShare = shareId;
+    try {
+      const { share_url } = await resolveSharedChatLink(shareId);
+      const url = new URL(share_url, window.location.origin);
+      if (url.origin === window.location.origin) {
+        navigate(url.pathname);
+      } else {
+        window.location.assign(url.href);
+      }
+    } catch (e) {
+      toast.error(
+        e instanceof ApiError && e.status === 404 ? $_('alerts.sharedChatUnavailable') : $_('alerts.sharedChatError'),
+      );
+    } finally {
+      openingShare = null;
+    }
+  }
+
   /** When unread row is ≥75% visible for 3s, POST read then disconnect (no local UI updates). */
   function autoReadOnVisible(node: HTMLElement, notificationId: string | null) {
     let id = notificationId;
@@ -311,6 +335,7 @@ SPDX-License-Identifier: Apache-2.0
 {#snippet alertCard(n: NotificationItem, group: 'attention' | 'earlier')}
   {@const unread = isUnread(n)}
   {@const severity = severityOf(n)}
+  {@const shareId = sharedChatId(n)}
   <li>
     <div
       class="alert-card"
@@ -330,6 +355,19 @@ SPDX-License-Identifier: Apache-2.0
         </div>
         {#if n.body}
           <p class="alert-desc">{n.body}</p>
+        {/if}
+        {#if shareId}
+          <button
+            type="button"
+            class="action-link"
+            onclick={() => openSharedChat(shareId)}
+            disabled={openingShare === shareId}
+          >
+            {$_('alerts.openSharedChat')}
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M5 3.5 9 7l-4 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
         {/if}
         {#if isBudgetAlert(n) && canReviewBudget}
           <button type="button" class="action-link" onclick={openBudget}>

@@ -42,10 +42,10 @@ export interface ChatShare {
    * Present only in owner-only responses.
    */
   share_url: string;
-  /** ISO timestamp when the link expires, or null for no expiry. */
-  expires_at: string | null;
-  /** ISO timestamp when the link was revoked, or null while active. */
-  revoked_at: string | null;
+  /** ISO timestamp when the link expires; absent for no expiry. */
+  expires_at?: string | null;
+  /** ISO timestamp when the link was revoked; absent while active. */
+  revoked_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -88,7 +88,7 @@ export interface UpdateShareRequest {
   notify?: boolean;
 }
 
-/** Response of GET /me/shared-chats/{conversation_id}/link. */
+/** Response of GET /me/shared-chats/{share_id}/link, with the share id from a `chat.shared` notification. */
 export interface SharedChatLink {
   share_id: string;
   /** Carries a link token — do NOT log or cache it. */
@@ -99,7 +99,8 @@ export interface SharedChatLink {
 export interface SharedChatArtifact {
   id: string;
   title: string;
-  content: string;
+  /** Absent when the artifact is no longer available. */
+  content?: string;
   content_type: string;
   file_id: string;
 }
@@ -108,9 +109,10 @@ export interface SharedChatArtifact {
 export interface SharedChatFile {
   id: string;
   name: string;
-  size: number;
+  size?: number;
   content_type: string;
-  download_url: string;
+  /** API-relative download path; absent when the file can't be downloaded. */
+  download_url?: string;
 }
 
 /** A single message in a shared snapshot (visible user/assistant text only). */
@@ -119,28 +121,28 @@ export interface SharedChatMessage {
   role: 'user' | 'assistant';
   text: string;
   created_at: string;
-  model_name?: string | null;
-  model_provider?: string | null;
+  model_name: string;
+  model_provider: string;
   files: SharedChatFile[];
   artifacts: SharedChatArtifact[];
 }
 
-/** The read-only snapshot returned by GET /share/{share_id}. */
+/** The read-only snapshot returned by GET /share/{token}. */
 export interface SharedChatView {
   share_id: string;
   access: ShareAccess;
   chat: {
-    title: string;
-    model_name?: string | null;
-    model_provider?: string | null;
+    title?: string;
+    model_name: string;
+    model_provider: string;
     messages: SharedChatMessage[];
   };
   created_at: string;
   updated_at: string;
-  expires_at: string | null;
+  expires_at?: string;
 }
 
-/** Response of POST /share/{share_id}/fork. */
+/** Response of POST /share/{token}/fork. */
 export interface ForkSharedChatResponse {
   conversation_id: string;
 }

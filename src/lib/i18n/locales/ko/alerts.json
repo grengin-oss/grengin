@@ -16,6 +16,9 @@
     "earlier": "이전",
     "markAllRead": "모두 읽음으로 표시",
     "markAllReadError": "모든 알림을 읽음으로 표시할 수 없습니다",
-    "reviewBudget": "예산 검토"
+    "reviewBudget": "예산 검토",
+    "openSharedChat": "채팅 열기",
+    "sharedChatUnavailable": "이 공유된 채팅은 더 이상 사용할 수 없습니다.",
+    "sharedChatError": "공유된 채팅을 열 수 없습니다."
   }
 }

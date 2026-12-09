@@ -16,6 +16,9 @@
     "earlier": "Earlier",
     "markAllRead": "Mark all as read",
     "markAllReadError": "Could not mark all alerts as read",
-    "reviewBudget": "Review Budget"
+    "reviewBudget": "Review Budget",
+    "openSharedChat": "Open chat",
+    "sharedChatUnavailable": "This shared chat is no longer available.",
+    "sharedChatError": "Couldn't open the shared chat."
   }
 }

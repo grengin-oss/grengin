@@ -333,7 +333,27 @@
       "revokeConfirm": "Revoke this link?",
       "revokeSuccess": "Link revoked.",
       "revokeError": "Could not revoke the link.",
-      "done": "Done"
+      "done": "Done",
+      "viewer": {
+        "title": "Shared chat",
+        "badge": "Shared with you",
+        "untitled": "Untitled chat",
+        "readOnly": "Read-only copy of a conversation shared with you",
+        "loading": "Opening shared chat…",
+        "unavailableTitle": "This link isn't available",
+        "unavailableBody": "It may have expired or been revoked, or it wasn't shared with you. Ask the person who shared it for a new link.",
+        "errorTitle": "Couldn't open this chat",
+        "errorBody": "Something went wrong while loading it. Try again in a moment.",
+        "goHome": "Go to chats",
+        "continueLabel": "Continue in a new chat",
+        "continuing": "Copying…",
+        "continueError": "Couldn't copy this chat. Try again.",
+        "continueRetry": "The shared chat changed while copying. Try again.",
+        "files": "Attachments",
+        "download": "Download",
+        "fileUnavailable": "This file is no longer available",
+        "downloadError": "Couldn't download the file."
+      }
     }
   }
 }

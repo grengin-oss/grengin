@@ -333,7 +333,27 @@
       "revokeConfirm": "Revogar este link?",
       "revokeSuccess": "Link revogado.",
       "revokeError": "Não foi possível revogar o link.",
-      "done": "Concluído"
+      "done": "Concluído",
+      "viewer": {
+        "title": "Chat partilhado",
+        "badge": "Partilhado consigo",
+        "untitled": "Chat sem título",
+        "readOnly": "Cópia só de leitura de uma conversa partilhada consigo",
+        "loading": "A abrir o chat partilhado…",
+        "unavailableTitle": "Este link não está disponível",
+        "unavailableBody": "Pode ter expirado ou sido revogado, ou não foi partilhado consigo. Peça um novo link a quem o partilhou.",
+        "errorTitle": "Não foi possível abrir este chat",
+        "errorBody": "Algo correu mal ao carregá-lo. Tente novamente daqui a pouco.",
+        "goHome": "Ir para os chats",
+        "continueLabel": "Continuar num novo chat",
+        "continuing": "A copiar…",
+        "continueError": "Não foi possível copiar este chat. Tente novamente.",
+        "continueRetry": "O chat partilhado mudou durante a cópia. Tente novamente.",
+        "files": "Anexos",
+        "download": "Transferir",
+        "fileUnavailable": "Este ficheiro já não está disponível",
+        "downloadError": "Não foi possível transferir o ficheiro."
+      }
     }
   }
 }
