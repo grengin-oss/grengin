@@ -9,6 +9,24 @@
     "allowed_domains": ["grengin.com"],
     "is_enabled": true,
     "is_default": true,
+    "use_grengin_proxy": false,
+    "jit_provisioning": false,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  },
+  {
+    "id": "sso-002",
+    "provider": "azure",
+    "name": "Microsoft Entra ID",
+    "client_id": "mock-client-id-azure",
+    "issuer_url": "https://login.microsoftonline.com/common/v2.0",
+    "tenant_id": "mock-tenant-id",
+    "scopes": ["openid", "email", "profile"],
+    "allowed_domains": [],
+    "is_enabled": false,
+    "is_default": false,
+    "use_grengin_proxy": false,
+    "jit_provisioning": true,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
   }

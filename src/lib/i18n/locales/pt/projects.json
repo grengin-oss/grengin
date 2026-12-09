@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "Mantenha chats, fontes e instruções juntos para cada tópico ou equipe.",
+    "sortLabel": "Ordenar projetos",
+    "sortRecentlyUpdated": "Atualizados recentemente",
+    "sortRecentlyCreated": "Criados recentemente",
+    "sortNameAsc": "Nome A–Z",
+    "noDescription": "Sem descrição ainda",
+    "colName": "Nome",
+    "colTag": "Etiqueta",
+    "colAccess": "Acesso",
+    "newProjectCardTitle": "Novo projeto",
+    "newProjectCardDesc": "Crie um espaço de trabalho para um tópico, cliente ou equipe.",
     "loadingProject": "Carregando projeto...",
     "backToProjects": "Voltar para Projetos",
     "team": "Equipe",

@@ -31,13 +31,17 @@ export interface ValidateSSOProviderResponse {
 }
 
 export interface UpdateSSOProviderPayload {
-  allowed_domains: string[];
-  client_id: string;
+  // The API treats every update field as optional and applies only what it
+  // receives, so the proxy toggle can send just the field it changes (doc 08).
+  allowed_domains?: string[];
+  client_id?: string;
   client_secret?: string;
-  is_enabled: boolean;
-  jit_provisioning: boolean;
+  is_enabled?: boolean;
+  jit_provisioning?: boolean;
   tenant_id?: string;
   validation_token?: string;
+  /** Turn the Grengin SSO proxy on (`true`) or off (`false`). Added in 1.0.1. */
+  use_grengin_proxy?: boolean;
 }
 
 export async function updateSSOProvider(
@@ -48,6 +52,21 @@ export async function updateSSOProvider(
     method: 'PUT',
     body: JSON.stringify(body),
   });
+}
+
+/**
+ * Switch a provider on or off the Grengin SSO proxy. `extras` carries any
+ * fields that go in the same PUT — `allowed_domains`, `jit_provisioning`, or
+ * `is_enabled: false` to switch modes without enabling sign-in yet. Don't pass
+ * `tenant_id`: the proxy signs Azure users in through Microsoft's `common`
+ * endpoint and the API refuses any other value (doc 08).
+ */
+export async function setGrenginProxy(
+  providerId: string,
+  on: boolean,
+  extras: Omit<UpdateSSOProviderPayload, 'use_grengin_proxy'> = {},
+): Promise<void> {
+  return updateSSOProvider(providerId, { ...extras, use_grengin_proxy: on });
 }
 
 export async function toggleSSOProviderStatus(

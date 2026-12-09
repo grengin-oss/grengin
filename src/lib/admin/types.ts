@@ -41,6 +41,17 @@ export interface SSOProvider {
   tenant_id?: string;
   /** Fixed OIDC scopes the provider is asked for; the API defaults these. */
   scopes?: string[];
+  /**
+   * Whether the provider signs users in through the Grengin SSO proxy (Grengin's
+   * own OAuth app) instead of the customer's own client. Only ever meaningful
+   * for `google` and `azure`. Returned by the list endpoint since API 1.0.1.
+   */
+  use_grengin_proxy: boolean;
+  /**
+   * JIT account creation on first sign-in. Already sent by the list endpoint;
+   * declared here so the card can read it without a cast (doc 08).
+   */
+  jit_provisioning: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -68,6 +79,13 @@ export interface SSOProviderDetails {
    * use `jit_provisioning`. Declared here so reading it back needs no cast.
    */
   jit_provisioning?: boolean;
+  /**
+   * Whether this provider is on the Grengin SSO proxy. Returned by the detail
+   * endpoint since API 1.0.1. While true, `tenant_id.editable` is `false` and
+   * the client ID/secret are managed by Grengin — follow `.editable` for the
+   * tenant field rather than assuming it (doc 08).
+   */
+  use_grengin_proxy: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "اجمع المحادثات والمصادر والتعليمات معًا لكل موضوع أو فريق.",
+    "sortLabel": "فرز المشاريع",
+    "sortRecentlyUpdated": "المحدَّثة مؤخرًا",
+    "sortRecentlyCreated": "المُنشأة مؤخرًا",
+    "sortNameAsc": "الاسم أ–ي",
+    "noDescription": "لا يوجد وصف بعد",
+    "colName": "الاسم",
+    "colTag": "وسم",
+    "colAccess": "الوصول",
+    "newProjectCardTitle": "مشروع جديد",
+    "newProjectCardDesc": "أنشئ مساحة عمل لموضوع أو عميل أو فريق.",
     "loadingProject": "جاري تحميل المشروع...",
     "backToProjects": "العودة إلى المشاريع",
     "team": "فريق",

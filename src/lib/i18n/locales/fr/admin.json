@@ -356,7 +356,9 @@
           "deleteError": "Échec de la suppression du fournisseur SSO",
           "validationFailed": "La validation des identifiants SSO a échoué. Veuillez vérifier vos identifiants et réessayer.",
           "updated": "Fournisseur SSO mis à jour",
-          "updateError": "Échec de la mise à jour du fournisseur"
+          "updateError": "Échec de la mise à jour du fournisseur",
+          "proxyEnabled": "{name} se connecte désormais via le proxy Grengin.",
+          "proxyDisabled": "{name} n'utilise plus le proxy Grengin."
         },
         "form": {
           "clientId": "ID client",
@@ -393,7 +395,8 @@
           "showClientSecret": "Afficher le secret client",
           "removeDomain": "Supprimer le domaine {domain}",
           "moreDomains": "{count} domaines supplémentaires : {domains}",
-          "editDomains": "Modifier les domaines autorisés de {name}"
+          "editDomains": "Modifier les domaines autorisés de {name}",
+          "toggleProxy": "Activer ou désactiver le proxy Grengin pour {name}"
         },
         "selfProvisioning": {
           "label": "Auto-provisionnement",
@@ -426,6 +429,28 @@
         },
         "domains": {
           "placeholder": "Saisissez un domaine et appuyez sur Entrée (ex. grengin.com)"
+        },
+        "proxy": {
+          "label": "Proxy de connexion Grengin",
+          "cardHint": "Laissez Grengin gérer l'application OAuth à la place de votre propre client.",
+          "hint": "Connectez les utilisateurs via l'application OAuth de Grengin, sans avoir à créer d'identifiant client ni de secret.",
+          "notice": "Ce fournisseur se connecte via le proxy Grengin. Grengin gère le client OAuth : aucun identifiant client ni secret n'est à saisir ici.",
+          "replaceWarning": "L'activer remplace votre identifiant client et votre secret actuels. Ils ne peuvent pas être restaurés ; vous devriez les ressaisir pour revenir en arrière.",
+          "badge": "Géré par le proxy Grengin",
+          "tenantManaged": "Le proxy connecte les utilisateurs Azure via le point de terminaison common de Microsoft. Utilisez les domaines autorisés pour limiter qui peut se connecter.",
+          "confirmOnTitle": "Passer au proxy Grengin ?",
+          "confirmOnMessage": "{name} se connectera via l'application OAuth gérée par Grengin. Son identifiant client et son secret actuels seront remplacés et ne pourront pas être restaurés ; vous devriez les ressaisir pour revenir en arrière.",
+          "confirmOnButton": "Utiliser le proxy Grengin",
+          "confirmOffTitle": "Désactiver le proxy Grengin ?",
+          "confirmOffMessage": "{name} sera désactivé et sa connexion gérée par Grengin sera supprimée. Ajoutez votre propre identifiant client et secret pour vous connecter avec votre application OAuth.",
+          "confirmOffButton": "Désactiver le proxy",
+          "errors": {
+            "unreachable": "Le service de connexion Grengin est injoignable. Réessayez dans un instant.",
+            "lastAdmin": "Ce changement exclurait tous les administrateurs. Connectez-vous d'abord avec un autre fournisseur, puis réessayez.",
+            "notSupported": "Le proxy Grengin n'est disponible que pour Google et Microsoft.",
+            "fieldConflict": "Ce champ ne peut pas être modifié tant que le fournisseur utilise le proxy Grengin.",
+            "generic": "Impossible de modifier le paramètre du proxy Grengin. Réessayez."
+          }
         }
       }
     },

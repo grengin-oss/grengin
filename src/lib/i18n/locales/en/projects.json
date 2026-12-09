@@ -1,5 +1,16 @@
 {
   "projects": {
+    "subtitle": "Keep chats, sources and instructions together for each topic or team.",
+    "sortLabel": "Sort projects",
+    "sortRecentlyUpdated": "Recently updated",
+    "sortRecentlyCreated": "Recently created",
+    "sortNameAsc": "Name A–Z",
+    "noDescription": "No description yet",
+    "colName": "Name",
+    "colTag": "Tag",
+    "colAccess": "Access",
+    "newProjectCardTitle": "New project",
+    "newProjectCardDesc": "Start a workspace for a topic, client or team.",
     "loadingProject": "Loading project...",
     "backToProjects": "Back to Projects",
     "team": "Team",

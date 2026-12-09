@@ -32,6 +32,9 @@ SPDX-License-Identifier: Apache-2.0
   let projectToDelete = $state<Project | null>(null);
   let deleting = $state(false);
 
+  // Which row/card's action menu is open (by project id), or null.
+  let activeMenu = $state<string | null>(null);
+
   // Grid / list layout, remembered per browser so the page reopens as left.
   type ProjectsView = "grid" | "list";
   const VIEW_STORAGE_KEY = "grengin:projectsView";
@@ -54,6 +57,28 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  // Sort order, also remembered per browser.
+  type ProjectsSort = "updated" | "created" | "name";
+  const SORT_STORAGE_KEY = "grengin:projectsSort";
+  function readStoredSort(): ProjectsSort {
+    try {
+      const stored = localStorage.getItem(SORT_STORAGE_KEY);
+      if (stored === "created" || stored === "name") return stored;
+      return "updated";
+    } catch {
+      return "updated";
+    }
+  }
+  let sortMode = $state<ProjectsSort>(readStoredSort());
+  function setSort(next: ProjectsSort) {
+    sortMode = next;
+    try {
+      localStorage.setItem(SORT_STORAGE_KEY, next);
+    } catch {
+      /* storage blocked — the choice just won't persist */
+    }
+  }
+
   let filteredProjects = $derived(
     searchQuery.trim()
       ? projects.filter(
@@ -65,6 +90,26 @@ SPDX-License-Identifier: Apache-2.0
         )
       : projects,
   );
+
+  /* A missing / unparseable timestamp sorts last rather than throwing off the
+     order with NaN comparisons. */
+  function timeValue(dateStr: string | null | undefined): number {
+    if (!dateStr) return 0;
+    const t = new Date(dateStr).getTime();
+    return Number.isNaN(t) ? 0 : t;
+  }
+
+  let sortedProjects = $derived.by(() => {
+    const list = [...filteredProjects];
+    if (sortMode === "name") {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    } else if (sortMode === "created") {
+      list.sort((a, b) => timeValue(b.createdAt) - timeValue(a.createdAt));
+    } else {
+      list.sort((a, b) => timeValue(b.updatedAt) - timeValue(a.updatedAt));
+    }
+    return list;
+  });
 
   const categoryEmoji: Record<ProjectCategory, string> = {
     research: "🔍",
@@ -123,6 +168,12 @@ SPDX-License-Identifier: Apache-2.0
     },
   };
 
+  function categoryLabel(category: ProjectCategory): string {
+    return $_(
+      `sidebar.cat${category.charAt(0).toUpperCase() + category.slice(1)}`,
+    );
+  }
+
   async function fetchProjects() {
     loading = true;
     try {
@@ -141,6 +192,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function openEditModal(project: Project) {
+    activeMenu = null;
     editingProject = project;
     showCreateModal = true;
   }
@@ -150,6 +202,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function confirmDelete(project: Project) {
+    activeMenu = null;
     projectToDelete = project;
     showDeleteConfirm = true;
   }
@@ -175,6 +228,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   async function handleShare(project: Project) {
+    activeMenu = null;
     try {
       const { shareUrl } = await shareProject(project.id);
       await navigator.clipboard.writeText(shareUrl);
@@ -188,13 +242,23 @@ SPDX-License-Identifier: Apache-2.0
     navigate(`/projects/${project.id}`);
   }
 
+  function toggleMenu(event: MouseEvent, id: string) {
+    event.stopPropagation();
+    activeMenu = activeMenu === id ? null : id;
+  }
+
+  /* Any click that isn't on an open menu closes it. */
+  function handleWindowClick() {
+    if (activeMenu) activeMenu = null;
+  }
+
   /* A missing or unparseable timestamp renders as an em dash. `new Date()`
      answers "Invalid Date" for both, which is what a user saw whenever a
      field did not reach the UI. */
   function formatDate(dateStr: string | null | undefined): string {
-    if (!dateStr) return "\u2014";
+    if (!dateStr) return "—";
     const parsed = new Date(dateStr);
-    if (Number.isNaN(parsed.getTime())) return "\u2014";
+    if (Number.isNaN(parsed.getTime())) return "—";
     return parsed.toLocaleDateString(undefined, {
       year: "numeric",
       month: "short",
@@ -207,13 +271,161 @@ SPDX-License-Identifier: Apache-2.0
   });
 </script>
 
+<svelte:window onclick={handleWindowClick} />
+
+<!-- The edit / share / delete menu, shared by the grid cards and the list
+     rows so both stay in step. -->
+{#snippet rowMenu(project: Project)}
+  <div class="row-menu">
+    <button
+      class="kebab-btn"
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded={activeMenu === project.id}
+      title={$_("sidebar.projectOptions")}
+      aria-label={$_("sidebar.projectOptions")}
+      onclick={(e) => toggleMenu(e, project.id)}
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="5" r="1.5" />
+        <circle cx="12" cy="12" r="1.5" />
+        <circle cx="12" cy="19" r="1.5" />
+      </svg>
+    </button>
+    {#if activeMenu === project.id}
+      <div
+        class="menu-dropdown"
+        role="menu"
+        tabindex="-1"
+        onclick={(e) => e.stopPropagation()}
+        onkeydown={(e) => e.stopPropagation()}
+      >
+        <button
+          class="menu-item"
+          type="button"
+          role="menuitem"
+          onclick={() => openEditModal(project)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M4 17.25V21h3.75L17.81 10.94l-3.75-3.75L4 17.25z" />
+            <path
+              d="M20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"
+            />
+          </svg>
+          {$_("sidebar.editProject")}
+        </button>
+        <button
+          class="menu-item"
+          type="button"
+          role="menuitem"
+          onclick={() => handleShare(project)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle
+              cx="18"
+              cy="19"
+              r="3"
+            />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          </svg>
+          {$_("sidebar.share")}
+        </button>
+        <button
+          class="menu-item menu-item--danger"
+          type="button"
+          role="menuitem"
+          onclick={() => confirmDelete(project)}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <polyline points="3,6 5,6 21,6" />
+            <path
+              d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
+            />
+          </svg>
+          {$_("sidebar.delete")}
+        </button>
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- The lock / people glyph + label used for the "access" column and the
+     grid card's visibility chip. -->
+{#snippet accessBadge(project: Project)}
+  {#if project.visibility === "team"}
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+    </svg>
+    {$_("projects.team")}
+  {:else}
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+    {$_("projects.private")}
+  {/if}
+{/snippet}
+
 <div class="projects-page">
   <div class="page-header">
-    <div class="header-left">
-      <h1 class="page-title">{$_("sidebar.allProjects")}</h1>
-      {#if projects.length > 0}
-        <span class="project-total">{projects.length}</span>
-      {/if}
+    <div class="header-text">
+      <div class="header-title-row">
+        <h1 class="page-title">{$_("sidebar.allProjects")}</h1>
+        {#if projects.length > 0}
+          <span class="project-total">{projects.length}</span>
+        {/if}
+      </div>
+      <p class="page-subtitle">{$_("projects.subtitle")}</p>
     </div>
     <button class="new-project-btn" type="button" onclick={openCreateModal}>
       <svg
@@ -231,47 +443,73 @@ SPDX-License-Identifier: Apache-2.0
 
   {#if !loading && projects.length > 0}
     <div class="projects-toolbar">
-      {#if projects.length > 3}
-        <div class="search-bar">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            class="search-icon"
-            aria-hidden="true"
+      <div class="search-bar">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          class="search-icon"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.35-4.35" />
+        </svg>
+        <input
+          type="text"
+          class="search-input"
+          placeholder={$_("sidebar.searchPlaceholder")}
+          bind:value={searchQuery}
+        />
+        {#if searchQuery}
+          <button
+            class="clear-search"
+            onclick={() => (searchQuery = "")}
+            aria-label={$_("sidebar.clearSearch")}
           >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-          <input
-            type="text"
-            class="search-input"
-            placeholder={$_("sidebar.searchPlaceholder")}
-            bind:value={searchQuery}
-          />
-          {#if searchQuery}
-            <button
-              class="clear-search"
-              onclick={() => (searchQuery = "")}
-              aria-label={$_("sidebar.clearSearch")}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
-          {/if}
-        </div>
-      {/if}
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        {/if}
+      </div>
+
+      <div class="sort-select">
+        <select
+          class="sort-input"
+          aria-label={$_("projects.sortLabel")}
+          value={sortMode}
+          onchange={(e) =>
+            setSort(e.currentTarget.value as ProjectsSort)}
+        >
+          <option value="updated">{$_("projects.sortRecentlyUpdated")}</option>
+          <option value="created">{$_("projects.sortRecentlyCreated")}</option>
+          <option value="name">{$_("projects.sortNameAsc")}</option>
+        </select>
+        <svg
+          class="sort-chevron"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </div>
 
       <div
         class="view-switcher"
@@ -300,7 +538,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   {/if}
 
-  <div class="projects-grid">
+  <div class="projects-grid" class:is-list={view === "list"}>
     {#if loading}
       <div class="loading-state">
         <div class="loading-spinner"></div>
@@ -360,23 +598,17 @@ SPDX-License-Identifier: Apache-2.0
            one bordered card, a tinted header row, hairline-separated rows. -->
       <div class="projects-table">
         <div class="pt-head" aria-hidden="true">
-          <span class="pt-label">{$_("projects.colProject")}</span>
-          <span class="pt-label pt-col-category"
-            >{$_("projects.colCategory")}</span
-          >
+          <span class="pt-label">{$_("projects.colName")}</span>
+          <span class="pt-label pt-col-tag">{$_("projects.colTag")}</span>
+          <span class="pt-label pt-col-access">{$_("projects.colAccess")}</span>
           <span class="pt-label pt-col-updated"
             >{$_("projects.colUpdated")}</span
           >
           <span class="pt-label pt-col-chats">{$_("projects.tabChats")}</span>
-          <span class="pt-label pt-col-visibility"
-            >{$_("projects.colVisibility")}</span
-          >
-          <span class="pt-label pt-col-actions"
-            >{$_("projects.colActions")}</span
-          >
+          <span class="pt-label pt-col-actions" aria-hidden="true"></span>
         </div>
         <ul class="pt-rows">
-          {#each filteredProjects as project (project.id)}
+          {#each sortedProjects as project (project.id)}
             {@const colors = categoryColors[project.category]}
             <li class="pt-row">
               <button
@@ -389,8 +621,8 @@ SPDX-License-Identifier: Apache-2.0
                     class="card-emoji pt-emoji"
                     style:--emoji-bg={colors?.bg || "var(--btn-tertiary)"}
                     style:--emoji-color={colors?.text || "inherit"}
-                    aria-hidden="true"
-                    >{categoryEmoji[project.category] || "📁"}</span
+                    aria-hidden="true">{categoryEmoji[project.category] ||
+                      "📁"}</span
                   >
                   <span class="pt-text">
                     <span class="pt-name" title={project.name}
@@ -400,23 +632,26 @@ SPDX-License-Identifier: Apache-2.0
                       <span class="pt-desc">{project.description}</span>
                     {:else}
                       <span class="pt-desc pt-desc--empty"
-                        >{$_("sidebar.projectDescriptionPlaceholder") ||
-                          "No description"}</span
+                        >{$_("projects.noDescription")}</span
                       >
                     {/if}
                   </span>
                 </span>
-                <span class="pt-col-category">
+                <span class="pt-col-tag">
                   <span
                     class="card-badge"
                     style:--badge-bg={colors?.bg}
                     style:--badge-text={colors?.text}
                     style:--badge-border={colors?.border}
                   >
-                    {$_(
-                      `sidebar.cat${project.category.charAt(0).toUpperCase() + project.category.slice(1)}`,
-                    )}
+                    {categoryLabel(project.category)}
                   </span>
+                </span>
+                <span
+                  class="pt-cell pt-col-access"
+                  class:pt-team={project.visibility === "team"}
+                >
+                  {@render accessBadge(project)}
                 </span>
                 <span class="pt-cell pt-col-updated"
                   >{formatDate(project.updatedAt)}</span
@@ -437,117 +672,16 @@ SPDX-License-Identifier: Apache-2.0
                   </svg>
                   {project.chatCount ?? 0}
                 </span>
-                <span
-                  class="pt-cell pt-col-visibility"
-                  class:pt-team={project.visibility === "team"}
-                >
-                  {#if project.visibility === "team"}
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      aria-hidden="true"
-                    >
-                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                      <circle cx="9" cy="7" r="4" />
-                    </svg>
-                    {$_("projects.team")}
-                  {:else}
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      aria-hidden="true"
-                    >
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                    {$_("projects.private")}
-                  {/if}
-                </span>
               </button>
               <span class="pt-actions pt-col-actions">
-                <button
-                  class="action-btn"
-                  type="button"
-                  onclick={() => openEditModal(project)}
-                  title={$_("sidebar.editProject")}
-                  aria-label={$_("sidebar.editProject")}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      d="M4 17.25V21h3.75L17.81 10.94l-3.75-3.75L4 17.25z"
-                    />
-                    <path
-                      d="M20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"
-                    />
-                  </svg>
-                </button>
-                <button
-                  class="action-btn"
-                  type="button"
-                  onclick={() => handleShare(project)}
-                  title={$_("sidebar.share")}
-                  aria-label={$_("sidebar.share")}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <circle cx="18" cy="5" r="3" /><circle
-                      cx="6"
-                      cy="12"
-                      r="3"
-                    /><circle cx="18" cy="19" r="3" />
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                  </svg>
-                </button>
-                <button
-                  class="action-btn action-btn--danger"
-                  type="button"
-                  onclick={() => confirmDelete(project)}
-                  title={$_("sidebar.delete")}
-                  aria-label={$_("sidebar.delete")}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <polyline points="3,6 5,6 21,6" />
-                    <path
-                      d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
-                    />
-                  </svg>
-                </button>
+                {@render rowMenu(project)}
               </span>
             </li>
           {/each}
         </ul>
       </div>
     {:else}
-      {#each filteredProjects as project (project.id)}
+      {#each sortedProjects as project (project.id)}
         {@const colors = categoryColors[project.category]}
         <div
           class="project-card"
@@ -555,30 +689,30 @@ SPDX-License-Identifier: Apache-2.0
           style:--cat-text={colors?.text || "var(--gx-org-primary-500)"}
           style:--cat-border={colors?.border || "var(--gx-hair)"}
         >
+          <div class="card-header">
+            <span
+              class="card-emoji"
+              style:--emoji-bg={colors?.bg || "var(--btn-tertiary)"}
+              style:--emoji-color={colors?.text || "inherit"}
+              aria-hidden="true"
+            >
+              {categoryEmoji[project.category] || "📁"}
+            </span>
+            {@render rowMenu(project)}
+          </div>
+
           <button
             class="card-main"
             type="button"
             onclick={() => openProject(project)}
           >
-            <div class="card-header">
-              <span
-                class="card-emoji"
-                style:--emoji-bg={colors?.bg || "var(--btn-tertiary)"}
-                style:--emoji-color={colors?.text || "inherit"}
-                aria-hidden="true"
-              >
-                {categoryEmoji[project.category] || "📁"}
-              </span>
-            </div>
-
             <div class="card-body">
               <h3 class="card-title" title={project.name}>{project.name}</h3>
               {#if project.description}
                 <p class="card-description">{project.description}</p>
               {:else}
                 <p class="card-description card-description--empty">
-                  {$_("sidebar.projectDescriptionPlaceholder") ||
-                    "No description"}
+                  {$_("projects.noDescription")}
                 </p>
               {/if}
             </div>
@@ -590,43 +724,13 @@ SPDX-License-Identifier: Apache-2.0
                 style:--badge-text={colors?.text}
                 style:--badge-border={colors?.border}
               >
-                {$_(
-                  `sidebar.cat${project.category.charAt(0).toUpperCase() + project.category.slice(1)}`,
-                )}
+                {categoryLabel(project.category)}
               </span>
               <span
                 class="card-chip"
                 class:card-chip--team={project.visibility === "team"}
               >
-                {#if project.visibility === "team"}
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                  </svg>
-                  {$_("projects.team")}
-                {:else}
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                  {$_("projects.private")}
-                {/if}
+                {@render accessBadge(project)}
               </span>
             </div>
 
@@ -647,108 +751,48 @@ SPDX-License-Identifier: Apache-2.0
                 </svg>
                 {formatDate(project.updatedAt)}
               </span>
-              <span class="card-footer-end">
-                <span class="card-chats" title={$_("projects.tabChats")}>
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                    />
-                  </svg>
-                  {project.chatCount ?? 0}
-                </span>
+              <span class="card-chats" title={$_("projects.tabChats")}>
                 <svg
-                  class="card-open"
-                  width="14"
-                  height="14"
+                  width="12"
+                  height="12"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
                   stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M5 12h14M13 6l6 6-6 6" />
+                  <path
+                    d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                  />
                 </svg>
+                {$_("sidebar.projectChats", {
+                  values: { count: project.chatCount ?? 0 },
+                })}
               </span>
             </div>
           </button>
-
-          <div class="card-actions-wrapper">
-            <button
-              class="action-btn"
-              onclick={() => openEditModal(project)}
-              title={$_("sidebar.editProject")}
-              aria-label={$_("sidebar.editProject")}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <path d="M4 17.25V21h3.75L17.81 10.94l-3.75-3.75L4 17.25z" />
-                <path
-                  d="M20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"
-                />
-              </svg>
-            </button>
-            <button
-              class="action-btn"
-              onclick={() => handleShare(project)}
-              title={$_("sidebar.share")}
-              aria-label={$_("sidebar.share")}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <circle cx="18" cy="5" r="3" /><circle
-                  cx="6"
-                  cy="12"
-                  r="3"
-                /><circle cx="18" cy="19" r="3" />
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-              </svg>
-            </button>
-            <button
-              class="action-btn action-btn--danger"
-              onclick={() => confirmDelete(project)}
-              title={$_("sidebar.delete")}
-              aria-label={$_("sidebar.delete")}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <polyline points="3,6 5,6 21,6" />
-                <path
-                  d="m19,6v14a2,2 0 0,1 -2,2H7a2,2 0 0,1 -2,-2V6m3,0V4a2,2 0 0,1 2,-2h4a2,2 0 0,1 2,2v2"
-                />
-              </svg>
-            </button>
-          </div>
         </div>
       {/each}
+
+      <!-- The dashed "add" tile closing the grid. -->
+      <button class="new-project-card" type="button" onclick={openCreateModal}>
+        <span class="npc-icon" aria-hidden="true">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </span>
+        <span class="npc-title">{$_("projects.newProjectCardTitle")}</span>
+        <span class="npc-desc">{$_("projects.newProjectCardDesc")}</span>
+      </button>
     {/if}
   </div>
 </div>
@@ -790,12 +834,20 @@ SPDX-License-Identifier: Apache-2.0
 
   .page-header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: var(--space-lg);
     margin-bottom: var(--space-xl);
   }
 
-  .header-left {
+  .header-text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .header-title-row {
     display: flex;
     align-items: center;
     gap: var(--space-md);
@@ -808,6 +860,14 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--text-primary);
     margin: 0;
     letter-spacing: -0.035em;
+  }
+
+  .page-subtitle {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--gx-slate-500);
+    max-width: 640px;
   }
 
   .project-total {
@@ -871,11 +931,10 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  /* Search (when shown) on the left, the grid / list switcher on the right. */
+  /* Search on the left, then the sort dropdown and the grid / list switcher. */
   .projects-toolbar {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
     gap: 12px;
     margin-bottom: var(--space-2xl);
   }
@@ -886,6 +945,50 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .sort-select {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .sort-input {
+    height: 37px;
+    appearance: none;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+    padding: 0 34px 0 14px;
+    border: 1px solid var(--gx-hair-strong);
+    border-radius: 10px;
+    background: var(--gx-card);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 100%;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .sort-input:hover {
+    border-color: color-mix(in oklch, var(--gx-org-primary-500) 35%, var(--gx-hair-strong));
+  }
+
+  .sort-input:focus-visible {
+    outline: none;
+    border-color: var(--gx-org-primary-500);
+    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
+  }
+
+  .sort-chevron {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gx-slate-400);
+    pointer-events: none;
   }
 
   /* Same control as the Control Hub's grid / list switchers (AI Engines). */
@@ -996,8 +1099,27 @@ SPDX-License-Identifier: Apache-2.0
 
   .projects-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-lg);
+  }
+
+  /* Step the column count down as the page narrows, so cards never get too
+     cramped below the four-up desktop layout. */
+  @media (max-width: 1280px) {
+    .projects-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 960px) {
+    .projects-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* The list view is one full-width table, not a column of cards. */
+  .projects-grid.is-list {
+    display: block;
   }
 
   .loading-state {
@@ -1009,6 +1131,17 @@ SPDX-License-Identifier: Apache-2.0
     padding: 6rem 2rem;
     color: var(--text-secondary);
     font-size: 0.875rem;
+  }
+
+  .empty-state {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-md);
+    padding: 5rem 2rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
   }
 
   .loading-spinner {
@@ -1108,9 +1241,8 @@ SPDX-License-Identifier: Apache-2.0
 
   /* ===== ".project-card" (grid view) =====
      Flat --gx-* card: an even hairline border, a 14px corner and a restrained
-     hover (border tint, soft shadow, 1px lift). Tile and actions share the top
-     row; name and description below; category + visibility as tags; date and
-     chat count in the footer. */
+     hover. The tile and action menu share the top row; the name, description,
+     tags, and footer sit below. */
   .project-card {
     position: relative;
     display: flex;
@@ -1118,10 +1250,9 @@ SPDX-License-Identifier: Apache-2.0
     height: 100%;
     border: 1px solid var(--gx-hair);
     border-radius: 14px;
-    /* A soft wash of the category colour across the top of the card. */
-    background: linear-gradient(180deg, var(--cat-bg) 0%, transparent 96px),
-      var(--gx-card);
-    overflow: hidden;
+    background: var(--gx-card);
+    padding: 18px;
+    overflow: visible;
     transition:
       border-color 160ms ease,
       box-shadow 160ms ease,
@@ -1137,15 +1268,49 @@ SPDX-License-Identifier: Apache-2.0
     transform: translateY(-2px);
   }
 
+  /* The top row holds the category tile and the action menu. */
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: 14px;
+  }
+
+  .project-card .card-emoji {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 21px;
+    background: var(--emoji-bg);
+    box-shadow:
+      inset 0 0 0 1px var(--cat-border),
+      0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+
+  .card-emoji {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--emoji-bg);
+    color: var(--emoji-color);
+    font-size: 19px;
+    line-height: 1;
+  }
+
   .card-main {
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
-    height: 100%;
     min-width: 0;
-    padding: 18px;
+    padding: 0;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -1169,42 +1334,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .card-main:focus-visible {
     outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: -2px;
-    border-radius: 14px;
-  }
-
-  /* The top row holds the tile; the actions are laid over its right side. */
-  .card-header {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
-  .project-card .card-emoji {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    font-size: 21px;
-    background: var(--gx-card);
-    box-shadow:
-      inset 0 0 0 1px var(--cat-border),
-      0 1px 2px rgba(15, 23, 42, 0.05);
-  }
-
-  /* The category's colour lives on the tile and the badge — the two places it
-     actually tells you something. */
-  .card-emoji {
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    outline-offset: 4px;
     border-radius: 10px;
-    background: var(--emoji-bg);
-    color: var(--emoji-color);
-    font-size: 19px;
-    line-height: 1;
   }
 
   .card-body {
@@ -1313,50 +1444,21 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-slate-500);
   }
 
-  .card-footer-end {
-    display: inline-flex;
-    align-items: center;
-    gap: 12px;
+  /* ===== The kebab action menu (grid cards + list rows) ===== */
+  .row-menu {
+    position: relative;
+    flex-shrink: 0;
   }
 
-  /* "Open" cue: slides and takes the primary colour on hover. */
-  .card-open {
-    color: var(--gx-slate-400);
-    transition:
-      transform 160ms ease,
-      color 160ms ease;
-  }
-
-  .project-card:hover .card-open,
-  .project-card:focus-within .card-open {
-    color: var(--gx-org-primary-500);
-    transform: translateX(3px);
-  }
-
-  /* Edit / share / delete: always visible, as quiet icons on the top row. */
-  .card-actions-wrapper {
-    position: absolute;
-    top: 24px;
-    inset-inline-end: 16px;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 9px;
-    background: var(--gx-card);
-    box-shadow: inset 0 0 0 1px var(--gx-hair);
-    z-index: 1;
-  }
-
-  .action-btn {
+  .kebab-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: 8px;
     background: transparent;
     color: var(--gx-slate-500);
     cursor: pointer;
@@ -1368,20 +1470,142 @@ SPDX-License-Identifier: Apache-2.0
       color 120ms ease;
   }
 
-  .action-btn:hover {
+  .kebab-btn:hover,
+  .kebab-btn[aria-expanded="true"] {
     transform: none;
     background: var(--gx-ring-soft);
     color: var(--gx-org-ink);
   }
 
-  .action-btn:focus-visible {
+  .kebab-btn:focus-visible {
     outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 1px;
   }
 
-  .action-btn--danger:hover {
-    background: var(--gx-org-danger-bg);
+  .menu-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    inset-inline-end: 0;
+    min-width: 160px;
+    padding: 6px;
+    background: var(--gx-card);
+    border: 1px solid var(--gx-hair-strong);
+    border-radius: 10px;
+    box-shadow:
+      0 4px 12px rgba(15, 23, 42, 0.1),
+      0 1px 3px rgba(15, 23, 42, 0.06);
+    z-index: 20;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--gx-org-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: start;
+    cursor: pointer;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: background-color 120ms ease;
+  }
+
+  .menu-item:hover {
+    transform: none;
+    box-shadow: none;
+    background: var(--gx-ring-soft);
+  }
+
+  .menu-item svg {
+    flex-shrink: 0;
+    color: var(--gx-slate-500);
+  }
+
+  .menu-item--danger {
     color: var(--gx-org-danger);
+  }
+
+  .menu-item--danger svg {
+    color: var(--gx-org-danger);
+  }
+
+  .menu-item--danger:hover {
+    background: var(--gx-org-danger-bg);
+  }
+
+  /* ===== The dashed "New project" tile that closes the grid ===== */
+  .new-project-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 220px;
+    height: 100%;
+    padding: 24px;
+    border: 1.5px dashed var(--gx-hair-strong);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--gx-slate-500);
+    text-align: center;
+    /* The global button style is nowrap, which stops the description wrapping
+       and pushes it past the card edges on wide tiles. */
+    white-space: normal;
+    cursor: pointer;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .new-project-card:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--gx-org-primary-500);
+    background: color-mix(in oklch, var(--gx-org-primary-500) 4%, transparent);
+    color: var(--gx-org-ink);
+  }
+
+  .new-project-card:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+  }
+
+  .npc-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--gx-ring-soft);
+    color: var(--gx-org-primary-500);
+  }
+
+  .npc-title {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.3;
+    color: var(--gx-org-ink);
+  }
+
+  .npc-desc {
+    display: block;
+    max-width: 220px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--gx-slate-500);
   }
 
   /* ===== List view: ".projects-table" =====
@@ -1389,8 +1613,7 @@ SPDX-License-Identifier: Apache-2.0
      ring, a tinted header row, 60px rows split by hairlines. The row's columns
      live on the shared grid template so the header lines up with every row. */
   .projects-table {
-    grid-column: 1 / -1;
-    --pt-cols: minmax(0, 1fr) 128px 132px 72px 104px 104px;
+    --pt-cols: minmax(0, 1fr) 128px 120px 132px 80px 48px;
     border: 1px solid var(--gx-hair-strong);
     border-radius: 12px;
     background: var(--gx-card);
@@ -1542,14 +1765,8 @@ SPDX-License-Identifier: Apache-2.0
   .pt-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 2px;
   }
 
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @keyframes spin {
     to {
       transform: rotate(360deg);
@@ -1572,6 +1789,18 @@ SPDX-License-Identifier: Apache-2.0
       justify-content: center;
     }
 
+    .projects-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .projects-toolbar {
+      flex-wrap: wrap;
+    }
+
+    .search-bar {
+      flex: 1 1 100%;
+    }
+
     /* One card per row: no neighbour to line up with, so drop the reserved
        second description line. */
     .card-description {
@@ -1580,7 +1809,7 @@ SPDX-License-Identifier: Apache-2.0
 
     /* Phones: the table keeps the project and its actions only. */
     .projects-table {
-      --pt-cols: minmax(0, 1fr) auto;
+      --pt-cols: minmax(0, 1fr) 48px;
     }
 
     .pt-head {
@@ -1596,10 +1825,10 @@ SPDX-License-Identifier: Apache-2.0
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .pt-open .pt-col-category,
+    .pt-open .pt-col-tag,
+    .pt-open .pt-col-access,
     .pt-open .pt-col-updated,
-    .pt-open .pt-col-chats,
-    .pt-open .pt-col-visibility {
+    .pt-open .pt-col-chats {
       display: none;
     }
   }

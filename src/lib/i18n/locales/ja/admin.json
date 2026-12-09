@@ -356,7 +356,9 @@
           "deleteError": "SSOプロバイダーの削除に失敗しました",
           "validationFailed": "SSO資格情報の検証に失敗しました。資格情報を確認して再試行してください。",
           "updated": "SSOプロバイダーを更新しました",
-          "updateError": "プロバイダーの更新に失敗しました"
+          "updateError": "プロバイダーの更新に失敗しました",
+          "proxyEnabled": "{name} は Grengin プロキシ経由でサインインするようになりました。",
+          "proxyDisabled": "{name} は Grengin プロキシを使用しなくなりました。"
         },
         "form": {
           "clientId": "クライアントID",
@@ -393,7 +395,8 @@
           "showClientSecret": "クライアントシークレットを表示",
           "removeDomain": "ドメイン {domain} を削除",
           "moreDomains": "他 {count} 件のドメイン: {domains}",
-          "editDomains": "{name} の許可ドメインを編集"
+          "editDomains": "{name} の許可ドメインを編集",
+          "toggleProxy": "{name} の Grengin プロキシを切り替える"
         },
         "selfProvisioning": {
           "label": "自動プロビジョニング",
@@ -426,6 +429,28 @@
         },
         "domains": {
           "placeholder": "ドメインを入力して Enter キーを押してください (例: grengin.com)"
+        },
+        "proxy": {
+          "label": "Grengin サインインプロキシ",
+          "cardHint": "独自のクライアントではなく、Grengin に OAuth アプリを管理させます。",
+          "hint": "Grengin 独自の OAuth アプリ経由でユーザーをサインインさせるため、クライアント ID やシークレットを作成する必要はありません。",
+          "notice": "このプロバイダーは Grengin プロキシ経由でサインインします。OAuth クライアントは Grengin が管理するため、ここでクライアント ID やシークレットを入力する必要はありません。",
+          "replaceWarning": "オンにすると、現在のクライアント ID とシークレットが置き換えられます。復元できないため、元に戻すには再入力が必要です。",
+          "badge": "Grengin プロキシが管理",
+          "tenantManaged": "プロキシは Microsoft の common エンドポイント経由で Azure ユーザーをサインインさせます。サインインできるユーザーを制限するには、許可ドメインを使用してください。",
+          "confirmOnTitle": "Grengin プロキシに切り替えますか？",
+          "confirmOnMessage": "{name} は Grengin が管理する OAuth アプリ経由でサインインします。現在のクライアント ID とシークレットは置き換えられ、復元できません。元に戻すには再入力が必要になります。",
+          "confirmOnButton": "Grengin プロキシを使用",
+          "confirmOffTitle": "Grengin プロキシを無効にしますか？",
+          "confirmOffMessage": "{name} は無効になり、Grengin が管理する接続は削除されます。独自の OAuth アプリでサインインするには、ご自身のクライアント ID とシークレットを追加してください。",
+          "confirmOffButton": "プロキシを無効にする",
+          "errors": {
+            "unreachable": "Grengin サインインサービスに接続できません。しばらくしてからもう一度お試しください。",
+            "lastAdmin": "この変更ではすべての管理者がロックアウトされます。先に別のプロバイダーでサインインしてから、もう一度お試しください。",
+            "notSupported": "Grengin プロキシは Google と Microsoft でのみ利用できます。",
+            "fieldConflict": "プロバイダーが Grengin プロキシを使用している間は、このフィールドを変更できません。",
+            "generic": "Grengin プロキシの設定を変更できませんでした。もう一度お試しください。"
+          }
         }
       }
     },

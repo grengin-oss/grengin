@@ -356,7 +356,9 @@
           "deleteError": "No se pudo eliminar el proveedor SSO",
           "validationFailed": "La validación de credenciales SSO falló. Verifica tus credenciales e intenta de nuevo.",
           "updated": "Proveedor SSO actualizado",
-          "updateError": "No se pudo actualizar el proveedor"
+          "updateError": "No se pudo actualizar el proveedor",
+          "proxyEnabled": "Ahora {name} inicia sesión a través del proxy de Grengin.",
+          "proxyDisabled": "{name} ya no usa el proxy de Grengin."
         },
         "form": {
           "clientId": "ID de cliente",
@@ -393,7 +395,8 @@
           "showClientSecret": "Mostrar secreto de cliente",
           "removeDomain": "Quitar dominio {domain}",
           "moreDomains": "{count} dominios más: {domains}",
-          "editDomains": "Editar dominios permitidos de {name}"
+          "editDomains": "Editar dominios permitidos de {name}",
+          "toggleProxy": "Activar o desactivar el proxy de Grengin para {name}"
         },
         "selfProvisioning": {
           "label": "Aprovisionamiento automático",
@@ -426,6 +429,28 @@
         },
         "domains": {
           "placeholder": "Escribe un dominio y pulsa Intro (p. ej., grengin.com)"
+        },
+        "proxy": {
+          "label": "Proxy de inicio de sesión de Grengin",
+          "cardHint": "Deja que Grengin gestione la aplicación OAuth en lugar de tu propio cliente.",
+          "hint": "Inicia sesión mediante la propia aplicación OAuth de Grengin, sin necesidad de crear un ID de cliente ni un secreto.",
+          "notice": "Este proveedor inicia sesión a través del proxy de Grengin. Grengin gestiona el cliente OAuth, por lo que aquí no hay que introducir ningún ID de cliente ni secreto.",
+          "replaceWarning": "Al activarlo se sustituyen tu ID de cliente y tu secreto actuales. No se pueden restaurar; tendrías que volver a introducirlos para cambiar de nuevo.",
+          "badge": "Gestionado por el proxy de Grengin",
+          "tenantManaged": "El proxy inicia la sesión de los usuarios de Azure a través del endpoint common de Microsoft. Usa los dominios permitidos para restringir quién puede iniciar sesión.",
+          "confirmOnTitle": "¿Cambiar al proxy de Grengin?",
+          "confirmOnMessage": "{name} iniciará sesión mediante la aplicación OAuth gestionada por Grengin. Su ID de cliente y su secreto actuales se sustituirán y no se podrán restaurar; tendrías que volver a introducirlos para cambiar de nuevo.",
+          "confirmOnButton": "Usar el proxy de Grengin",
+          "confirmOffTitle": "¿Desactivar el proxy de Grengin?",
+          "confirmOffMessage": "{name} se desactivará y se eliminará su conexión gestionada por Grengin. Añade tu propio ID de cliente y secreto para iniciar sesión con tu aplicación OAuth.",
+          "confirmOffButton": "Desactivar el proxy",
+          "errors": {
+            "unreachable": "El servicio de inicio de sesión de Grengin no está disponible. Inténtalo de nuevo en unos instantes.",
+            "lastAdmin": "Este cambio dejaría fuera a todos los administradores. Inicia sesión con otro proveedor primero y vuelve a intentarlo.",
+            "notSupported": "El proxy de Grengin solo está disponible para Google y Microsoft.",
+            "fieldConflict": "Este campo no se puede cambiar mientras el proveedor usa el proxy de Grengin.",
+            "generic": "No se pudo cambiar la configuración del proxy de Grengin. Inténtalo de nuevo."
+          }
         }
       }
     },
