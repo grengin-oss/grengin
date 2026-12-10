@@ -2470,7 +2470,7 @@ SPDX-License-Identifier: Apache-2.0
             <div class="chat-bubble-block">
               <svg
                 class="bubble-icon"
-                viewBox="0 0 21.668 21.668"
+                viewBox="-1.17 -1.17 24 24"
                 fill="none"
                 aria-hidden="true"
               >
@@ -3057,10 +3057,15 @@ SPDX-License-Identifier: Apache-2.0
     justify-content: center;
   }
 
+  /* The glyph path overshoots a 0..21.668 box by ~1px on every side, so the
+     viewBox is padded to fit it whole; overflow stays visible as a safeguard
+     against clipping at the edges. */
   .bubble-icon {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     color: #fff;
+    overflow: visible;
+    flex-shrink: 0;
   }
 
   /* Design specifies Sora, not loaded elsewhere in the app; Montserrat is
@@ -3608,8 +3613,8 @@ SPDX-License-Identifier: Apache-2.0
     }
 
     .bubble-icon {
-      width: 21px;
-      height: 21px;
+      width: 20px;
+      height: 20px;
     }
 
     .main-title {
@@ -3669,8 +3674,8 @@ SPDX-License-Identifier: Apache-2.0
     }
 
     .bubble-icon {
-      width: 18px;
-      height: 18px;
+      width: 17px;
+      height: 17px;
     }
 
     .main-title {
