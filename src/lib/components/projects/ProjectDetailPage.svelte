@@ -23,6 +23,7 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../api/projectsApi";
   import CreateProjectModal from "./CreateProjectModal.svelte";
   import AddMemberModal from "./AddMemberModal.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
   import { getChatMcpServers } from "../../api/chatApi";
   import { resolveDefaultModel } from "../../features/chat/modelPreferences";
   import MessageInput from "../../features/chat/components/MessageInput.svelte";
@@ -49,7 +50,7 @@ SPDX-License-Identifier: Apache-2.0
   import { setPageTitle } from "../../utils/pageTitle";
   import { escapeHtml } from "../../utils/html";
 
-  let { id } = $props<{ id: string }>();
+  let { id }: { id: string } = $props();
 
   let project = $state<Project | null>(null);
 
@@ -71,6 +72,10 @@ SPDX-License-Identifier: Apache-2.0
   >("chats");
 
   let instructions = $state("");
+  // The instructions as last PERSISTED (on load, or after a successful save).
+  // The setup checklist reads this, not the live textarea, so typing an unsaved
+  // draft never ticks the "Add instructions" step or the progress bar.
+  let savedInstructions = $state("");
   let savingInstructions = $state(false);
   let instructionsChanged = $state(false);
 
@@ -124,27 +129,17 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  const categoryEmoji: Record<ProjectCategory, string> = {
-    research: "🔍",
-    planning: "📋",
-    code: "{ }",
-    meetings: "📅",
-    onboarding: "💼",
-    brainstorms: "🧠",
-    writing: "✏️",
-    design: "🎨",
-  };
-
+  /* Solid pastel tints matching the Grengin "Projects" mock. */
   const categoryColors: Record<ProjectCategory, { bg: string; text: string }> =
     {
-      research: { bg: "rgba(59, 130, 246, 0.12)", text: "#3b82f6" },
-      planning: { bg: "rgba(249, 115, 22, 0.12)", text: "#f97316" },
-      code: { bg: "rgba(139, 92, 246, 0.12)", text: "#8b5cf6" },
-      meetings: { bg: "rgba(16, 185, 129, 0.12)", text: "#10b981" },
-      onboarding: { bg: "rgba(99, 102, 241, 0.12)", text: "#6366f1" },
-      brainstorms: { bg: "rgba(236, 72, 153, 0.12)", text: "#ec4899" },
-      writing: { bg: "rgba(234, 179, 8, 0.12)", text: "#eab308" },
-      design: { bg: "rgba(6, 182, 212, 0.12)", text: "#06b6d4" },
+      research: { bg: "#e4edfb", text: "#2f5aa6" },
+      planning: { bg: "#fde6d6", text: "#9a4107" },
+      code: { bg: "#ece7fb", text: "#5b3da6" },
+      meetings: { bg: "#d9f1e7", text: "#0f6b45" },
+      onboarding: { bg: "#e6e8fb", text: "#3f43a6" },
+      brainstorms: { bg: "#fce4ef", text: "#a1204f" },
+      writing: { bg: "#fdf1cc", text: "#7a5300" },
+      design: { bg: "#ddf4f8", text: "#0b6477" },
     };
 
   interface McpTool {
@@ -173,8 +168,13 @@ SPDX-License-Identifier: Apache-2.0
   let modelsError = $state<string | null>(null);
   let selectedModel = $state("");
   let selectedProvider = $state("");
-  const webSearchSupported = $derived(findModel(providers, selectedModel, selectedProvider)?.model.supports_web_search !== false);
-  $effect(() => { if (!webSearchSupported) webSearchEnabled = false; });
+  const webSearchSupported = $derived(
+    findModel(providers, selectedModel, selectedProvider)?.model
+      .supports_web_search !== false,
+  );
+  $effect(() => {
+    if (!webSearchSupported) webSearchEnabled = false;
+  });
 
   async function loadModels() {
     loadingModels = true;
@@ -276,6 +276,18 @@ SPDX-License-Identifier: Apache-2.0
     ...sources.filter((s) => s.origin === "artifact"),
     ...dedupedArtifacts,
   ]);
+
+  /* "Set up this project" checklist state for the right-hand rail. The member
+     count includes the owner, so an invite only counts once someone else is on
+     the project. */
+  let hasInstructions = $derived(savedInstructions.trim().length > 0);
+  let hasSources = $derived(
+    uploadedSources.length + allArtifactItems.length > 0,
+  );
+  let hasMembers = $derived(members.length > 1);
+  let setupDone = $derived(
+    (hasInstructions ? 1 : 0) + (hasSources ? 1 : 0) + (hasMembers ? 1 : 0),
+  );
 
   let filteredChats = $derived(
     chats.length
@@ -488,6 +500,7 @@ SPDX-License-Identifier: Apache-2.0
       ]);
       project = proj;
       instructions = proj.instructions || "";
+      savedInstructions = instructions;
       sources = proj.sources || [];
       chats = proj.chats || [];
     } catch {
@@ -501,6 +514,8 @@ SPDX-License-Identifier: Apache-2.0
     savingInstructions = true;
     try {
       await updateProjectInstructions(id, instructions);
+      // Only now that the save succeeded does the checklist count it as done.
+      savedInstructions = instructions;
       toast.success($_("projects.instructionsSaved"));
       instructionsChanged = false;
     } catch {
@@ -703,7 +718,7 @@ SPDX-License-Identifier: Apache-2.0
       <div class="project-info">
         <div class="project-icon-wrapper">
           <div class="project-icon" aria-hidden="true">
-            {categoryEmoji[project.category] || "📁"}
+            <CategoryIcon category={project.category} size={32} />
           </div>
         </div>
         <div class="project-meta">
@@ -758,16 +773,18 @@ SPDX-License-Identifier: Apache-2.0
                 title={$_("sidebar.editProject")}
               >
                 <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
                   fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
+                  aria-hidden="true"
                 >
-                  <path d="M4 17.25V21h3.75L17.81 10.94l-3.75-3.75L4 17.25z" />
                   <path
-                    d="M20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"
+                    d="M2.66797 13.3333L5.33464 12.6667L12.668 5.33334C12.9332 5.06813 13.0822 4.70841 13.0822 4.33334C13.0822 3.95827 12.9332 3.59856 12.668 3.33334C12.4028 3.06813 12.043 2.91913 11.668 2.91913C11.2929 2.91913 10.9332 3.06813 10.668 3.33334L3.33464 10.6667L2.66797 13.3333Z"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke="currentColor"
                   />
                 </svg>
                 {$_("projects.edit")}
@@ -779,17 +796,26 @@ SPDX-License-Identifier: Apache-2.0
                 title={$_("projects.addMembers")}
               >
                 <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
                   fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
+                  aria-hidden="true"
                 >
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                  <circle cx="9" cy="7" r="4" />
-                  <line x1="19" y1="8" x2="19" y2="14" />
-                  <line x1="22" y1="11" x2="16" y2="11" />
+                  <path
+                    d="M8.33464 5.33333C8.33464 6.622 7.28997 7.66667 6.0013 7.66667C4.71264 7.66667 3.66797 6.622 3.66797 5.33333C3.66797 4.04467 4.71264 3 6.0013 3C7.28997 3 8.33464 4.04467 8.33464 5.33333Z"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke="currentColor"
+                  />
+                  <path
+                    d="M1.66797 13.3333C1.66797 12.184 2.12451 11.0818 2.93717 10.2692C3.74983 9.45653 4.85203 8.99998 6.0013 8.99998C7.15057 8.99998 8.25277 9.45653 9.06543 10.2692C9.87809 11.0818 10.3346 12.184 10.3346 13.3333M12.0013 5.33331V9.33331M10.0013 7.33331H14.0013"
+                    stroke-width="1.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke="currentColor"
+                  />
                 </svg>
                 {$_("projects.members")}
               </button>
@@ -804,20 +830,40 @@ SPDX-License-Identifier: Apache-2.0
                   <div class="loading-spinner tiny"></div>
                 {:else}
                   <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 16 16"
                     fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
+                    aria-hidden="true"
                   >
-                    <circle cx="18" cy="5" r="3" /><circle
-                      cx="6"
-                      cy="12"
-                      r="3"
-                    /><circle cx="18" cy="19" r="3" />
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                    <path
+                      d="M14 3.33331C14 4.43788 13.1046 5.33331 12 5.33331C10.8954 5.33331 10 4.43788 10 3.33331C10 2.22874 10.8954 1.33331 12 1.33331C13.1046 1.33331 14 2.22874 14 3.33331Z"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke="currentColor"
+                    />
+                    <path
+                      d="M6 8C6 9.10457 5.10457 10 4 10C2.89543 10 2 9.10457 2 8C2 6.89543 2.89543 6 4 6C5.10457 6 6 6.89543 6 8Z"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke="currentColor"
+                    />
+                    <path
+                      d="M14 12.6667C14 13.7713 13.1046 14.6667 12 14.6667C10.8954 14.6667 10 13.7713 10 12.6667C10 11.5621 10.8954 10.6667 12 10.6667C13.1046 10.6667 14 11.5621 14 12.6667Z"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke="currentColor"
+                    />
+                    <path
+                      d="M5.73438 7.06669L10.2677 4.40002M5.73438 8.93336L10.2677 11.6"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke="currentColor"
+                    />
                   </svg>
                 {/if}
                 {$_("projects.share")}
@@ -827,390 +873,231 @@ SPDX-License-Identifier: Apache-2.0
           {#if project.description}
             <p class="project-desc">{project.description}</p>
           {/if}
-
-          <dl class="project-stats">
-            <div class="stat">
-              <dt>{statLabel($_("projects.metaCreated"))}</dt>
-              <dd>
-                {formatDate(project.createdAt)}
-                <span class="stat-sub">{formatTime(project.createdAt)}</span>
-              </dd>
-            </div>
-            <div class="stat">
-              <dt>{statLabel($_("projects.metaLastActivity"))}</dt>
-              <dd>
-                {formatDate(project.updatedAt)}
-                <span class="stat-sub">{formatTime(project.updatedAt)}</span>
-              </dd>
-            </div>
-            <div class="stat">
-              <dt>{statLabel($_("projects.metaChats"))}</dt>
-              <dd>{chats.length}</dd>
-            </div>
-            <div class="stat">
-              <dt>{statLabel($_("projects.metaSources"))}</dt>
-              <dd>{uploadedSources.length + allArtifactItems.length}</dd>
-            </div>
-            <div class="stat">
-              <dt>{statLabel($_("projects.metaMembers"))}</dt>
-              <dd>{members.length}</dd>
-            </div>
-          </dl>
         </div>
       </div>
+      <dl class="project-stats">
+        <div class="stat">
+          <dt>{statLabel($_("projects.metaCreated"))}</dt>
+          <dd>
+            {formatDate(project.createdAt)}
+            <span class="stat-sub">{formatTime(project.createdAt)}</span>
+          </dd>
+        </div>
+        <div class="stat">
+          <dt>{statLabel($_("projects.metaLastActivity"))}</dt>
+          <dd>
+            {formatDate(project.updatedAt)}
+            <span class="stat-sub">{formatTime(project.updatedAt)}</span>
+          </dd>
+        </div>
+        <div class="stat">
+          <dt>{statLabel($_("projects.metaChats"))}</dt>
+          <dd>{chats.length}</dd>
+        </div>
+        <div class="stat">
+          <dt>{statLabel($_("projects.metaSources"))}</dt>
+          <dd>{uploadedSources.length + allArtifactItems.length}</dd>
+        </div>
+        <div class="stat">
+          <dt>{statLabel($_("projects.metaMembers"))}</dt>
+          <dd>{members.length}</dd>
+        </div>
+      </dl>
     </div>
 
-    <!-- Message Input -->
-    <div class="project-chat-input-wrapper">
-      <MessageInput
-        onSend={(message) => {
-          const mcpParam =
-            selectedMcpServers.length > 0
-              ? `&mcpServers=${encodeURIComponent(selectedMcpServers.join(","))}`
-              : "";
-          navigate(
-            `/?projectId=${id}&message=${encodeURIComponent(message)}&model=${encodeURIComponent(selectedModel)}&provider=${encodeURIComponent(selectedProvider)}&webSearch=${webSearchSupported && webSearchEnabled}${mcpParam}`,
-          );
-        }}
-        placeholder={$_("chat.messageInput.placeholderWithModel", {
-          values: { model: selectedModel },
-        })}
-        {selectedModel}
-        {selectedProvider}
-        {mcpServers}
-        {selectedMcpServers}
-        loadingMcpServers={loadingTools}
-        {webSearchEnabled}
-        onWebSearchToggle={() => { if (webSearchSupported) webSearchEnabled = !webSearchEnabled; }}
-        onMcpToggle={toggleMcpServer}
-        onRemoveModel={handleRemoveModel}
-        onModelSelect={selectModel}
-        {providers}
-        {specialties}
-        {priceTiers}
-        {globalAttachments}
-        {loadingModels}
-        {modelsError}
-      />
-    </div>
+    <!-- Two-column body: composer + tabs on the left, setup rail on the right -->
+    <div class="p-body">
+      <div class="p-left">
+        <!-- Message Input -->
+        <div class="project-chat-input-wrapper">
+          <MessageInput
+            onSend={(message) => {
+              const mcpParam =
+                selectedMcpServers.length > 0
+                  ? `&mcpServers=${encodeURIComponent(selectedMcpServers.join(","))}`
+                  : "";
+              navigate(
+                `/?projectId=${id}&message=${encodeURIComponent(message)}&model=${encodeURIComponent(selectedModel)}&provider=${encodeURIComponent(selectedProvider)}&webSearch=${webSearchSupported && webSearchEnabled}${mcpParam}`,
+              );
+            }}
+            placeholder={$_("chat.messageInput.placeholderWithModel", {
+              values: { model: selectedModel },
+            })}
+            {selectedModel}
+            {selectedProvider}
+            {mcpServers}
+            {selectedMcpServers}
+            loadingMcpServers={loadingTools}
+            {webSearchEnabled}
+            onWebSearchToggle={() => {
+              if (webSearchSupported) webSearchEnabled = !webSearchEnabled;
+            }}
+            onMcpToggle={toggleMcpServer}
+            onRemoveModel={handleRemoveModel}
+            onModelSelect={selectModel}
+            {providers}
+            {specialties}
+            {priceTiers}
+            {globalAttachments}
+            {loadingModels}
+            {modelsError}
+          />
+        </div>
 
-    <!-- Tabs Segmented Control -->
-    <div class="tabs-container">
-      <div class="ptabs" role="tablist" aria-label={project.name}>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "chats"}
-          onclick={() => (activeTab = "chats")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-            />
-          </svg>
-          <span>{$_("projects.tabChats")}</span>
-          {#if chats.length > 0}
-            <span class="badge-count">{chats.length}</span>
-          {/if}
-        </button>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "sources"}
-          onclick={() => (activeTab = "sources")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-            />
-            <polyline points="14 2 14 8 20 8" />
-          </svg>
-          <span>{$_("projects.tabSources")}</span>
-          {#if sources.length + artifacts.length > 0}
-            <span class="badge-count"
-              >{uploadedSources.length + allArtifactItems.length}</span
+        <!-- Tabs Segmented Control -->
+        <div class="tabs-container">
+          <div class="ptabs" role="tablist" aria-label={project.name}>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "chats"}
+              onclick={() => (activeTab = "chats")}
             >
-          {/if}
-        </button>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "tools"}
-          onclick={() => (activeTab = "tools")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-            />
-          </svg>
-          <span>{$_("projects.tabTools")}</span>
-        </button>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "instructions"}
-          onclick={() => (activeTab = "instructions")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-            />
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-          </svg>
-          <span>{$_("projects.tabInstructions")}</span>
-        </button>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "members"}
-          onclick={() => (activeTab = "members")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-          </svg>
-          <span>{$_("projects.tabMembers")}</span>
-          {#if members.length > 0}
-            <span class="badge-count">{members.length}</span>
-          {/if}
-        </button>
-        <button
-          class="ptab"
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "activity"}
-          onclick={() => (activeTab = "activity")}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
-          </svg>
-          <span>{$_("projects.tabActivity")}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Tab Content -->
-    <div class="tab-content">
-      <!-- CHATS TAB -->
-      {#if activeTab === "chats"}
-        <div class="chats-section">
-          {#if chats.length > 3}
-            <div class="search-bar">
               <svg
-                width="16"
-                height="16"
+                width="14"
+                height="14"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="2.5"
-                class="search-icon"
-              >
-                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-              </svg>
-              <input
-                type="text"
-                class="search-input"
-                placeholder={$_("projects.searchProjectChats")}
-                bind:value={searchChats}
-              />
-            </div>
-          {/if}
-
-          {#if chats.length > 0}
-            <div class="chats-header-actions">
-              <button
-                class="new-chat-action-btn"
-                type="button"
-                onclick={startNewChat}
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <line x1="12" y1="5" x2="12" y2="19" /><line
-                    x1="5"
-                    y1="12"
-                    x2="19"
-                    y2="12"
-                  />
-                </svg>
-                {$_("projects.newChat")}
-              </button>
-            </div>
-          {/if}
-
-          {#if filteredChats.length === 0 && chats.length === 0}
-            <div class="glass-empty-card">
-              <svg
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                class="empty-icon"
-                aria-hidden="true"
+                stroke-width="2"
               >
                 <path
                   d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
                 />
               </svg>
-              <h3 class="empty-title">{$_("projects.noChatsYet")}</h3>
-              <p class="empty-description">
-                {$_("projects.noChatsDesc")}
-              </p>
-              <button
-                class="empty-action-btn btn-primary"
-                onclick={startNewChat}
+              <span>{$_("projects.tabChats")}</span>
+              {#if chats.length > 0}
+                <span class="badge-count">{chats.length}</span>
+              {/if}
+            </button>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "sources"}
+              onclick={() => (activeTab = "sources")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <line x1="12" y1="5" x2="12" y2="19" /><line
-                    x1="5"
-                    y1="12"
-                    x2="19"
-                    y2="12"
-                  />
-                </svg>
-                {$_("projects.startChat")}
-              </button>
-            </div>
-          {:else if filteredChats.length === 0}
-            <div class="empty-search-info">
-              <p>{$_("projects.noChatsMatch")}</p>
-            </div>
-          {:else}
-            <div class="chat-list">
-              {#each filteredChats as chat (chat.id)}
-                <div
-                  class="chat-card"
-                  onclick={() => openChat(chat)}
-                  onkeydown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openChat(chat);
-                    }
-                  }}
-                  role="button"
-                  tabindex="0"
-                >
-                  <div class="chat-card-icon" aria-hidden="true">
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    >
-                      <path
-                        d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                      />
-                    </svg>
-                  </div>
-                  <div class="chat-card-body">
-                    <span class="chat-card-title">{chat.title}</span>
-                    <span class="chat-card-preview">{chat.lastMessage}</span>
-                  </div>
-                  <div class="chat-card-meta">
-                    <div class="meta-row">
-                      <span class="chat-card-date"
-                        >{formatDate(chat.updatedAt)}</span
-                      >
-                      <span class="chat-card-time"
-                        >{formatTime(chat.updatedAt)}</span
-                      >
-                    </div>
-                    <span class="chat-card-count pill pill--xs pill--primary"
-                      >{$_("projects.msgCount", {
-                        values: { count: chat.messageCount },
-                      })}</span
-                    >
-                  </div>
-                  <button
-                    class="source-delete-btn"
-                    onclick={(e) => {
-                      e.stopPropagation();
-                      requestRemoveChat(chat);
-                    }}
-                    disabled={removingChatId === chat.id}
-                    title={$_("projects.removeChatTitle")}
-                  >
-                    {#if removingChatId === chat.id}
-                      <div class="loading-spinner tiny"></div>
-                    {:else}
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <path d="M18 6L6 18M6 6l12 12" />
-                      </svg>
-                    {/if}
-                  </button>
+                <path
+                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+                />
+                <polyline points="14 2 14 8 20 8" />
+              </svg>
+              <span>{$_("projects.tabSources")}</span>
+              {#if sources.length + artifacts.length > 0}
+                <span class="badge-count">
+                  {uploadedSources.length + allArtifactItems.length}
+                </span>
+              {/if}
+            </button>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "tools"}
+              onclick={() => (activeTab = "tools")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                />
+              </svg>
+              <span>{$_("projects.tabTools")}</span>
+            </button>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "instructions"}
+              onclick={() => (activeTab = "instructions")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
+                />
+                <path
+                  d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
+                />
+              </svg>
+              <span>{$_("projects.tabInstructions")}</span>
+            </button>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "members"}
+              onclick={() => (activeTab = "members")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+              <span>{$_("projects.tabMembers")}</span>
+              {#if members.length > 0}
+                <span class="badge-count">{members.length}</span>
+              {/if}
+            </button>
+            <button
+              class="ptab"
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "activity"}
+              onclick={() => (activeTab = "activity")}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              <span>{$_("projects.tabActivity")}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content">
+          <!-- CHATS TAB -->
+          {#if activeTab === "chats"}
+            <div class="chats-section">
+              {#if chats.length > 3}
+                <div class="search-bar">
                   <svg
                     width="16"
                     height="16"
@@ -1218,316 +1105,170 @@ SPDX-License-Identifier: Apache-2.0
                     fill="none"
                     stroke="currentColor"
                     stroke-width="2.5"
-                    class="chat-card-arrow"
+                    class="search-icon"
                   >
-                    <path d="M9 18l6-6-6-6" />
+                    <circle cx="11" cy="11" r="8" /><path
+                      d="m21 21-4.35-4.35"
+                    />
                   </svg>
+                  <input
+                    type="text"
+                    class="search-input"
+                    placeholder={$_("projects.searchProjectChats")}
+                    bind:value={searchChats}
+                  />
                 </div>
-              {/each}
-            </div>
-          {/if}
-        </div>
+              {/if}
 
-        <!-- SOURCES TAB -->
-      {:else if activeTab === "sources"}
-        <div class="sources-section">
-          <div
-            class="upload-zone-wrapper"
-            class:drag-over={dragOver}
-            class:uploading
-            ondrop={handleDrop}
-            ondragover={handleDragOver}
-            ondragleave={handleDragLeave}
-            role="button"
-            tabindex="0"
-          >
-            {#if uploading}
-              <div class="loading-spinner small"></div>
-              <span class="uploading-text">{$_("projects.uploadingFiles")}</span
-              >
-            {:else}
-              <div class="upload-icon-container">
-                <svg
-                  width="36"
-                  height="36"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  class="upload-icon"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-              </div>
-              <span class="upload-text">{$_("projects.dragDropFiles")}</span>
-              <span class="upload-hint">{$_("projects.uploadHint")}</span>
-              <label
-                class="browse-btn-label pill pill--primary pill--interactive"
-              >
-                {$_("projects.browseFiles")}
-                <input
-                  type="file"
-                  multiple
-                  hidden
-                  onchange={(e) => handleFileUpload(e.currentTarget.files)}
-                />
-              </label>
-            {/if}
-          </div>
-
-          {#if uploadedSources.length > 0 || allArtifactItems.length > 0}
-            <div class="source-list">
-              {#each uploadedSources as source (source.id)}
-                <div class="source-card">
-                  <div class="source-icon-badge">
-                    <span class="source-icon"
-                      >{getFileIcon(source.fileType)}</span
-                    >
-                  </div>
-                  <div class="source-info">
-                    <span class="source-name">{source.fileName}</span>
-                    <div class="source-meta">
-                      <span class="origin-tag tag uploaded-tag"
-                        >{$_("projects.uploaded")}</span
-                      >
-                      <span class="size-tag tag"
-                        >{formatFileSize(source.fileSize)}</span
-                      >
-                      <span class="bullet">&middot;</span>
-                      <span class="upload-date"
-                        >{$_("projects.uploadedOn", {
-                          values: { date: formatDate(source.uploadedAt) },
-                        })}</span
-                      >
-                    </div>
-                  </div>
+              {#if chats.length > 0}
+                <div class="chats-header-actions">
                   <button
-                    class="source-delete-btn"
-                    onclick={() => requestDeleteSource(source)}
-                    disabled={deletingSourceId === source.id}
-                    title={$_("projects.removeFile")}
+                    class="new-chat-action-btn"
+                    type="button"
+                    onclick={startNewChat}
                   >
-                    {#if deletingSourceId === source.id}
-                      <div class="loading-spinner tiny"></div>
-                    {:else}
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <path d="M18 6L6 18M6 6l12 12" />
-                      </svg>
-                    {/if}
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                    >
+                      <line x1="12" y1="5" x2="12" y2="19" /><line
+                        x1="5"
+                        y1="12"
+                        x2="19"
+                        y2="12"
+                      />
+                    </svg>
+                    {$_("projects.newChat")}
                   </button>
                 </div>
-              {/each}
+              {/if}
 
-              {#each allArtifactItems as artifact (artifact.id)}
-                <div class="source-card">
-                  <div class="source-icon-badge">
-                    <span class="source-icon"
-                      >{getFileIcon(artifact.fileType)}</span
-                    >
-                  </div>
-                  <div class="source-info">
-                    <span class="source-name">{artifact.fileName}</span>
-                    <div class="source-meta">
-                      <span class="origin-tag tag artifact-tag"
-                        >{$_("projects.artifact")}</span
-                      >
-                      <span class="size-tag tag"
-                        >{formatFileSize(artifact.fileSize)}</span
-                      >
-                      <span class="bullet">&middot;</span>
-                      <span class="upload-date"
-                        >{$_("projects.contributedOn", {
-                          values: { date: formatDate(artifact.uploadedAt) },
-                        })}</span
-                      >
-                    </div>
-                  </div>
-                  <button
-                    class="source-delete-btn"
-                    onclick={() =>
-                      requestDeleteSource({
-                        id: artifact.id,
-                        projectId: artifact.projectId,
-                        fileName: artifact.fileName,
-                        fileType: artifact.fileType,
-                        fileSize: artifact.fileSize,
-                        origin: "artifact" as const,
-                        uploadedAt: artifact.uploadedAt,
-                      })}
-                    disabled={deletingSourceId === artifact.id}
-                    title={$_("projects.removeArtifact")}
+              {#if filteredChats.length === 0 && chats.length === 0}
+                <div class="glass-empty-card">
+                  <svg
+                    width="48"
+                    height="48"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    class="empty-icon"
+                    aria-hidden="true"
                   >
-                    {#if deletingSourceId === artifact.id}
-                      <div class="loading-spinner tiny"></div>
-                    {:else}
-                      <svg
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                      >
-                        <path d="M18 6L6 18M6 6l12 12" />
-                      </svg>
-                    {/if}
+                    <path
+                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                    />
+                  </svg>
+                  <h3 class="empty-title">{$_("projects.noChatsYet")}</h3>
+                  <p class="empty-description">
+                    {$_("projects.noChatsDesc")}
+                  </p>
+                  <button
+                    class="empty-action-btn btn-primary"
+                    onclick={startNewChat}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                    >
+                      <line x1="12" y1="5" x2="12" y2="19" /><line
+                        x1="5"
+                        y1="12"
+                        x2="19"
+                        y2="12"
+                      />
+                    </svg>
+                    {$_("projects.startChat")}
                   </button>
                 </div>
-              {/each}
-            </div>
-          {:else}
-            <div class="empty-sources-info">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path
-                  d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-                />
-                <polyline points="14 2 14 8 20 8" />
-              </svg>
-              <p>
-                {$_("projects.emptySourcesDesc")}
-              </p>
-            </div>
-          {/if}
-        </div>
-
-        <!-- TOOLS TAB -->
-      {:else if activeTab === "tools"}
-        <div class="tools-section">
-          <div class="tools-desc-wrapper">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              class="info-icon"
-            >
-              <circle cx="12" cy="12" r="10" /><line
-                x1="12"
-                y1="16"
-                x2="12"
-                y2="12"
-              /><line x1="12" y1="8" x2="12.01" y2="8" />
-            </svg>
-            <span>{$_("projects.mcpDesc")}</span>
-          </div>
-
-          {#if loadingTools}
-            <div class="loading-state compact">
-              <div class="loading-spinner small"></div>
-              <span>{$_("projects.loadingTools")}</span>
-            </div>
-          {:else if mcpServers.length === 0}
-            <div class="glass-empty-card">
-              <svg
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                class="empty-icon"
-              >
-                <path
-                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-                />
-              </svg>
-              <h3 class="empty-title">{$_("projects.noMcpServers")}</h3>
-              <p class="empty-description">
-                {$_("projects.noMcpServersDesc")}
-              </p>
-            </div>
-          {:else}
-            <div class="server-list">
-              {#each mcpServers as server, i (server.id)}
-                <div class="server-card" class:enabled={server.enabled}>
-                  <div class="server-header">
-                    <button
-                      class="server-main"
-                      onclick={() => toggleExpand(server.id)}
+              {:else if filteredChats.length === 0}
+                <div class="empty-search-info">
+                  <p>{$_("projects.noChatsMatch")}</p>
+                </div>
+              {:else}
+                <div class="chat-list">
+                  {#each filteredChats as chat (chat.id)}
+                    <div
+                      class="chat-card"
+                      onclick={() => openChat(chat)}
+                      onkeydown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          openChat(chat);
+                        }
+                      }}
+                      role="button"
+                      tabindex="0"
                     >
-                      {#if server.icon}
-                        <img src={server.icon} alt="" class="server-icon-img" />
-                      {:else}
-                        <div
-                          class="server-icon-fallback"
-                          class:connected={server.connected}
+                      <div class="chat-card-icon" aria-hidden="true">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
                         >
+                          <path
+                            d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                          />
+                        </svg>
+                      </div>
+                      <div class="chat-card-body">
+                        <span class="chat-card-title">{chat.title}</span>
+                        <span class="chat-card-preview">
+                          {chat.lastMessage}
+                        </span>
+                      </div>
+                      <div class="chat-card-meta">
+                        <div class="meta-row">
+                          <span class="chat-card-date">
+                            {formatDate(chat.updatedAt)}
+                          </span>
+                          <span class="chat-card-time">
+                            {formatTime(chat.updatedAt)}
+                          </span>
+                        </div>
+                        <span
+                          class="chat-card-count pill pill--xs pill--primary"
+                        >
+                          {$_("projects.msgCount", {
+                            values: { count: chat.messageCount },
+                          })}
+                        </span>
+                      </div>
+                      <button
+                        class="source-delete-btn"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          requestRemoveChat(chat);
+                        }}
+                        disabled={removingChatId === chat.id}
+                        title={$_("projects.removeChatTitle")}
+                      >
+                        {#if removingChatId === chat.id}
+                          <div class="loading-spinner tiny"></div>
+                        {:else}
                           <svg
-                            width="18"
-                            height="18"
+                            width="14"
+                            height="14"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
-                            stroke-width="2"
+                            stroke-width="2.5"
                           >
-                            <rect
-                              x="2"
-                              y="2"
-                              width="20"
-                              height="8"
-                              rx="2"
-                              ry="2"
-                            /><rect
-                              x="2"
-                              y="14"
-                              width="20"
-                              height="8"
-                              rx="2"
-                              ry="2"
-                            />
-                            <line x1="6" y1="6" x2="6.01" y2="6" /><line
-                              x1="6"
-                              y1="18"
-                              x2="6.01"
-                              y2="18"
-                            />
+                            <path d="M18 6L6 18M6 6l12 12" />
                           </svg>
-                        </div>
-                      {/if}
-                      <div class="server-info">
-                        <span class="server-name">{server.name}</span>
-                        <div class="server-meta">
-                          <span
-                            class="status-dot"
-                            class:connected={server.connected}
-                          ></span>
-                          <span class="status-text"
-                            >{server.connected
-                              ? $_("projects.connected")
-                              : $_("projects.disconnected")}</span
-                          >
-                          {#if server.tools.length > 0}
-                            <span class="bullet">&middot;</span>
-                            <span class="tools-count"
-                              >{$_("projects.toolCount", {
-                                values: { count: server.tools.length },
-                              })}</span
-                            >
-                          {/if}
-                          <span class="bullet">&middot;</span>
-                          <span class="transport-tag tag"
-                            >{server.transport_type}</span
-                          >
-                        </div>
-                      </div>
+                        {/if}
+                      </button>
                       <svg
                         width="16"
                         height="16"
@@ -1535,209 +1276,433 @@ SPDX-License-Identifier: Apache-2.0
                         fill="none"
                         stroke="currentColor"
                         stroke-width="2.5"
-                        class="expand-icon"
-                        class:expanded={expandedServerId === server.id}
+                        class="chat-card-arrow"
                       >
-                        <path d="M6 9l6 6 6-6" />
+                        <path d="M9 18l6-6-6-6" />
                       </svg>
-                    </button>
-                    <div class="server-toggle">
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <!-- SOURCES TAB -->
+          {:else if activeTab === "sources"}
+            <div class="sources-section">
+              <div
+                class="upload-zone-wrapper"
+                class:drag-over={dragOver}
+                class:uploading
+                ondrop={handleDrop}
+                ondragover={handleDragOver}
+                ondragleave={handleDragLeave}
+                role="button"
+                tabindex="0"
+              >
+                {#if uploading}
+                  <div class="loading-spinner small"></div>
+                  <span class="uploading-text">
+                    {$_("projects.uploadingFiles")}
+                  </span>
+                {:else}
+                  <div class="upload-icon-container">
+                    <svg
+                      width="36"
+                      height="36"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      class="upload-icon"
+                    >
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                  </div>
+                  <span class="upload-text">
+                    {$_("projects.dragDropFiles")}
+                  </span>
+                  <span class="upload-hint">{$_("projects.uploadHint")}</span>
+                  <label
+                    class="browse-btn-label pill pill--primary pill--interactive"
+                  >
+                    {$_("projects.browseFiles")}
+                    <input
+                      type="file"
+                      multiple
+                      hidden
+                      onchange={(e) => handleFileUpload(e.currentTarget.files)}
+                    />
+                  </label>
+                {/if}
+              </div>
+
+              {#if uploadedSources.length > 0 || allArtifactItems.length > 0}
+                <div class="source-list">
+                  {#each uploadedSources as source (source.id)}
+                    <div class="source-card">
+                      <div class="source-icon-badge">
+                        <span class="source-icon">
+                          {getFileIcon(source.fileType)}
+                        </span>
+                      </div>
+                      <div class="source-info">
+                        <span class="source-name">{source.fileName}</span>
+                        <div class="source-meta">
+                          <span class="origin-tag tag uploaded-tag">
+                            {$_("projects.uploaded")}
+                          </span>
+                          <span class="size-tag tag">
+                            {formatFileSize(source.fileSize)}
+                          </span>
+                          <span class="bullet">&middot;</span>
+                          <span class="upload-date">
+                            {$_("projects.uploadedOn", {
+                              values: { date: formatDate(source.uploadedAt) },
+                            })}
+                          </span>
+                        </div>
+                      </div>
                       <button
-                        class="toggle-btn"
-                        onclick={() => toggleServer(i)}
-                        disabled={togglingServerId === server.id}
-                        title={server.enabled
-                          ? $_("projects.disableServer")
-                          : $_("projects.enableServer")}
+                        class="source-delete-btn"
+                        onclick={() => requestDeleteSource(source)}
+                        disabled={deletingSourceId === source.id}
+                        title={$_("projects.removeFile")}
                       >
-                        {#if togglingServerId === server.id}
+                        {#if deletingSourceId === source.id}
                           <div class="loading-spinner tiny"></div>
                         {:else}
-                          <div class="toggle-track" class:on={server.enabled}>
-                            <div class="toggle-thumb"></div>
-                          </div>
-                        {/if}
-                      </button>
-                    </div>
-                  </div>
-
-                  {#if server.description}
-                    <p class="server-desc">{server.description}</p>
-                  {/if}
-
-                  {#if expandedServerId === server.id && server.tools.length > 0}
-                    <div class="tools-list">
-                      {#each server.tools as tool}
-                        <div class="tool-item">
                           <svg
                             width="14"
                             height="14"
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
-                            stroke-width="2"
-                            class="tool-item-icon"
+                            stroke-width="2.5"
                           >
-                            <path
-                              d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
-                            />
+                            <path d="M18 6L6 18M6 6l12 12" />
                           </svg>
-                          <div class="tool-item-info">
-                            <span class="tool-item-name">{tool.name}</span>
-                            {#if tool.description}
-                              <span class="tool-item-desc"
-                                >{tool.description}</span
-                              >
-                            {/if}
-                          </div>
-                        </div>
-                      {/each}
+                        {/if}
+                      </button>
                     </div>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </div>
+                  {/each}
 
-        <!-- INSTRUCTIONS TAB -->
-      {:else if activeTab === "instructions"}
-        <div class="instructions-section">
-          <div class="instructions-card">
-            <p class="instructions-info-text">
-              {$_("projects.instructionsInfo")}
-            </p>
-            <div class="editor-wrapper">
-              <textarea
-                class="instructions-editor-textarea"
-                placeholder={$_("projects.instructionsPlaceholder")}
-                bind:value={instructions}
-                oninput={handleInstructionsInput}
-                rows="11"
-              ></textarea>
-            </div>
-            <div class="instructions-action-footer">
-              <span
-                class="char-count-badge tag"
-                class:warn={instructions.length > 4500}
-              >
-                {$_("projects.charCount", {
-                  values: { count: instructions.length, max: 5000 },
-                })}
-              </span>
-              <button
-                class="save-instructions-btn btn-primary"
-                onclick={saveInstructions}
-                disabled={!instructionsChanged ||
-                  savingInstructions ||
-                  instructions.length > 5000}
-              >
-                {#if savingInstructions}
-                  <div class="loading-spinner tiny"></div>
-                  <span>{$_("projects.saving")}</span>
-                {:else}
+                  {#each allArtifactItems as artifact (artifact.id)}
+                    <div class="source-card">
+                      <div class="source-icon-badge">
+                        <span class="source-icon">
+                          {getFileIcon(artifact.fileType)}
+                        </span>
+                      </div>
+                      <div class="source-info">
+                        <span class="source-name">{artifact.fileName}</span>
+                        <div class="source-meta">
+                          <span class="origin-tag tag artifact-tag">
+                            {$_("projects.artifact")}
+                          </span>
+                          <span class="size-tag tag">
+                            {formatFileSize(artifact.fileSize)}
+                          </span>
+                          <span class="bullet">&middot;</span>
+                          <span class="upload-date">
+                            {$_("projects.contributedOn", {
+                              values: { date: formatDate(artifact.uploadedAt) },
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        class="source-delete-btn"
+                        onclick={() =>
+                          requestDeleteSource({
+                            id: artifact.id,
+                            projectId: artifact.projectId,
+                            fileName: artifact.fileName,
+                            fileType: artifact.fileType,
+                            fileSize: artifact.fileSize,
+                            origin: "artifact" as const,
+                            uploadedAt: artifact.uploadedAt,
+                          })}
+                        disabled={deletingSourceId === artifact.id}
+                        title={$_("projects.removeArtifact")}
+                      >
+                        {#if deletingSourceId === artifact.id}
+                          <div class="loading-spinner tiny"></div>
+                        {:else}
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                          >
+                            <path d="M18 6L6 18M6 6l12 12" />
+                          </svg>
+                        {/if}
+                      </button>
+                    </div>
+                  {/each}
+                </div>
+              {:else}
+                <div class="empty-sources-info">
                   <svg
-                    width="14"
-                    height="14"
+                    width="24"
+                    height="24"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="2.5"
+                    stroke-width="1.8"
                   >
                     <path
-                      d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
+                      d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
                     />
-                    <polyline points="17 21 17 13 7 13 7 21" />
-                    <polyline points="7 3 7 8 15 8" />
+                    <polyline points="14 2 14 8 20 8" />
                   </svg>
-                  <span>{$_("projects.saveInstructions")}</span>
-                {/if}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- MEMBERS TAB -->
-      {:else if activeTab === "members"}
-        <div class="members-section">
-          <!-- Add member search -->
-          <div class="member-search-wrapper">
-            <div class="member-search-header">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                class="info-icon"
-              >
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <line x1="19" y1="8" x2="19" y2="14" />
-                <line x1="22" y1="11" x2="16" y2="11" />
-              </svg>
-              <span>{$_("projects.searchAddMembers")}</span>
-            </div>
-            <div class="member-search-bar">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                class="search-icon"
-              >
-                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-              </svg>
-              <input
-                type="text"
-                class="search-input"
-                placeholder={$_("projects.searchByNameEmail")}
-                bind:value={memberSearchQuery}
-                oninput={handleMemberSearchInput}
-                autocomplete="off"
-              />
+                  <p>
+                    {$_("projects.emptySourcesDesc")}
+                  </p>
+                </div>
+              {/if}
             </div>
 
-            {#if searchingMembers}
-              <div class="member-search-status">{$_("projects.searching")}</div>
-            {:else if memberSearchQuery.trim() && memberSearchResults.length === 0}
-              <div class="member-search-status">
-                {$_("projects.noMatchingUsers")}
+            <!-- TOOLS TAB -->
+          {:else if activeTab === "tools"}
+            <div class="tools-section">
+              <div class="tools-desc-wrapper">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  class="info-icon"
+                >
+                  <circle cx="12" cy="12" r="10" /><line
+                    x1="12"
+                    y1="16"
+                    x2="12"
+                    y2="12"
+                  /><line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                <span>{$_("projects.mcpDesc")}</span>
               </div>
-            {:else if memberSearchResults.length > 0}
-              <div class="member-search-results">
-                {#each memberSearchResults as user (user.id)}
-                  <div class="member-search-result-row">
-                    <div class="member-avatar-sm">
-                      {#if user.picture}
-                        <img src={user.picture} alt="" class="avatar-img" />
-                      {:else}
-                        <span class="avatar-initials"
-                          >{(user.name || user.email)
-                            .charAt(0)
-                            .toUpperCase()}</span
+
+              {#if loadingTools}
+                <div class="loading-state compact">
+                  <div class="loading-spinner small"></div>
+                  <span>{$_("projects.loadingTools")}</span>
+                </div>
+              {:else if mcpServers.length === 0}
+                <div class="glass-empty-card">
+                  <svg
+                    width="48"
+                    height="48"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    class="empty-icon"
+                  >
+                    <path
+                      d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                    />
+                  </svg>
+                  <h3 class="empty-title">{$_("projects.noMcpServers")}</h3>
+                  <p class="empty-description">
+                    {$_("projects.noMcpServersDesc")}
+                  </p>
+                </div>
+              {:else}
+                <div class="server-list">
+                  {#each mcpServers as server, i (server.id)}
+                    <div class="server-card" class:enabled={server.enabled}>
+                      <div class="server-header">
+                        <button
+                          class="server-main"
+                          onclick={() => toggleExpand(server.id)}
                         >
+                          {#if server.icon}
+                            <img
+                              src={server.icon}
+                              alt=""
+                              class="server-icon-img"
+                            />
+                          {:else}
+                            <div
+                              class="server-icon-fallback"
+                              class:connected={server.connected}
+                            >
+                              <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <rect
+                                  x="2"
+                                  y="2"
+                                  width="20"
+                                  height="8"
+                                  rx="2"
+                                  ry="2"
+                                /><rect
+                                  x="2"
+                                  y="14"
+                                  width="20"
+                                  height="8"
+                                  rx="2"
+                                  ry="2"
+                                />
+                                <line x1="6" y1="6" x2="6.01" y2="6" /><line
+                                  x1="6"
+                                  y1="18"
+                                  x2="6.01"
+                                  y2="18"
+                                />
+                              </svg>
+                            </div>
+                          {/if}
+                          <div class="server-info">
+                            <span class="server-name">{server.name}</span>
+                            <div class="server-meta">
+                              <span
+                                class="status-dot"
+                                class:connected={server.connected}
+                              ></span>
+                              <span class="status-text">
+                                {server.connected
+                                  ? $_("projects.connected")
+                                  : $_("projects.disconnected")}
+                              </span>
+                              {#if server.tools.length > 0}
+                                <span class="bullet">&middot;</span>
+                                <span class="tools-count">
+                                  {$_("projects.toolCount", {
+                                    values: { count: server.tools.length },
+                                  })}
+                                </span>
+                              {/if}
+                              <span class="bullet">&middot;</span>
+                              <span class="transport-tag tag">
+                                {server.transport_type}
+                              </span>
+                            </div>
+                          </div>
+                          <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                            class="expand-icon"
+                            class:expanded={expandedServerId === server.id}
+                          >
+                            <path d="M6 9l6 6 6-6" />
+                          </svg>
+                        </button>
+                        <div class="server-toggle">
+                          <button
+                            class="toggle-btn"
+                            onclick={() => toggleServer(i)}
+                            disabled={togglingServerId === server.id}
+                            title={server.enabled
+                              ? $_("projects.disableServer")
+                              : $_("projects.enableServer")}
+                          >
+                            {#if togglingServerId === server.id}
+                              <div class="loading-spinner tiny"></div>
+                            {:else}
+                              <div
+                                class="toggle-track"
+                                class:on={server.enabled}
+                              >
+                                <div class="toggle-thumb"></div>
+                              </div>
+                            {/if}
+                          </button>
+                        </div>
+                      </div>
+
+                      {#if server.description}
+                        <p class="server-desc">{server.description}</p>
+                      {/if}
+
+                      {#if expandedServerId === server.id && server.tools.length > 0}
+                        <div class="tools-list">
+                          {#each server.tools as tool}
+                            <div class="tool-item">
+                              <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                class="tool-item-icon"
+                              >
+                                <path
+                                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"
+                                />
+                              </svg>
+                              <div class="tool-item-info">
+                                <span class="tool-item-name">{tool.name}</span>
+                                {#if tool.description}
+                                  <span class="tool-item-desc">
+                                    {tool.description}
+                                  </span>
+                                {/if}
+                              </div>
+                            </div>
+                          {/each}
+                        </div>
                       {/if}
                     </div>
-                    <div class="member-result-info">
-                      <span class="member-result-name"
-                        >{user.name || user.email}</span
-                      >
-                      {#if user.name}
-                        <span class="member-result-email">{user.email}</span>
-                      {/if}
-                    </div>
-                    <button
-                      class="member-add-btn"
-                      onclick={() => {
-                        showMembersModal = true;
-                        memberSearchQuery = "";
-                        memberSearchResults = [];
-                      }}
-                    >
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <!-- INSTRUCTIONS TAB -->
+          {:else if activeTab === "instructions"}
+            <div class="instructions-section">
+              <div class="instructions-card">
+                <p class="instructions-info-text">
+                  {$_("projects.instructionsInfo")}
+                </p>
+                <div class="editor-wrapper">
+                  <textarea
+                    class="instructions-editor-textarea"
+                    placeholder={$_("projects.instructionsPlaceholder")}
+                    bind:value={instructions}
+                    oninput={handleInstructionsInput}
+                    rows="11"></textarea>
+                </div>
+                <div class="instructions-action-footer">
+                  <span
+                    class="char-count-badge tag"
+                    class:warn={instructions.length > 4500}
+                  >
+                    {$_("projects.charCount", {
+                      values: { count: instructions.length, max: 5000 },
+                    })}
+                  </span>
+                  <button
+                    class="save-instructions-btn btn-primary"
+                    onclick={saveInstructions}
+                    disabled={!instructionsChanged ||
+                      savingInstructions ||
+                      instructions.length > 5000}
+                  >
+                    {#if savingInstructions}
+                      <div class="loading-spinner tiny"></div>
+                      <span>{$_("projects.saving")}</span>
+                    {:else}
                       <svg
                         width="14"
                         height="14"
@@ -1746,156 +1711,405 @@ SPDX-License-Identifier: Apache-2.0
                         stroke="currentColor"
                         stroke-width="2.5"
                       >
-                        <line x1="12" y1="5" x2="12" y2="19" /><line
-                          x1="5"
-                          y1="12"
-                          x2="19"
-                          y2="12"
+                        <path
+                          d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"
                         />
+                        <polyline points="17 21 17 13 7 13 7 21" />
+                        <polyline points="7 3 7 8 15 8" />
                       </svg>
-                      {$_("projects.add")}
-                    </button>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </div>
-
-          <!-- Member list -->
-          {#if loadingMembers}
-            <div class="loading-state compact">
-              <div class="loading-spinner small"></div>
-              <span>{$_("projects.loadingMembers")}</span>
-            </div>
-          {:else if members.length === 0}
-            <div class="glass-empty-card">
-              <div class="empty-icon-large">👥</div>
-              <h3 class="empty-title">{$_("projects.noMembersYet")}</h3>
-              <p class="empty-description">{$_("projects.noMembersDesc")}</p>
-              <button
-                class="empty-action-btn btn-primary"
-                onclick={() => (showMembersModal = true)}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                >
-                  <line x1="12" y1="5" x2="12" y2="19" /><line
-                    x1="5"
-                    y1="12"
-                    x2="19"
-                    y2="12"
-                  />
-                </svg>
-                {$_("projects.addMembers")}
-              </button>
-            </div>
-          {:else}
-            <div class="member-list">
-              {#each members as member (member.id)}
-                <div class="member-card">
-                  <div class="member-avatar">
-                    {#if member.picture}
-                      <img src={member.picture} alt="" class="avatar-img" />
-                    {:else}
-                      <span class="avatar-initials"
-                        >{(member.name || member.email)
-                          .charAt(0)
-                          .toUpperCase()}</span
-                      >
+                      <span>{$_("projects.saveInstructions")}</span>
                     {/if}
-                  </div>
-                  <div class="member-info">
-                    <span class="member-name"
-                      >{member.name || member.email}</span
-                    >
-                    <div class="member-meta">
-                      {#if member.name}
-                        <span class="member-email">{member.email}</span>
-                        <span class="bullet">&middot;</span>
-                      {/if}
-                      <span
-                        class="member-role-tag tag"
-                        class:owner-tag={member.role === "owner"}
-                        class:member-tag={member.role !== "owner"}
-                      >
-                        {member.role}
-                      </span>
-                      <span class="bullet">&middot;</span>
-                      <span class="member-joined"
-                        >{$_("projects.joinedOn", {
-                          values: { date: formatDate(member.joinedAt) },
-                        })}</span
-                      >
-                    </div>
-                  </div>
-                  {#if member.role !== "owner"}
-                    <button
-                      class="source-delete-btn"
-                      onclick={() => requestRemoveMember(member)}
-                      disabled={removingMemberId === member.id}
-                      title={$_("projects.removeMember")}
-                    >
-                      {#if removingMemberId === member.id}
-                        <div class="loading-spinner tiny"></div>
-                      {:else}
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.5"
-                        >
-                          <path d="M18 6L6 18M6 6l12 12" />
-                        </svg>
-                      {/if}
-                    </button>
-                  {/if}
+                  </button>
                 </div>
-              {/each}
+              </div>
             </div>
-          {/if}
-        </div>
 
-        <!-- ACTIVITY TAB -->
-      {:else if activeTab === "activity"}
-        <div class="activity-section">
-          {#if activities.length === 0}
-            <div class="glass-empty-card">
-              <div class="empty-icon-large">📋</div>
-              <h3 class="empty-title">{$_("projects.noActivityYet")}</h3>
-              <p class="empty-description">{$_("projects.noActivityDesc")}</p>
-            </div>
-          {:else}
-            <div class="activity-timeline">
-              {#each activities as event (event.id)}
-                <div class="timeline-item">
-                  <div class="timeline-marker">
-                    <span class="timeline-icon">{event.icon}</span>
-                    <div class="timeline-line"></div>
-                  </div>
-                  <div class="timeline-content">
-                    <div class="timeline-header">
-                      <span class="timeline-title">{event.title}</span>
-                      <span class="timeline-time"
-                        >{formatDate(event.timestamp)} · {formatTime(
-                          event.timestamp,
-                        )}</span
-                      >
-                    </div>
-                    <p class="timeline-description">{event.description}</p>
-                  </div>
+            <!-- MEMBERS TAB -->
+          {:else if activeTab === "members"}
+            <div class="members-section">
+              <!-- Add member search -->
+              <div class="member-search-wrapper">
+                <div class="member-search-header">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    class="info-icon"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <line x1="19" y1="8" x2="19" y2="14" />
+                    <line x1="22" y1="11" x2="16" y2="11" />
+                  </svg>
+                  <span>{$_("projects.searchAddMembers")}</span>
                 </div>
-              {/each}
+                <div class="member-search-bar">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    class="search-icon"
+                  >
+                    <circle cx="11" cy="11" r="8" /><path
+                      d="m21 21-4.35-4.35"
+                    />
+                  </svg>
+                  <input
+                    type="text"
+                    class="search-input"
+                    placeholder={$_("projects.searchByNameEmail")}
+                    bind:value={memberSearchQuery}
+                    oninput={handleMemberSearchInput}
+                    autocomplete="off"
+                  />
+                </div>
+
+                {#if searchingMembers}
+                  <div class="member-search-status">
+                    {$_("projects.searching")}
+                  </div>
+                {:else if memberSearchQuery.trim() && memberSearchResults.length === 0}
+                  <div class="member-search-status">
+                    {$_("projects.noMatchingUsers")}
+                  </div>
+                {:else if memberSearchResults.length > 0}
+                  <div class="member-search-results">
+                    {#each memberSearchResults as user (user.id)}
+                      <div class="member-search-result-row">
+                        <div class="member-avatar-sm">
+                          {#if user.picture}
+                            <img src={user.picture} alt="" class="avatar-img" />
+                          {:else}
+                            <span class="avatar-initials">
+                              {(user.name || user.email)
+                                .charAt(0)
+                                .toUpperCase()}
+                            </span>
+                          {/if}
+                        </div>
+                        <div class="member-result-info">
+                          <span class="member-result-name">
+                            {user.name || user.email}
+                          </span>
+                          {#if user.name}
+                            <span class="member-result-email">
+                              {user.email}
+                            </span>
+                          {/if}
+                        </div>
+                        <button
+                          class="member-add-btn"
+                          onclick={() => {
+                            showMembersModal = true;
+                            memberSearchQuery = "";
+                            memberSearchResults = [];
+                          }}
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                          >
+                            <line x1="12" y1="5" x2="12" y2="19" /><line
+                              x1="5"
+                              y1="12"
+                              x2="19"
+                              y2="12"
+                            />
+                          </svg>
+                          {$_("projects.add")}
+                        </button>
+                      </div>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
+
+              <!-- Member list -->
+              {#if loadingMembers}
+                <div class="loading-state compact">
+                  <div class="loading-spinner small"></div>
+                  <span>{$_("projects.loadingMembers")}</span>
+                </div>
+              {:else if members.length === 0}
+                <div class="glass-empty-card">
+                  <div class="empty-icon-large">👥</div>
+                  <h3 class="empty-title">{$_("projects.noMembersYet")}</h3>
+                  <p class="empty-description">
+                    {$_("projects.noMembersDesc")}
+                  </p>
+                  <button
+                    class="empty-action-btn btn-primary"
+                    onclick={() => (showMembersModal = true)}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.5"
+                    >
+                      <line x1="12" y1="5" x2="12" y2="19" /><line
+                        x1="5"
+                        y1="12"
+                        x2="19"
+                        y2="12"
+                      />
+                    </svg>
+                    {$_("projects.addMembers")}
+                  </button>
+                </div>
+              {:else}
+                <div class="member-list">
+                  {#each members as member (member.id)}
+                    <div class="member-card">
+                      <div class="member-avatar">
+                        {#if member.picture}
+                          <img src={member.picture} alt="" class="avatar-img" />
+                        {:else}
+                          <span class="avatar-initials">
+                            {(member.name || member.email)
+                              .charAt(0)
+                              .toUpperCase()}
+                          </span>
+                        {/if}
+                      </div>
+                      <div class="member-info">
+                        <span class="member-name">
+                          {member.name || member.email}
+                        </span>
+                        <div class="member-meta">
+                          {#if member.name}
+                            <span class="member-email">{member.email}</span>
+                            <span class="bullet">&middot;</span>
+                          {/if}
+                          <span
+                            class="member-role-tag tag"
+                            class:owner-tag={member.role === "owner"}
+                            class:member-tag={member.role !== "owner"}
+                          >
+                            {member.role}
+                          </span>
+                          <span class="bullet">&middot;</span>
+                          <span class="member-joined">
+                            {$_("projects.joinedOn", {
+                              values: { date: formatDate(member.joinedAt) },
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                      {#if member.role !== "owner"}
+                        <button
+                          class="source-delete-btn"
+                          onclick={() => requestRemoveMember(member)}
+                          disabled={removingMemberId === member.id}
+                          title={$_("projects.removeMember")}
+                        >
+                          {#if removingMemberId === member.id}
+                            <div class="loading-spinner tiny"></div>
+                          {:else}
+                            <svg
+                              width="14"
+                              height="14"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2.5"
+                            >
+                              <path d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                          {/if}
+                        </button>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <!-- ACTIVITY TAB -->
+          {:else if activeTab === "activity"}
+            <div class="activity-section">
+              {#if activities.length === 0}
+                <div class="glass-empty-card">
+                  <div class="empty-icon-large">📋</div>
+                  <h3 class="empty-title">{$_("projects.noActivityYet")}</h3>
+                  <p class="empty-description">
+                    {$_("projects.noActivityDesc")}
+                  </p>
+                </div>
+              {:else}
+                <div class="activity-timeline">
+                  {#each activities as event (event.id)}
+                    <div class="timeline-item">
+                      <div class="timeline-marker">
+                        <span class="timeline-icon">{event.icon}</span>
+                        <div class="timeline-line"></div>
+                      </div>
+                      <div class="timeline-content">
+                        <div class="timeline-header">
+                          <span class="timeline-title">{event.title}</span>
+                          <span class="timeline-time">
+                            {formatDate(event.timestamp)} · {formatTime(
+                              event.timestamp,
+                            )}
+                          </span>
+                        </div>
+                        <p class="timeline-description">{event.description}</p>
+                      </div>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
             </div>
           {/if}
         </div>
-      {/if}
+      </div>
+      <!-- Green "done" badge pinned to the right edge of a completed step card. -->
+      {#snippet stepCheck()}
+        <span class="step-check" aria-label="Done" role="img">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </span>
+      {/snippet}
+
+      <!-- Setup checklist rail -->
+      <aside class="rail" aria-label="Set up this project">
+        <div class="rail-head">
+          <h2>Set up this project</h2>
+          <span>{setupDone} of 3</span>
+        </div>
+        <div
+          class="progress"
+          role="progressbar"
+          aria-label="Setup progress"
+          aria-valuemin="0"
+          aria-valuemax="3"
+          aria-valuenow={setupDone}
+        >
+          <span style:width={`${Math.max(6, (setupDone / 3) * 100)}%`}></span>
+        </div>
+        <div class="step" class:done={hasInstructions}>
+          <span class="ic">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 15L6 14.25L14.25 5.99999C14.5484 5.70162 14.716 5.29694 14.716 4.87499C14.716 4.45303 14.5484 4.04836 14.25 3.74999C13.9516 3.45162 13.547 3.284 13.125 3.284C12.703 3.284 12.2984 3.45162 12 3.74999L3.75 12L3 15Z"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke="currentColor"
+              />
+            </svg>
+          </span>
+          <div class="txt">
+            <h3>Add instructions</h3>
+            <p>Tell the AI how to work on this project.</p>
+            <button
+              type="button"
+              class="btn-sm"
+              onclick={() => (activeTab = "instructions")}
+            >
+              {hasInstructions ? "Done" : "Add"}
+            </button>
+          </div>
+          {#if hasInstructions}{@render stepCheck()}{/if}
+        </div>
+        <div class="step" class:done={hasSources}>
+          <span class="ic">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M13.5 5.25L10.5 2.25H4.5V15.75H13.5V5.25ZM10.5 2.25V5.25H13.5"
+                stroke-width="1.35"
+                stroke-linejoin="round"
+                stroke="currentColor"
+              />
+            </svg>
+          </span>
+          <div class="txt">
+            <h3>Add sources</h3>
+            <p>Upload files or links as context for every chat.</p>
+            <button
+              type="button"
+              class="btn-sm"
+              onclick={() => (activeTab = "sources")}
+            >
+              {hasSources ? "Done" : "Add"}
+            </button>
+          </div>
+          {#if hasSources}{@render stepCheck()}{/if}
+        </div>
+        <div class="step" class:done={hasMembers}>
+          <span class="ic">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M9.375 6C9.375 7.44975 8.19975 8.625 6.75 8.625C5.30025 8.625 4.125 7.44975 4.125 6C4.125 4.55025 5.30025 3.375 6.75 3.375C8.19975 3.375 9.375 4.55025 9.375 6Z"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke="currentColor"
+              />
+              <path
+                d="M1.875 15C1.875 13.7071 2.38861 12.4671 3.30285 11.5529C4.21709 10.6386 5.45707 10.125 6.75 10.125C8.04293 10.125 9.28291 10.6386 10.1971 11.5529C11.1114 12.4671 11.625 13.7071 11.625 15M13.5 6V10.5M11.25 8.25H15.75"
+                stroke-width="1.35"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke="currentColor"
+              />
+            </svg>
+          </span>
+          <div class="txt">
+            <h3>Invite members</h3>
+            <p>This project is private. Add people to work together.</p>
+            <button
+              type="button"
+              class="btn-sm"
+              onclick={() => (showMembersModal = true)}
+            >
+              {hasMembers ? "Done" : "Invite"}
+            </button>
+          </div>
+          {#if hasMembers}{@render stepCheck()}{/if}
+        </div>
+      </aside>
     </div>
   {:else}
     <div class="glass-empty-card">
@@ -1903,8 +2117,9 @@ SPDX-License-Identifier: Apache-2.0
       <button
         class="empty-action-btn btn-primary"
         onclick={() => navigate("/projects")}
-        >{$_("projects.backToProjects")}</button
       >
+        {$_("projects.backToProjects")}
+      </button>
     </div>
   {/if}
 </div>
@@ -1970,12 +2185,12 @@ SPDX-License-Identifier: Apache-2.0
         })}
       </p>
       <div class="confirm-actions">
-        <button class="confirm-cancel-btn" onclick={cancelRemoveMember}
-          >{$_("projects.cancel")}</button
-        >
-        <button class="confirm-remove-btn" onclick={confirmAndRemoveMember}
-          >{$_("projects.remove")}</button
-        >
+        <button class="confirm-cancel-btn" onclick={cancelRemoveMember}>
+          {$_("projects.cancel")}
+        </button>
+        <button class="confirm-remove-btn" onclick={confirmAndRemoveMember}>
+          {$_("projects.remove")}
+        </button>
       </div>
     </div>
   </div>
@@ -2016,12 +2231,12 @@ SPDX-License-Identifier: Apache-2.0
         })}
       </p>
       <div class="confirm-actions">
-        <button class="confirm-cancel-btn" onclick={cancelDeleteSource}
-          >{$_("projects.cancel")}</button
-        >
-        <button class="confirm-remove-btn" onclick={confirmAndDeleteSource}
-          >{$_("projects.remove")}</button
-        >
+        <button class="confirm-cancel-btn" onclick={cancelDeleteSource}>
+          {$_("projects.cancel")}
+        </button>
+        <button class="confirm-remove-btn" onclick={confirmAndDeleteSource}>
+          {$_("projects.remove")}
+        </button>
       </div>
     </div>
   </div>
@@ -2062,23 +2277,74 @@ SPDX-License-Identifier: Apache-2.0
         })}
       </p>
       <div class="confirm-actions">
-        <button class="confirm-cancel-btn" onclick={cancelRemoveChat}
-          >{$_("projects.cancel")}</button
-        >
-        <button class="confirm-remove-btn" onclick={confirmAndRemoveChat}
-          >{$_("projects.remove")}</button
-        >
+        <button class="confirm-cancel-btn" onclick={cancelRemoveChat}>
+          {$_("projects.cancel")}
+        </button>
+        <button class="confirm-remove-btn" onclick={confirmAndRemoveChat}>
+          {$_("projects.remove")}
+        </button>
       </div>
     </div>
   </div>
 {/if}
 
 <style>
+  /* ===== Grengin "Projects" mock — Project detail =====
+     Mock tokens, plus a compatibility layer that remaps the app's generic
+     tokens to the mock's light palette so every existing tab/panel renders
+     coherently without rewriting each rule. */
   .project-detail {
+    --ink: #0f1e3f;
+    --ink-2: #1f2937;
+    --muted: #566380;
+    --grey-500: #6b7281;
+    --line: #dde4f1;
+    --primary: #427ac6;
+    --primary-ink: #3d66ad;
+    --tint: #eff4fc;
+    --tint-2: #eaf0fb;
+    --chip: #f0f4fb;
+    --page: #f8fafc;
+    --font-ui: "Inter", system-ui, sans-serif;
+    --font-display: "Figtree", "Inter", system-ui, sans-serif;
+
+    /* Compatibility layer → mock light palette */
+    --gx-font: var(--font-ui);
+    --gx-card: #ffffff;
+    --gx-hair: var(--line);
+    --gx-hair-strong: #cdd6e8;
+    --gx-org-ink: var(--ink);
+    --gx-org-primary-500: var(--primary-ink);
+    --gx-slate-500: var(--muted);
+    --gx-slate-400: #8a93a5;
+    --gx-an-sub: var(--muted);
+    --gx-fill-soft: var(--chip);
+    --gx-ring-soft: var(--tint-2);
+    --gx-rule-cool: var(--tint);
+    --gx-row-hover: #f3f6fb;
+    --gx-tx-chip-icon-fg: var(--primary-ink);
+    --gx-ac-cta-hover: #345a9b;
+    --gx-org-danger: #c0392b;
+    --gx-org-danger-bg: #fdecea;
+    --brand: var(--primary);
+    --brand-rgb: 66, 122, 198;
+    --brand-hover: #345a9b;
+    --text-primary: var(--ink);
+    --text-secondary: var(--muted);
+    --glass-stroke-dark: var(--line);
+    --glass-stroke-light: #e7edf6;
+    --btn-tertiary: var(--chip);
+    --btn-secondary: var(--tint);
+    --btn-quaternary: #e3e8f2;
+
     display: flex;
     flex-direction: column;
-    padding: 32px;
-    font-family: var(--gx-font);
+    padding: 24px 48px 48px;
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
   }
 
   .loading-state {
@@ -3963,6 +4229,433 @@ SPDX-License-Identifier: Apache-2.0
 
     .source-delete-btn {
       align-self: flex-end;
+    }
+  }
+
+  /* ============================================================
+     Grengin "Projects" mock — design overrides (win by source order)
+     ============================================================ */
+
+  /* Header band */
+  .project-detail .project-header {
+    margin-bottom: 24px;
+    padding: 24px 28px 20px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: #fff;
+    overflow: hidden;
+  }
+
+  .project-detail .project-info {
+    align-items: center;
+    gap: 20px;
+  }
+
+  .project-detail .project-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--cat-bg);
+    color: var(--cat-text);
+    font-size: 30px;
+    box-shadow: none;
+  }
+
+  .project-detail .meta-badges {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .project-detail .category-badge,
+  .project-detail .visibility-chip {
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .project-detail .category-badge {
+    background: var(--cat-bg);
+    color: var(--cat-text);
+    box-shadow: inset 0 0 0 1px var(--cat-border);
+    font-weight: 600;
+  }
+
+  .project-detail .visibility-chip {
+    background: var(--chip);
+    color: var(--muted);
+    font-weight: 500;
+    box-shadow: none;
+  }
+
+  .project-detail .visibility-chip--team {
+    background: color-mix(in srgb, var(--primary-ink) 10%, transparent);
+    color: var(--primary-ink);
+  }
+
+  .project-detail .project-name {
+    font-family: var(--font-display);
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+
+  .project-detail .project-desc {
+    margin: 8px 0 0;
+    max-width: 72ch;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* Header actions: Edit / Members outlined, Share solid */
+  .project-detail .header-actions {
+    gap: 10px;
+  }
+
+  .project-detail .header-action-btn {
+    height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .project-detail .header-action-btn svg {
+    color: var(--ink);
+  }
+
+  .project-detail .header-action-btn:hover:not(:disabled) {
+    background: #f7f9fd;
+    border-color: var(--line);
+  }
+
+  .project-detail .header-actions .header-action-btn:last-child {
+    background: var(--primary-ink);
+    border-color: var(--primary-ink);
+    color: #fff;
+  }
+
+  .project-detail .header-actions .header-action-btn:last-child svg {
+    color: #fff;
+  }
+
+  .project-detail
+    .header-actions
+    .header-action-btn:last-child:hover:not(:disabled) {
+    background: #345a9b;
+  }
+
+  /* Full-width stats band flush to the card edges */
+  .project-detail .project-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 20px -28px -20px;
+    padding: 16px 28px;
+    border-top: 1px solid var(--line);
+    background: #f6f8fd;
+  }
+
+  .project-detail .stat {
+    flex: 1 1 auto;
+    min-width: 130px;
+    gap: 4px;
+    padding: 0 24px;
+    border-inline-start: 1px solid var(--line);
+  }
+
+  .project-detail .stat:first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .project-detail .stat dt {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .project-detail .stat dd {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .project-detail .stat-sub {
+    font-weight: 500;
+    color: var(--grey-500);
+  }
+
+  .project-detail .stat-sub::before {
+    content: "· ";
+  }
+
+  /* Composer card wrapping the message input */
+  .project-detail .project-chat-input-wrapper {
+    margin: 0;
+    border-radius: 20px;
+  }
+
+  /* Tabs: bordered white pill bar */
+  .project-detail .tabs-container {
+    margin: 0;
+  }
+
+  .project-detail .ptabs {
+    gap: 4px;
+    padding: 5px;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+
+  .project-detail .ptab {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .project-detail .ptab:hover {
+    background: #f4f7fc;
+    color: var(--ink);
+  }
+
+  .project-detail .ptab[aria-selected="true"] {
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    font-weight: 600;
+    box-shadow: none;
+  }
+
+  .project-detail .badge-count {
+    background: var(--chip);
+    color: var(--muted);
+  }
+
+  .project-detail .ptab[aria-selected="true"] .badge-count {
+    background: color-mix(in srgb, var(--primary-ink) 14%, transparent);
+    color: var(--primary-ink);
+  }
+
+  /* Two-column body */
+  .project-detail .p-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .project-detail .p-left {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  /* Empty states → mock dashed card */
+  .project-detail .glass-empty-card {
+    background: #fff;
+    border: 1px dashed var(--line);
+    border-radius: 20px;
+    padding: 48px 24px;
+    gap: 12px;
+    margin: 0;
+  }
+
+  .project-detail .empty-icon,
+  .project-detail .empty-icon-large {
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    border-radius: 16px;
+    width: 56px;
+    height: 56px;
+  }
+
+  .project-detail .empty-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .project-detail .empty-description {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .project-detail .empty-action-btn,
+  .project-detail .btn-primary {
+    background: var(--primary-ink);
+    color: #fff;
+    border-radius: 10px;
+  }
+
+  .project-detail .empty-action-btn:hover,
+  .project-detail .btn-primary:hover {
+    background: #345a9b;
+  }
+
+  /* ===== Setup rail ===== */
+  .rail {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-self: stretch;
+  }
+
+  .rail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .rail-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.2px;
+    color: var(--ink);
+  }
+
+  .rail-head span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .progress {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--tint-2);
+    overflow: hidden;
+  }
+
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--primary-ink);
+    border-radius: 3px;
+    transition: width 200ms ease;
+  }
+
+  .step {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 15px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .step .ic {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .step .txt {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .step .txt h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .step .txt p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    max-width: 190px;
+  }
+
+  .step .btn-sm {
+    align-self: flex-start;
+    margin-top: 7px;
+    min-height: 36px;
+    padding: 9px 14px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-ink);
+    cursor: pointer;
+  }
+
+  .step .btn-sm:hover {
+    background: #f7f9fd;
+  }
+
+  .step.done .btn-sm {
+    color: #0b6477;
+    border-color: #bfe6ee;
+    background: #eefafc;
+  }
+
+  /* Green "done" check pinned to the right edge of a completed step card. */
+  .step .step-check {
+    margin-left: auto;
+    align-self: center;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #16a34a;
+    color: #fff;
+  }
+
+  @media (max-width: 1024px) {
+    .project-detail .p-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 768px) {
+    .project-detail {
+      padding: 16px;
+    }
+
+    .project-detail .project-stats {
+      margin: 16px -18px -18px;
+      padding: 14px 18px;
+      gap: 12px 0;
+    }
+
+    .project-detail .stat {
+      flex: 1 1 42%;
+      min-width: 0;
+      padding: 0 14px;
     }
   }
 </style>
