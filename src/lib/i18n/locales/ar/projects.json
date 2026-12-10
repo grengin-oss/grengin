@@ -136,6 +136,18 @@
     "colVisibility": "الظهور",
     "colUpdated": "آخر تحديث",
     "colActions": "الإجراءات",
-    "addedManyToProject": "تمت إضافة {count} أعضاء إلى {project}"
+    "addedManyToProject": "تمت إضافة {count} أعضاء إلى {project}",
+    "setupTitle": "إعداد هذا المشروع",
+    "setupProgress": "{done} من 3",
+    "setupProgressLabel": "تقدّم الإعداد",
+    "setupDone": "تم",
+    "setupInstructionsTitle": "إضافة تعليمات",
+    "setupInstructionsDesc": "أخبر الذكاء الاصطناعي بكيفية العمل على هذا المشروع.",
+    "setupSourcesTitle": "إضافة مصادر",
+    "setupSourcesDesc": "ارفع ملفات أو روابط لاستخدامها كسياق لكل محادثة.",
+    "setupMembersTitle": "دعوة أعضاء",
+    "setupMembersDesc": "هذا المشروع خاص. أضِف أشخاصًا للعمل معًا.",
+    "setupAdd": "إضافة",
+    "setupInvite": "دعوة"
   }
 }

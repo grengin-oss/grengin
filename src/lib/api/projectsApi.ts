@@ -3,6 +3,7 @@
 
 import { request } from './client';
 import { camelizeKeys } from '../utils/camelize';
+import { fileToBase64 } from './skills';
 import type {
   Project,
   ProjectListResponse,
@@ -89,13 +90,31 @@ export async function updateProjectInstructions(id: string, instructions: string
 }
 
 export async function uploadProjectSource(id: string, file: File): Promise<ProjectSource> {
-  const formData = new FormData();
-  formData.append('file', file);
+  // The sources endpoint takes JSON metadata that references an already-stored
+  // file. Upload the bytes first via the same /files endpoint the chat composer
+  // uses (base64 under `attachment`), then register the returned file id.
+  const uploaded = await request<{ id?: string; file_id?: string }>('/files', {
+    method: 'POST',
+    body: JSON.stringify({
+      attachment: {
+        file: await fileToBase64(file),
+        name: file.name,
+        type: file.type,
+      },
+    }),
+  });
+  const fileId = uploaded.id ?? uploaded.file_id;
+
   return camelizeKeys<ProjectSource>(
     await request(`/projects/${id}/sources`, {
       method: 'POST',
-      body: formData,
-      headers: {},
+      body: JSON.stringify({
+        file_id: fileId,
+        file_name: file.name,
+        file_size: file.size,
+        file_type: file.type || 'application/octet-stream',
+        origin: 'uploaded',
+      }),
     }),
   );
 }

@@ -23,6 +23,7 @@ SPDX-License-Identifier: Apache-2.0
     modelAcceptAttribute,
     isImageAttachment,
     isPdfAttachment,
+    isVideoAttachment,
     modelAttachmentBlock,
     modelAllowsMultipleImages,
     DEFAULT_GLOBAL_ATTACHMENTS,
@@ -858,6 +859,7 @@ SPDX-License-Identifier: Apache-2.0
     let imageCount = attachedFiles.filter(isImageFile).length;
     let blockedImages = false;
     let blockedPdfs = false;
+    let blockedVideos = false;
     let blockedExtraImage = false;
 
     // Enforce the per-message file count (0.9.14): once the cap is reached, any
@@ -871,6 +873,10 @@ SPDX-License-Identifier: Apache-2.0
       }
       if (block === "no_pdf") {
         blockedPdfs = true;
+        continue;
+      }
+      if (block === "no_video") {
+        blockedVideos = true;
         continue;
       }
       // Vision is supported but the model takes only one image per message.
@@ -891,6 +897,7 @@ SPDX-License-Identifier: Apache-2.0
     const capabilityError = attachmentCapabilityError(
       blockedImages,
       blockedPdfs,
+      blockedVideos,
       blockedExtraImage,
     );
     if (capabilityError) {
@@ -953,12 +960,15 @@ SPDX-License-Identifier: Apache-2.0
   function attachmentCapabilityError(
     blockedImages: boolean,
     blockedPdfs: boolean,
+    blockedVideos: boolean,
     blockedExtraImage: boolean,
   ): string | null {
-    if (blockedImages && blockedPdfs)
-      return $_("chat.messageInput.filesNotSupported");
+    const blockedKinds =
+      (blockedImages ? 1 : 0) + (blockedPdfs ? 1 : 0) + (blockedVideos ? 1 : 0);
+    if (blockedKinds > 1) return $_("chat.messageInput.filesNotSupported");
     if (blockedPdfs) return $_("chat.messageInput.pdfNotSupported");
     if (blockedImages) return $_("chat.messageInput.imageNotSupported");
+    if (blockedVideos) return $_("chat.messageInput.videoNotSupported");
     if (blockedExtraImage) return $_("chat.messageInput.singleImageOnly");
     return null;
   }
@@ -970,11 +980,13 @@ SPDX-License-Identifier: Apache-2.0
   function pruneAttachmentsForModel(model: typeof activeModel): boolean {
     const noImages = model?.supports_vision === false;
     const noPdf = model?.supports_pdf_native === false;
+    const noVideo = model?.supports_video === false;
     const singleImageOnly = !modelAllowsMultipleImages(model);
-    if (!noImages && !noPdf && !singleImageOnly) return false;
+    if (!noImages && !noPdf && !noVideo && !singleImageOnly) return false;
 
     let removedImages = false;
     let removedPdfs = false;
+    let removedVideos = false;
     let trimmedExtraImages = false;
     let keptImage = false;
 
@@ -986,6 +998,10 @@ SPDX-License-Identifier: Apache-2.0
       }
       if (noPdf && isPdfFile(file)) {
         removedPdfs = true;
+        continue;
+      }
+      if (noVideo && isVideoFile(file)) {
+        removedVideos = true;
         continue;
       }
       if (!noImages && singleImageOnly && isImageFile(file)) {
@@ -1006,13 +1022,18 @@ SPDX-License-Identifier: Apache-2.0
     attachedFiles = kept;
 
     const removedKinds =
-      (removedImages ? 1 : 0) + (removedPdfs ? 1 : 0) + (trimmedExtraImages ? 1 : 0);
+      (removedImages ? 1 : 0) +
+      (removedPdfs ? 1 : 0) +
+      (removedVideos ? 1 : 0) +
+      (trimmedExtraImages ? 1 : 0);
     if (removedKinds > 1) {
       fileError = $_("chat.messageInput.removedUnsupportedFiles");
     } else if (removedPdfs) {
       fileError = $_("chat.messageInput.removedUnsupportedPdfs");
     } else if (removedImages) {
       fileError = $_("chat.messageInput.removedUnsupportedImages");
+    } else if (removedVideos) {
+      fileError = $_("chat.messageInput.removedUnsupportedVideos");
     } else if (trimmedExtraImages) {
       fileError = $_("chat.messageInput.removedExtraImages");
     }
@@ -1382,8 +1403,11 @@ SPDX-License-Identifier: Apache-2.0
     );
   }
 
+  // Shares one definition with the attachment-capability checks (models.ts) so
+  // the composer's preview and the per-model gating never disagree on what's a
+  // video (some containers, e.g. `.mkv`, carry a blank MIME type).
   function isVideoFile(file: File): boolean {
-    return file.type.startsWith("video/");
+    return isVideoAttachment(file);
   }
 
   function formatDuration(seconds: number): string {

@@ -136,6 +136,18 @@
     "colVisibility": "공개 범위",
     "colUpdated": "마지막 업데이트",
     "colActions": "작업",
-    "addedManyToProject": "{count}명의 멤버를 {project}에 추가했습니다"
+    "addedManyToProject": "{count}명의 멤버를 {project}에 추가했습니다",
+    "setupTitle": "이 프로젝트 설정",
+    "setupProgress": "3개 중 {done}개",
+    "setupProgressLabel": "설정 진행률",
+    "setupDone": "완료",
+    "setupInstructionsTitle": "지침 추가",
+    "setupInstructionsDesc": "AI가 이 프로젝트에서 작업하는 방식을 알려주세요.",
+    "setupSourcesTitle": "소스 추가",
+    "setupSourcesDesc": "모든 채팅의 컨텍스트로 파일이나 링크를 업로드하세요.",
+    "setupMembersTitle": "멤버 초대",
+    "setupMembersDesc": "이 프로젝트는 비공개입니다. 함께 작업할 사람을 추가하세요.",
+    "setupAdd": "추가",
+    "setupInvite": "초대"
   }
 }

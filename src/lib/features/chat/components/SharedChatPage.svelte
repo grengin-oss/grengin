@@ -158,46 +158,72 @@ SPDX-License-Identifier: Apache-2.0
 {:else}
   <div class="shared-layout">
     <div class="shared-main">
-      <header class="shared-header">
-        <div class="shared-heading">
-          <span class="shared-badge">{$_("chat.share.viewer.badge")}</span>
-          <h1>{view.chat.title?.trim() || $_("chat.share.viewer.untitled")}</h1>
-          <p class="shared-note">
-            {$_("chat.share.viewer.readOnly")}
-            {#if view.expires_at}
-              · {$_("chat.share.expiresOn", { values: { date: new Date(view.expires_at).toLocaleDateString() } })}
-            {/if}
-          </p>
+      <!-- Sticky top bar: mirrors the chat page's title bar. Shows provenance
+           (shared badge), the conversation title and read-only/expiry context. -->
+      <header class="shared-topbar">
+        <div class="shared-topbar-inner">
+          <div class="shared-heading">
+            <div class="shared-title-row">
+              <span class="shared-badge">{$_("chat.share.viewer.badge")}</span>
+              <h1 title={view.chat.title?.trim() || $_("chat.share.viewer.untitled")}>
+                {view.chat.title?.trim() || $_("chat.share.viewer.untitled")}
+              </h1>
+            </div>
+            <p class="shared-note">
+              {$_("chat.share.viewer.readOnly")}
+              {#if view.expires_at}
+                · {$_("chat.share.expiresOn", { values: { date: new Date(view.expires_at).toLocaleDateString() } })}
+              {/if}
+            </p>
+          </div>
         </div>
-        <button type="button" class="btn-primary" onclick={continueChat} disabled={forking}>
-          {forking ? $_("chat.share.viewer.continuing") : $_("chat.share.viewer.continueLabel")}
-        </button>
       </header>
 
-      <div class="messages-inner">
-        {#each view.chat.messages as message (message.id)}
-          <div class="shared-message" class:shared-message--user={message.role === "user"}>
-            <ChatMessage message={toChatMessage(message)} onShowArtifact={showArtifacts} />
-            {#if message.files.length > 0}
-              <ul class="shared-files" aria-label={$_("chat.share.viewer.files")}>
-                {#each message.files as file (file.id)}
-                  <li>
-                    <button
-                      type="button"
-                      class="shared-file"
-                      onclick={() => download(file)}
-                      disabled={!file.download_url || downloading === file.id}
-                      title={file.download_url ? $_("chat.share.viewer.download") : $_("chat.share.viewer.fileUnavailable")}
-                    >
-                      <span class="shared-file-name">{file.name}</span>
-                      {#if file.size != null}<span class="shared-file-size">{formatSize(file.size)}</span>{/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
+      <!-- Scrollable transcript, styled like the chat page. -->
+      <div class="shared-scroll">
+        <div class="messages-inner">
+          {#each view.chat.messages as message (message.id)}
+            <div class="shared-message" class:shared-message--user={message.role === "user"}>
+              <ChatMessage message={toChatMessage(message)} onShowArtifact={showArtifacts} />
+              {#if message.files.length > 0}
+                <ul class="shared-files" aria-label={$_("chat.share.viewer.files")}>
+                  {#each message.files as file (file.id)}
+                    <li>
+                      <button
+                        type="button"
+                        class="shared-file"
+                        onclick={() => download(file)}
+                        disabled={!file.download_url || downloading === file.id}
+                        title={file.download_url ? $_("chat.share.viewer.download") : $_("chat.share.viewer.fileUnavailable")}
+                      >
+                        <span class="shared-file-name">{file.name}</span>
+                        {#if file.size != null}<span class="shared-file-size">{formatSize(file.size)}</span>{/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      </div>
+
+      <!-- Bottom-anchored action bar in place of the composer: no message input,
+           just the read-only context and the Continue call to action. -->
+      <div class="shared-footer">
+        <div class="shared-cta">
+          <div class="shared-cta-text">
+            <span class="shared-cta-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </span>
+            <span class="shared-cta-copy">{$_("chat.share.viewer.readOnly")}</span>
           </div>
-        {/each}
+          <button type="button" class="btn-primary" onclick={continueChat} disabled={forking}>
+            {forking ? $_("chat.share.viewer.continuing") : $_("chat.share.viewer.continueLabel")}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -221,33 +247,51 @@ SPDX-License-Identifier: Apache-2.0
     width: 100%;
   }
 
+  /* Column that mirrors the chat page: sticky bar, scrolling transcript,
+     bottom-anchored action bar — all on the same page surface. */
   .shared-main {
     flex: 1;
     min-width: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: var(--gx-page);
   }
 
-  .shared-header {
+  .shared-topbar {
+    flex-shrink: 0;
+    background: color-mix(in srgb, var(--gx-page) 85%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--gx-line);
+  }
+
+  .shared-topbar-inner {
     max-width: 1048px;
     margin: 0 auto;
     box-sizing: border-box;
-    padding: 32px 24px 0;
+    padding: 14px 24px;
+  }
+
+  .shared-title-row {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
   }
 
   .shared-heading h1 {
-    margin: 6px 0 4px;
-    font-size: 20px;
+    margin: 0;
+    font-size: 17px;
     font-weight: 600;
     color: var(--gx-ink);
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .shared-badge {
+    flex-shrink: 0;
     display: inline-block;
     padding: 2px 8px;
     border-radius: 999px;
@@ -258,9 +302,17 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .shared-note {
-    margin: 0;
+    margin: 4px 0 0;
     color: var(--gx-muted);
     font-size: 13px;
+  }
+
+  .shared-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
   }
 
   .messages-inner {
@@ -268,14 +320,68 @@ SPDX-License-Identifier: Apache-2.0
     margin: 0 auto;
     width: 100%;
     box-sizing: border-box;
-    padding: 32px 24px;
+    padding: 48px 24px 32px;
     display: flex;
     flex-direction: column;
     gap: 32px;
   }
 
+  /* A flex column so each ChatMessage's own align-self (user → right,
+     assistant → left) takes effect, matching the chat page exactly. */
+  .shared-message {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shared-message--user {
+    align-items: flex-end;
+  }
+
   .shared-message--user .shared-files {
     justify-content: flex-end;
+  }
+
+  /* Bottom-anchored action bar — stands where the composer would be, but is a
+     call to action rather than an input. */
+  .shared-footer {
+    flex-shrink: 0;
+    padding: 12px 24px 20px;
+    background: linear-gradient(to top, var(--gx-page) 60%, transparent);
+  }
+
+  .shared-cta {
+    max-width: 768px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 12px 12px 18px;
+    border: 1px solid var(--gx-line);
+    border-radius: 16px;
+    background: var(--gx-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  }
+
+  .shared-cta-text {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: var(--gx-muted);
+  }
+
+  .shared-cta-icon {
+    flex-shrink: 0;
+    display: inline-flex;
+    color: var(--gx-dim);
+  }
+
+  .shared-cta-copy {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .shared-files {
@@ -363,6 +469,11 @@ SPDX-License-Identifier: Apache-2.0
     border: 1px solid var(--gx-blue);
     background: var(--gx-blue);
     color: #fff;
+    flex-shrink: 0;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--gx-blue) 90%, #000);
   }
 
   .btn-primary:disabled {
@@ -377,8 +488,18 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   @media (max-width: 768px) {
-    .shared-header {
+    .shared-cta {
       flex-direction: column;
+      align-items: stretch;
+      padding: 14px;
+    }
+
+    .shared-cta .btn-primary {
+      width: 100%;
+    }
+
+    .messages-inner {
+      padding: 32px 16px 24px;
     }
 
     .artifact-panel-wrapper {

@@ -9,6 +9,7 @@ SPDX-License-Identifier: Apache-2.0
   import { createProject, updateProject } from '../../api/projectsApi';
   import type { Project, CreateProjectPayload, ProjectCategory } from '../../types/project';
   import { toast } from '../Toaster.svelte';
+  import CategoryIcon from './CategoryIcon.svelte';
 
   const categoryColors: Record<ProjectCategory, { bg: string, text: string, border: string }> = {
     research: { bg: 'rgba(59, 130, 246, 0.12)', text: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)' },
@@ -189,7 +190,9 @@ SPDX-License-Identifier: Apache-2.0
             style:--chip-border-selected={colors.border}
             onclick={() => selectCategory(cat)}
           >
-            <span class="chip-emoji" aria-hidden="true">{cat.emoji}</span>
+            <span class="chip-emoji" aria-hidden="true"
+              ><CategoryIcon category={cat.id} size={16} /></span
+            >
             <span class="chip-label">{$_(cat.labelKey)}</span>
           </button>
         {/each}
@@ -499,6 +502,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .chip-emoji {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 14px;
     line-height: 1;
   }

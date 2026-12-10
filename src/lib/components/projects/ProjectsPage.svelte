@@ -13,10 +13,9 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../api/projectsApi";
   import type { Project, ProjectCategory } from "../../types/project";
   import { toast } from "../Toaster.svelte";
-  import GridIcon from "../icons/GridIcon.svelte";
-  import ListIcon from "../icons/ListIcon.svelte";
   import CreateProjectModal from "./CreateProjectModal.svelte";
   import DeleteConfirmDialog from "../DeleteConfirmDialog.svelte";
+  import CategoryIcon from "./CategoryIcon.svelte";
   import { setPageTitle } from "../../utils/pageTitle";
 
   $effect(() => {
@@ -111,61 +110,21 @@ SPDX-License-Identifier: Apache-2.0
     return list;
   });
 
-  const categoryEmoji: Record<ProjectCategory, string> = {
-    research: "🔍",
-    planning: "📋",
-    code: "{ }",
-    meetings: "📅",
-    onboarding: "💼",
-    brainstorms: "🧠",
-    writing: "✏️",
-    design: "🎨",
-  };
-
+  /* Solid pastel tints matching the Grengin "Projects" mock. The four mock
+     categories (design, writing, brainstorms, planning) use the exact Figma
+     values; the rest take harmonising pastels in the same family. */
   const categoryColors: Record<
     ProjectCategory,
     { bg: string; text: string; border: string }
   > = {
-    research: {
-      bg: "rgba(59, 130, 246, 0.12)",
-      text: "#3b82f6",
-      border: "rgba(59, 130, 246, 0.25)",
-    },
-    planning: {
-      bg: "rgba(249, 115, 22, 0.12)",
-      text: "#f97316",
-      border: "rgba(249, 115, 22, 0.25)",
-    },
-    code: {
-      bg: "rgba(139, 92, 246, 0.12)",
-      text: "#8b5cf6",
-      border: "rgba(139, 92, 246, 0.25)",
-    },
-    meetings: {
-      bg: "rgba(16, 185, 129, 0.12)",
-      text: "#10b981",
-      border: "rgba(16, 185, 129, 0.25)",
-    },
-    onboarding: {
-      bg: "rgba(99, 102, 241, 0.12)",
-      text: "#6366f1",
-      border: "rgba(99, 102, 241, 0.25)",
-    },
-    brainstorms: {
-      bg: "rgba(236, 72, 153, 0.12)",
-      text: "#ec4899",
-      border: "rgba(236, 72, 153, 0.25)",
-    },
-    writing: {
-      bg: "rgba(234, 179, 8, 0.12)",
-      text: "#eab308",
-      border: "rgba(234, 179, 8, 0.25)",
-    },
-    design: {
-      bg: "rgba(6, 182, 212, 0.12)",
-      text: "#06b6d4",
-      border: "rgba(6, 182, 212, 0.25)",
-    },
+    research: { bg: "#e4edfb", text: "#2f5aa6", border: "#cfe0f6" },
+    planning: { bg: "#fde6d6", text: "#9a4107", border: "#f6d3bd" },
+    code: { bg: "#ece7fb", text: "#5b3da6", border: "#ddd3f6" },
+    meetings: { bg: "#d9f1e7", text: "#0f6b45", border: "#c2e8d6" },
+    onboarding: { bg: "#e6e8fb", text: "#3f43a6", border: "#d6d9f6" },
+    brainstorms: { bg: "#fce4ef", text: "#a1204f", border: "#f6cfe0" },
+    writing: { bg: "#fdf1cc", text: "#7a5300", border: "#f6e6b0" },
+    design: { bg: "#ddf4f8", text: "#0b6477", border: "#c5ebf1" },
   };
 
   function categoryLabel(category: ProjectCategory): string {
@@ -278,7 +237,7 @@ SPDX-License-Identifier: Apache-2.0
 {#snippet rowMenu(project: Project)}
   <div class="row-menu">
     <button
-      class="kebab-btn"
+      class="more-btn"
       type="button"
       aria-haspopup="menu"
       aria-expanded={activeMenu === project.id}
@@ -289,15 +248,22 @@ SPDX-License-Identifier: Apache-2.0
       <svg
         width="18"
         height="18"
-        viewBox="0 0 24 24"
+        viewBox="0 0 18 18"
         fill="none"
-        stroke="currentColor"
-        stroke-width="2"
         aria-hidden="true"
       >
-        <circle cx="12" cy="5" r="1.5" />
-        <circle cx="12" cy="12" r="1.5" />
-        <circle cx="12" cy="19" r="1.5" />
+        <path
+          d="M3.74687 10.2C4.40962 10.2 4.94687 9.66273 4.94687 8.99999C4.94687 8.33725 4.40962 7.79999 3.74687 7.79999C3.08413 7.79999 2.54688 8.33725 2.54688 8.99999C2.54688 9.66273 3.08413 10.2 3.74687 10.2Z"
+          fill="currentColor"
+        />
+        <path
+          d="M8.99688 10.2C9.65962 10.2 10.1969 9.66273 10.1969 8.99999C10.1969 8.33725 9.65962 7.79999 8.99688 7.79999C8.33413 7.79999 7.79688 8.33725 7.79688 8.99999C7.79688 9.66273 8.33413 10.2 8.99688 10.2Z"
+          fill="currentColor"
+        />
+        <path
+          d="M14.2469 10.2C14.9096 10.2 15.4469 9.66273 15.4469 8.99999C15.4469 8.33725 14.9096 7.79999 14.2469 7.79999C13.5841 7.79999 13.0469 8.33725 13.0469 8.99999C13.0469 9.66273 13.5841 10.2 14.2469 10.2Z"
+          fill="currentColor"
+        />
       </svg>
     </button>
     {#if activeMenu === project.id}
@@ -345,11 +311,11 @@ SPDX-License-Identifier: Apache-2.0
             stroke-width="2"
             aria-hidden="true"
           >
-            <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle
-              cx="18"
-              cy="19"
+            <circle cx="18" cy="5" r="3" /><circle
+              cx="6"
+              cy="12"
               r="3"
-            />
+            /><circle cx="18" cy="19" r="3" />
             <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
             <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
           </svg>
@@ -387,8 +353,8 @@ SPDX-License-Identifier: Apache-2.0
 {#snippet accessBadge(project: Project)}
   {#if project.visibility === "team"}
     <svg
-      width="13"
-      height="13"
+      width="12"
+      height="12"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -401,8 +367,8 @@ SPDX-License-Identifier: Apache-2.0
     {$_("projects.team")}
   {:else}
     <svg
-      width="13"
-      height="13"
+      width="12"
+      height="12"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -417,55 +383,72 @@ SPDX-License-Identifier: Apache-2.0
 {/snippet}
 
 <div class="projects-page">
-  <div class="page-header">
-    <div class="header-text">
-      <div class="header-title-row">
+  <!-- Title block -->
+  <div class="title-block">
+    <div class="grow">
+      <div class="title-row">
         <h1 class="page-title">{$_("sidebar.allProjects")}</h1>
         {#if projects.length > 0}
-          <span class="project-total">{projects.length}</span>
+          <span class="count-badge" aria-label={`${projects.length} projects`}>
+            {projects.length}
+          </span>
         {/if}
       </div>
-      <p class="page-subtitle">{$_("projects.subtitle")}</p>
+      <p class="subtitle">{$_("projects.subtitle")}</p>
     </div>
-    <button class="new-project-btn" type="button" onclick={openCreateModal}>
+    <button class="btn-primary" type="button" onclick={openCreateModal}>
       <svg
-        width="14"
-        height="14"
-        viewBox="0 0 14 14"
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
         fill="none"
         aria-hidden="true"
       >
-        <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.6" />
+        <path
+          d="M8.0026 3.33331V12.6666M3.33594 7.99998H12.6693"
+          stroke-width="1.46667"
+          stroke-linecap="round"
+          stroke="currentColor"
+        />
       </svg>
       <span>{$_("sidebar.newProject")}</span>
     </button>
   </div>
 
   {#if !loading && projects.length > 0}
-    <div class="projects-toolbar">
-      <div class="search-bar">
+    <!-- Toolbar: search, sort, grid/list toggle -->
+    <div class="toolbar">
+      <label class="search">
         <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
           fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          class="search-icon"
           aria-hidden="true"
         >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
+          <path
+            d="M13.5 8.25C13.5 11.1495 11.1495 13.5 8.25 13.5C5.35051 13.5 3 11.1495 3 8.25C3 5.35051 5.35051 3 8.25 3C11.1495 3 13.5 5.35051 13.5 8.25Z"
+            stroke-width="1.35"
+            stroke-linecap="round"
+            stroke="currentColor"
+          />
+          <path
+            d="M15 15L12.375 12.375"
+            stroke-width="1.35"
+            stroke-linecap="round"
+            stroke="currentColor"
+          />
         </svg>
         <input
-          type="text"
-          class="search-input"
+          type="search"
           placeholder={$_("sidebar.searchPlaceholder")}
+          aria-label={$_("sidebar.searchPlaceholder")}
           bind:value={searchQuery}
         />
         {#if searchQuery}
           <button
             class="clear-search"
+            type="button"
             onclick={() => (searchQuery = "")}
             aria-label={$_("sidebar.clearSearch")}
           >
@@ -481,320 +464,336 @@ SPDX-License-Identifier: Apache-2.0
             </svg>
           </button>
         {/if}
-      </div>
+      </label>
 
-      <div class="sort-select">
+      <div class="select-btn">
         <select
           class="sort-input"
           aria-label={$_("projects.sortLabel")}
           value={sortMode}
-          onchange={(e) =>
-            setSort(e.currentTarget.value as ProjectsSort)}
+          onchange={(e) => setSort(e.currentTarget.value as ProjectsSort)}
         >
           <option value="updated">{$_("projects.sortRecentlyUpdated")}</option>
           <option value="created">{$_("projects.sortRecentlyCreated")}</option>
           <option value="name">{$_("projects.sortNameAsc")}</option>
         </select>
         <svg
-          class="sort-chevron"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
           fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
           aria-hidden="true"
         >
-          <path d="m6 9 6 6 6-6" />
+          <path
+            d="M4 6L8 10L12 6"
+            stroke-width="1.33333"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke="currentColor"
+          />
         </svg>
       </div>
 
-      <div
-        class="view-switcher"
-        role="group"
-        aria-label={$_("projects.viewModeLabel")}
-      >
+      <nav class="layout-toggles" aria-label={$_("projects.viewModeLabel")}>
         <button
-          class="view-opt"
           type="button"
-          aria-pressed={view === "grid"}
+          class="layout-opt"
+          aria-current={view === "grid" ? "page" : undefined}
           onclick={() => setView("grid")}
         >
-          <GridIcon />
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M1.75 5.25H12.25M1.75 8.75H12.25M5.25 1.75V12.25M8.75 1.75V12.25M2.91667 1.75H11.0833C11.7277 1.75 12.25 2.27233 12.25 2.91667V11.0833C12.25 11.7277 11.7277 12.25 11.0833 12.25H2.91667C2.27233 12.25 1.75 11.7277 1.75 11.0833V2.91667C1.75 2.27233 2.27233 1.75 2.91667 1.75Z"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke="currentColor"
+            />
+          </svg>
           {$_("projects.viewGrid")}
         </button>
         <button
-          class="view-opt"
           type="button"
-          aria-pressed={view === "list"}
+          class="layout-opt"
+          aria-current={view === "list" ? "page" : undefined}
           onclick={() => setView("list")}
         >
-          <ListIcon />
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M1.75 2.9162H1.75583M1.75 7H1.75583M1.75 11.0838H1.75583M4.66667 2.9162H12.25M4.66667 7H12.25M4.66667 11.0838H12.25"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke="currentColor"
+            />
+          </svg>
           {$_("projects.viewList")}
         </button>
-      </div>
+      </nav>
     </div>
   {/if}
 
-  <div class="projects-grid" class:is-list={view === "list"}>
-    {#if loading}
-      <div class="loading-state">
-        <div class="loading-spinner"></div>
-        <span>{$_("sidebar.loadingProjects")}</span>
-      </div>
-    {:else if filteredProjects.length === 0 && searchQuery}
-      <div class="empty-state">
+  {#if loading}
+    <div class="state-wrap">
+      <div class="loading-spinner"></div>
+      <span>{$_("sidebar.loadingProjects")}</span>
+    </div>
+  {:else if filteredProjects.length === 0 && searchQuery}
+    <div class="empty-card">
+      <span class="empty-ic">
         <svg
-          width="48"
-          height="48"
+          width="26"
+          height="26"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.5"
-          class="empty-icon"
+          stroke-width="1.8"
+          aria-hidden="true"
         >
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.35-4.35" />
         </svg>
-        <p>{$_("sidebar.noChatsFound")}</p>
-      </div>
-    {:else if projects.length === 0}
-      <div class="glass-empty-card">
+      </span>
+      <h2>{$_("sidebar.noChatsFound")}</h2>
+    </div>
+  {:else if projects.length === 0}
+    <div class="empty-card">
+      <span class="empty-ic">
         <svg
-          width="48"
-          height="48"
+          width="26"
+          height="26"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.5"
-          class="empty-icon"
+          stroke-width="1.6"
           aria-hidden="true"
         >
           <path
             d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"
           />
         </svg>
-        <h3 class="empty-title">{$_("sidebar.noProjectsYet")}</h3>
-        <p class="empty-description">{$_("projects.emptyStateDesc")}</p>
-        <button class="empty-create-btn premium-btn" onclick={openCreateModal}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-          {$_("sidebar.createProject")}
-        </button>
-      </div>
-    {:else if view === "list"}
-      <!-- List view: the Control Hub table pattern (AI Engines / Connectors) —
-           one bordered card, a tinted header row, hairline-separated rows. -->
-      <div class="projects-table">
-        <div class="pt-head" aria-hidden="true">
-          <span class="pt-label">{$_("projects.colName")}</span>
-          <span class="pt-label pt-col-tag">{$_("projects.colTag")}</span>
-          <span class="pt-label pt-col-access">{$_("projects.colAccess")}</span>
-          <span class="pt-label pt-col-updated"
-            >{$_("projects.colUpdated")}</span
-          >
-          <span class="pt-label pt-col-chats">{$_("projects.tabChats")}</span>
-          <span class="pt-label pt-col-actions" aria-hidden="true"></span>
-        </div>
-        <ul class="pt-rows">
-          {#each sortedProjects as project (project.id)}
-            {@const colors = categoryColors[project.category]}
-            <li class="pt-row">
-              <button
-                class="pt-open"
-                type="button"
-                onclick={() => openProject(project)}
-              >
-                <span class="pt-project">
-                  <span
-                    class="card-emoji pt-emoji"
-                    style:--emoji-bg={colors?.bg || "var(--btn-tertiary)"}
-                    style:--emoji-color={colors?.text || "inherit"}
-                    aria-hidden="true">{categoryEmoji[project.category] ||
-                      "📁"}</span
-                  >
-                  <span class="pt-text">
-                    <span class="pt-name" title={project.name}
-                      >{project.name}</span
-                    >
-                    {#if project.description}
-                      <span class="pt-desc">{project.description}</span>
-                    {:else}
-                      <span class="pt-desc pt-desc--empty"
-                        >{$_("projects.noDescription")}</span
-                      >
-                    {/if}
-                  </span>
-                </span>
-                <span class="pt-col-tag">
-                  <span
-                    class="card-badge"
-                    style:--badge-bg={colors?.bg}
-                    style:--badge-text={colors?.text}
-                    style:--badge-border={colors?.border}
-                  >
-                    {categoryLabel(project.category)}
-                  </span>
-                </span>
-                <span
-                  class="pt-cell pt-col-access"
-                  class:pt-team={project.visibility === "team"}
-                >
-                  {@render accessBadge(project)}
-                </span>
-                <span class="pt-cell pt-col-updated"
-                  >{formatDate(project.updatedAt)}</span
-                >
-                <span class="pt-cell pt-col-chats">
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                    />
-                  </svg>
-                  {project.chatCount ?? 0}
-                </span>
-              </button>
-              <span class="pt-actions pt-col-actions">
-                {@render rowMenu(project)}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </div>
-    {:else}
-      {#each sortedProjects as project (project.id)}
-        {@const colors = categoryColors[project.category]}
-        <div
-          class="project-card"
-          style:--cat-bg={colors?.bg || "var(--gx-fill-soft)"}
-          style:--cat-text={colors?.text || "var(--gx-org-primary-500)"}
-          style:--cat-border={colors?.border || "var(--gx-hair)"}
+      </span>
+      <h2>{$_("sidebar.noProjectsYet")}</h2>
+      <p>{$_("projects.emptyStateDesc")}</p>
+      <button class="btn-primary" type="button" onclick={openCreateModal}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          aria-hidden="true"
         >
-          <div class="card-header">
-            <span
-              class="card-emoji"
-              style:--emoji-bg={colors?.bg || "var(--btn-tertiary)"}
-              style:--emoji-color={colors?.text || "inherit"}
-              aria-hidden="true"
-            >
-              {categoryEmoji[project.category] || "📁"}
-            </span>
-            {@render rowMenu(project)}
-          </div>
-
-          <button
-            class="card-main"
-            type="button"
-            onclick={() => openProject(project)}
-          >
-            <div class="card-body">
-              <h3 class="card-title" title={project.name}>{project.name}</h3>
-              {#if project.description}
-                <p class="card-description">{project.description}</p>
-              {:else}
-                <p class="card-description card-description--empty">
-                  {$_("projects.noDescription")}
-                </p>
-              {/if}
-            </div>
-
-            <div class="card-tags">
+          <path
+            d="M8.0026 3.33331V12.6666M3.33594 7.99998H12.6693"
+            stroke-width="1.46667"
+            stroke-linecap="round"
+            stroke="currentColor"
+          />
+        </svg>
+        {$_("sidebar.createProject")}
+      </button>
+    </div>
+  {:else if view === "list"}
+    <!-- List view: the mock's All Projects table -->
+    <table class="list-table">
+      <thead>
+        <tr>
+          <th scope="col">{$_("projects.colName")}</th>
+          <th scope="col" class="c-tag">{$_("projects.colTag")}</th>
+          <th scope="col" class="c-access">{$_("projects.colAccess")}</th>
+          <th scope="col" class="c-upd">{$_("projects.colUpdated")}</th>
+          <th scope="col" class="c-chats">{$_("projects.tabChats")}</th>
+          <th scope="col" class="c-act" aria-hidden="true"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each sortedProjects as project (project.id)}
+          {@const colors = categoryColors[project.category]}
+          <tr data-project={project.name}>
+            <td>
+              <div class="row-name">
+                <span
+                  class="proj-icon md"
+                  style:background={colors?.bg || "var(--chip)"}
+                  style:color={colors?.text || "var(--muted)"}
+                  aria-hidden="true"
+                >
+                  <CategoryIcon category={project.category} size={19} />
+                </span>
+                <div>
+                  <button
+                    class="nm"
+                    type="button"
+                    onclick={() => openProject(project)}
+                  >
+                    {project.name}
+                  </button>
+                  {#if project.description}
+                    <span class="ds">{project.description}</span>
+                  {:else}
+                    <span class="ds ds--empty">
+                      {$_("projects.noDescription")}
+                    </span>
+                  {/if}
+                </div>
+              </div>
+            </td>
+            <td class="c-tag">
               <span
-                class="card-badge"
-                style:--badge-bg={colors?.bg}
-                style:--badge-text={colors?.text}
-                style:--badge-border={colors?.border}
+                class="tag"
+                style:background={colors?.bg}
+                style:color={colors?.text}
+                style:--tag-border={colors?.border}
               >
                 {categoryLabel(project.category)}
               </span>
+            </td>
+            <td class="c-access">
               <span
-                class="card-chip"
-                class:card-chip--team={project.visibility === "team"}
+                class="access"
+                class:access--team={project.visibility === "team"}
               >
                 {@render accessBadge(project)}
               </span>
-            </div>
-
-            <div class="card-footer">
-              <span class="card-date">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
+            </td>
+            <td class="c-upd">{formatDate(project.updatedAt)}</td>
+            <td class="c-chats">{project.chatCount ?? 0}</td>
+            <td class="c-act">{@render rowMenu(project)}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else}
+    <!-- Grid view -->
+    <section class="grid-view" aria-label={$_("sidebar.allProjects")}>
+      {#each sortedProjects as project (project.id)}
+        {@const colors = categoryColors[project.category]}
+        <article class="card" data-project={project.name}>
+          <div class="card-top">
+            <span
+              class="proj-icon lg"
+              style:background={colors?.bg || "var(--chip)"}
+              style:color={colors?.text || "var(--muted)"}
+              aria-hidden="true"
+            >
+              <CategoryIcon category={project.category} size={22} />
+            </span>
+            {@render rowMenu(project)}
+          </div>
+          <div class="card-body">
+            <h3 class="card-title">
+              <button
+                class="card-link"
+                type="button"
+                onclick={() => openProject(project)}
+              >
+                {project.name}
+              </button>
+            </h3>
+            {#if project.description}
+              <p class="card-desc">{project.description}</p>
+            {:else}
+              <p class="card-desc card-desc--empty">
+                {$_("projects.noDescription")}
+              </p>
+            {/if}
+          </div>
+          <div class="tags">
+            <span
+              class="tag"
+              style:background={colors?.bg}
+              style:color={colors?.text}
+              style:--tag-border={colors?.border}
+            >
+              {categoryLabel(project.category)}
+            </span>
+            <span
+              class="tag private"
+              class:team={project.visibility === "team"}
+            >
+              {@render accessBadge(project)}
+            </span>
+          </div>
+          <div class="card-foot">
+            <span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 14 14"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12.25 7C12.25 9.89949 9.89949 12.25 7 12.25C4.1005 12.25 1.75 9.89949 1.75 7C1.75 4.1005 4.1005 1.75 7 1.75C9.89949 1.75 12.25 4.1005 12.25 7Z"
+                  stroke-width="1.05"
                   stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
-                {formatDate(project.updatedAt)}
-              </span>
-              <span class="card-chats" title={$_("projects.tabChats")}>
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
                   stroke="currentColor"
-                  stroke-width="2"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-                  />
-                </svg>
-                {$_("sidebar.projectChats", {
-                  values: { count: project.chatCount ?? 0 },
-                })}
-              </span>
-            </div>
-          </button>
-        </div>
+                />
+                <path
+                  d="M7 4.08331V6.99998L8.75 8.16665"
+                  stroke-width="1.05"
+                  stroke-linecap="round"
+                  stroke="currentColor"
+                />
+              </svg>
+              {formatDate(project.updatedAt)}
+            </span>
+            <span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 14 14"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2.33594 2.91669H11.6693V9.33335H5.2526L2.33594 11.6667V2.91669Z"
+                  stroke-width="1.05"
+                  stroke-linejoin="round"
+                  stroke="currentColor"
+                />
+              </svg>
+              {$_("sidebar.projectChats", {
+                values: { count: project.chatCount ?? 0 },
+              })}
+            </span>
+          </div>
+        </article>
       {/each}
 
-      <!-- The dashed "add" tile closing the grid. -->
-      <button class="new-project-card" type="button" onclick={openCreateModal}>
-        <span class="npc-icon" aria-hidden="true">
+      <!-- The dashed "New project" tile closing the grid. -->
+      <button class="new-card" type="button" onclick={openCreateModal}>
+        <span class="plus">
           <svg
             width="20"
             height="20"
-            viewBox="0 0 24 24"
+            viewBox="0 0 20 20"
             fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
+            aria-hidden="true"
           >
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
+            <path
+              d="M9.9974 4.16669V15.8334M4.16406 10H15.8307"
+              stroke-width="1.83333"
+              stroke-linecap="round"
+              stroke="currentColor"
+            />
           </svg>
         </span>
-        <span class="npc-title">{$_("projects.newProjectCardTitle")}</span>
-        <span class="npc-desc">{$_("projects.newProjectCardDesc")}</span>
+        <span class="new-title">{$_("projects.newProjectCardTitle")}</span>
+        <span class="new-desc">{$_("projects.newProjectCardDesc")}</span>
       </button>
-    {/if}
-  </div>
+    </section>
+  {/if}
 </div>
 
 <CreateProjectModal
@@ -825,946 +824,291 @@ SPDX-License-Identifier: Apache-2.0
 {/if}
 
 <style>
+  /* ===== Grengin "Projects" mock — All Projects (grid + list) =====
+     Tokens scoped to this page so the design matches the Figma file exactly
+     without disturbing the rest of the app's theme. */
   .projects-page {
+    --ink: #0f1e3f;
+    --ink-2: #1f2937;
+    --muted: #566380;
+    --grey-500: #6b7281;
+    --line: #dde4f1;
+    --primary: #427ac6;
+    --primary-ink: #3d66ad;
+    --tint: #eff4fc;
+    --tint-2: #eaf0fb;
+    --chip: #f0f4fb;
+    --page: #f8fafc;
+    --font-ui: "Inter", system-ui, sans-serif;
+    --font-display: "Figtree", "Inter", system-ui, sans-serif;
+
     display: flex;
     flex-direction: column;
-    padding: 32px;
-    font-family: var(--gx-font);
+    gap: 32px;
+    padding: 24px 48px 48px;
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
   }
 
-  .page-header {
+  .projects-page :global(svg) {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .projects-page button {
+    font: inherit;
+    cursor: pointer;
+  }
+
+  /* app.css paints every bare input/textarea/select as a frosted-glass pill
+     (background, blur and an inset shadow). The redesigned controls set their
+     own flat fills, so strip the glass here or it shows through as an inner
+     box behind the search field and the sort dropdown. */
+  .projects-page input,
+  .projects-page select {
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .projects-page :focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: 2px;
+  }
+
+  /* Title block */
+  .title-block {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-lg);
-    margin-bottom: var(--space-xl);
+    align-items: center;
+    gap: 6px;
   }
 
-  .header-text {
+  .title-block .grow {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 6px;
     min-width: 0;
   }
 
-  .header-title-row {
+  .title-row {
     display: flex;
     align-items: center;
-    gap: var(--space-md);
+    gap: 11px;
   }
 
   .page-title {
-    font-family: "Outfit", sans-serif;
-    font-size: 2.1rem;
+    margin: 0;
+    font-size: 28px;
     font-weight: 800;
-    color: var(--text-primary);
-    margin: 0;
-    letter-spacing: -0.035em;
+    color: var(--ink-2);
+    line-height: normal;
   }
 
-  .page-subtitle {
+  .count-badge {
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .subtitle {
     margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--primary-ink);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 16px;
     font-size: 14px;
-    line-height: 1.5;
-    color: var(--gx-slate-500);
-    max-width: 640px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
-  .project-total {
+  .btn-primary:hover {
+    background: #345a9b;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .search {
+    flex: 1;
+    min-width: 240px;
+    height: 48px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .search svg {
+    color: var(--muted);
+  }
+
+  .search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    font: inherit;
+    font-size: 15px;
+    color: var(--ink);
+    background: transparent;
+    padding: 0 2px;
+  }
+
+  .search input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .search:focus-within {
+    border-color: var(--primary-ink);
+  }
+
+  /* The wrapper's focus-within border is the focus indicator; suppress the
+     input's own outline so focusing it doesn't draw a second inner ring. */
+  .search input:focus,
+  .search input:focus-visible {
+    outline: none;
+  }
+
+  .clear-search {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 var(--space-sm);
-    border-radius: var(--radius-full);
-    background: rgba(var(--brand-rgb), 0.08);
-    color: var(--brand);
-    font-size: 0.75rem;
-    font-weight: 700;
-    border: 1px solid color-mix(in oklab, var(--brand) 25%, transparent);
-    box-shadow: 0 0 12px rgba(var(--brand-rgb), 0.1);
+    padding: 2px;
+    border: 0;
+    background: none;
+    border-radius: 6px;
+    color: var(--muted);
   }
 
-  /* Same 37px primary action as the Control Hub headers (".cta-btn"). */
-  .new-project-btn {
-    height: 37px;
+  .clear-search:hover {
+    color: var(--ink);
+    background: var(--chip);
+  }
+
+  .select-btn {
+    position: relative;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .select-btn .sort-input {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 48px;
+    box-sizing: border-box;
+    padding: 0 40px 0 16px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .select-btn .sort-input:focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: 0;
+    border-color: var(--primary-ink);
+  }
+
+  .select-btn > svg {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .layout-toggles {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-    padding: 10px 16px;
-    border: none;
+    height: 31px;
+    box-sizing: border-box;
+    gap: 2px;
+    padding: 2px;
+    background: var(--tint);
     border-radius: 8px;
-    background: var(--gx-org-primary-500);
-    color: #fff;
-    font-family: inherit;
+  }
+
+  .layout-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 27px;
+    box-sizing: border-box;
+    padding: 6px 12px;
+    border: 0;
+    background: none;
+    border-radius: 6px;
+    font-size: 12px;
     font-weight: 600;
-    font-size: 14px;
-    line-height: 100%;
-    white-space: nowrap;
-    cursor: pointer;
+    line-height: 1.2;
+    color: #5f6774;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     transition: background-color 120ms ease;
   }
 
-  .new-project-btn:hover {
-    background: var(--gx-ac-cta-hover);
+  .layout-opt:hover {
     transform: none;
     box-shadow: none;
-    filter: none;
   }
 
-  .new-project-btn:active {
-    transform: none;
+  .layout-opt[aria-current="page"] {
+    background: #fff;
+    color: var(--primary-ink);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
   }
 
-  .new-project-btn:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 2px;
-  }
-
-  .new-project-btn svg {
-    display: block;
-    flex-shrink: 0;
-  }
-
-  /* Search on the left, then the sort dropdown and the grid / list switcher. */
-  .projects-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: var(--space-2xl);
-  }
-
-  .search-bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .sort-select {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .sort-input {
-    height: 37px;
-    appearance: none;
-    -webkit-appearance: none;
-    box-sizing: border-box;
-    padding: 0 34px 0 14px;
-    border: 1px solid var(--gx-hair-strong);
-    border-radius: 10px;
-    background: var(--gx-card);
-    color: var(--text-primary);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 100%;
-    cursor: pointer;
-    transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
-  }
-
-  .sort-input:hover {
-    border-color: color-mix(in oklch, var(--gx-org-primary-500) 35%, var(--gx-hair-strong));
-  }
-
-  .sort-input:focus-visible {
-    outline: none;
-    border-color: var(--gx-org-primary-500);
-    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
-  }
-
-  .sort-chevron {
-    position: absolute;
-    inset-inline-end: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--gx-slate-400);
-    pointer-events: none;
-  }
-
-  /* Same control as the Control Hub's grid / list switchers (AI Engines). */
-  .view-switcher {
-    height: 37px;
-    border-radius: 12px;
-    background: var(--gx-rule-cool);
-    display: flex;
-    gap: 2px;
-    padding: 4px;
-    flex-shrink: 0;
-    box-sizing: border-box;
-  }
-
-  .view-opt {
-    border: 0;
-    border-radius: 8px;
-    padding: 7px 10px;
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    font: inherit;
-    font-weight: 400;
-    font-size: 12px;
-    line-height: 100%;
-    color: var(--gx-an-sub);
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      background-color 120ms ease,
-      color 120ms ease,
-      box-shadow 120ms ease;
-  }
-
-  .view-opt:hover {
-    transform: none;
-    box-shadow: none;
-    background: none;
-  }
-
-  .view-opt[aria-pressed="true"] {
-    background: var(--gx-card);
-    font-weight: 600;
-    color: var(--gx-org-primary-500);
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  }
-
-  .view-opt:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 1px;
-  }
-
-  .search-icon {
-    position: absolute;
-    inset-inline-start: var(--space-md);
-    color: var(--text-secondary);
-    pointer-events: none;
-  }
-
-  .search-input {
-    width: 100%;
-    padding: 0.75rem 1rem 0.75rem 2.5rem;
-    border: 1px solid var(--glass-stroke-dark);
-    border-radius: var(--radius-md);
-    background: rgba(255, 255, 255, 0.02);
-    color: var(--text-primary);
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-    box-shadow: none;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-
-  .search-input:focus {
-    outline: none;
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px rgba(var(--brand-rgb), 0.15);
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .search-input::placeholder {
-    color: var(--text-secondary);
-    opacity: 0.6;
-  }
-
-  .clear-search {
-    position: absolute;
-    inset-inline-end: var(--space-sm);
-    padding: var(--space-xs);
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-  }
-
-  .clear-search:hover {
-    color: var(--text-primary);
-    background: var(--btn-tertiary);
-  }
-
-  .projects-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-lg);
-  }
-
-  /* Step the column count down as the page narrows, so cards never get too
-     cramped below the four-up desktop layout. */
-  @media (max-width: 1280px) {
-    .projects-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 960px) {
-    .projects-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  /* The list view is one full-width table, not a column of cards. */
-  .projects-grid.is-list {
-    display: block;
-  }
-
-  .loading-state {
-    grid-column: 1 / -1;
+  /* State / empty */
+  .state-wrap {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-md);
-    padding: 6rem 2rem;
-    color: var(--text-secondary);
-    font-size: 0.875rem;
-  }
-
-  .empty-state {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-md);
-    padding: 5rem 2rem;
-    color: var(--text-secondary);
-    font-size: 0.9rem;
+    gap: 14px;
+    padding: 72px 24px;
+    color: var(--muted);
+    font-size: 14px;
   }
 
   .loading-spinner {
     width: 32px;
     height: 32px;
-    border: 3px solid var(--glass-stroke-dark);
-    border-top: 3px solid var(--brand);
+    border: 3px solid var(--line);
+    border-top-color: var(--primary-ink);
     border-radius: 50%;
     animation: spin 1s linear infinite;
-  }
-
-  /* Matches the empty states on the project detail page and the cards above
-     it: a flat surface with a hairline ring and a 12px corner. */
-  .glass-empty-card {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 48px 24px;
-    text-align: center;
-    background: var(--gx-card);
-    border: 1px solid var(--gx-hair);
-    border-radius: 12px;
-    width: 100%;
-    margin: 24px 0;
-  }
-
-  .empty-icon {
-    box-sizing: border-box;
-    width: 48px;
-    height: 48px;
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--gx-ring-soft);
-    color: var(--gx-tx-chip-icon-fg);
-    flex-shrink: 0;
-  }
-
-  .empty-title {
-    margin: 0;
-    font-family: var(--gx-font);
-    font-weight: 700;
-    font-size: 16px;
-    line-height: 1.3;
-    color: var(--gx-org-ink);
-  }
-
-  .empty-description {
-    margin: 0;
-    max-width: 460px;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--gx-slate-500);
-  }
-
-  /* The gradient-and-lift CTA belonged to the old glass era; this matches the
-     primary action in every redesigned dialog on the page. */
-  .empty-create-btn.premium-btn {
-    margin-top: 4px;
-    height: 37px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-    border: none;
-    border-radius: 10px;
-    background: var(--gx-tx-chip-icon-fg);
-    color: #fff;
-    font-family: var(--gx-font);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 100%;
-    cursor: pointer;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition: background-color 120ms ease;
-  }
-
-  .empty-create-btn.premium-btn:hover {
-    transform: none;
-    filter: none;
-    box-shadow: none;
-    background: var(--gx-ac-cta-hover);
-  }
-
-  .empty-create-btn.premium-btn:active {
-    transform: none;
-  }
-
-  .empty-create-btn.premium-btn:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 2px;
-  }
-
-  /* ===== ".project-card" (grid view) =====
-     Flat --gx-* card: an even hairline border, a 14px corner and a restrained
-     hover. The tile and action menu share the top row; the name, description,
-     tags, and footer sit below. */
-  .project-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    border: 1px solid var(--gx-hair);
-    border-radius: 14px;
-    background: var(--gx-card);
-    padding: 18px;
-    overflow: visible;
-    transition:
-      border-color 160ms ease,
-      box-shadow 160ms ease,
-      transform 160ms ease;
-  }
-
-  .project-card:hover,
-  .project-card:focus-within {
-    border-color: color-mix(in oklch, var(--cat-text) 45%, var(--gx-hair));
-    box-shadow:
-      0 1px 2px rgba(15, 23, 42, 0.04),
-      0 10px 28px rgba(15, 23, 42, 0.08);
-    transform: translateY(-2px);
-  }
-
-  /* The top row holds the category tile and the action menu. */
-  .card-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 44px;
-    margin-bottom: 14px;
-  }
-
-  .project-card .card-emoji {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    font-size: 21px;
-    background: var(--emoji-bg);
-    box-shadow:
-      inset 0 0 0 1px var(--cat-border),
-      0 1px 2px rgba(15, 23, 42, 0.05);
-  }
-
-  .card-emoji {
-    flex-shrink: 0;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 10px;
-    background: var(--emoji-bg);
-    color: var(--emoji-color);
-    font-size: 19px;
-    line-height: 1;
-  }
-
-  .card-main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 14px;
-    min-width: 0;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    color: inherit;
-    text-align: start;
-    /* The global button style is nowrap, which cut the description off on
-       one line instead of letting it wrap to its two-line clamp. */
-    white-space: normal;
-    cursor: pointer;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  .card-main:hover,
-  .card-main:active {
-    transform: none;
-    box-shadow: none;
-    background: transparent;
-  }
-
-  .card-main:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 4px;
-    border-radius: 10px;
-  }
-
-  .card-body {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-
-  .card-title {
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 700;
-    font-size: 16px;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
-    color: var(--gx-org-ink);
-  }
-
-  .card-description {
-    margin: 0;
-    min-height: calc(13px * 1.5 * 2);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-weight: 400;
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--gx-slate-500);
-  }
-
-  .card-description--empty {
-    font-style: italic;
-    color: var(--gx-slate-400);
-  }
-
-  .card-tags {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .card-badge {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    border-radius: 6px;
-    background: var(--badge-bg);
-    box-shadow: inset 0 0 0 1px var(--badge-border);
-    color: var(--badge-text);
-    font-weight: 600;
-    font-size: 11.5px;
-    line-height: 100%;
-    white-space: nowrap;
-  }
-
-  .card-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 9px;
-    border-radius: 6px;
-    background: var(--gx-fill-soft);
-    color: var(--gx-slate-500);
-    font-weight: 500;
-    font-size: 11.5px;
-    line-height: 100%;
-    white-space: nowrap;
-  }
-
-  .card-chip--team {
-    background: color-mix(in oklch, var(--gx-tx-chip-icon-fg) 10%, transparent);
-    color: var(--gx-tx-chip-icon-fg);
-  }
-
-  .card-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-top: 12px;
-    border-top: 1px solid var(--gx-hair);
-  }
-
-  .card-date,
-  .card-chats {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 500;
-    font-size: 12px;
-    line-height: 100%;
-    color: var(--gx-slate-400);
-    white-space: nowrap;
-  }
-
-  .card-chats {
-    font-variant-numeric: tabular-nums;
-    color: var(--gx-slate-500);
-  }
-
-  /* ===== The kebab action menu (grid cards + list rows) ===== */
-  .row-menu {
-    position: relative;
-    flex-shrink: 0;
-  }
-
-  .kebab-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--gx-slate-500);
-    cursor: pointer;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition:
-      background-color 120ms ease,
-      color 120ms ease;
-  }
-
-  .kebab-btn:hover,
-  .kebab-btn[aria-expanded="true"] {
-    transform: none;
-    background: var(--gx-ring-soft);
-    color: var(--gx-org-ink);
-  }
-
-  .kebab-btn:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 1px;
-  }
-
-  .menu-dropdown {
-    position: absolute;
-    top: calc(100% + 4px);
-    inset-inline-end: 0;
-    min-width: 160px;
-    padding: 6px;
-    background: var(--gx-card);
-    border: 1px solid var(--gx-hair-strong);
-    border-radius: 10px;
-    box-shadow:
-      0 4px 12px rgba(15, 23, 42, 0.1),
-      0 1px 3px rgba(15, 23, 42, 0.06);
-    z-index: 20;
-  }
-
-  .menu-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--gx-org-ink);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    text-align: start;
-    cursor: pointer;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition: background-color 120ms ease;
-  }
-
-  .menu-item:hover {
-    transform: none;
-    box-shadow: none;
-    background: var(--gx-ring-soft);
-  }
-
-  .menu-item svg {
-    flex-shrink: 0;
-    color: var(--gx-slate-500);
-  }
-
-  .menu-item--danger {
-    color: var(--gx-org-danger);
-  }
-
-  .menu-item--danger svg {
-    color: var(--gx-org-danger);
-  }
-
-  .menu-item--danger:hover {
-    background: var(--gx-org-danger-bg);
-  }
-
-  /* ===== The dashed "New project" tile that closes the grid ===== */
-  .new-project-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 220px;
-    height: 100%;
-    padding: 24px;
-    border: 1.5px dashed var(--gx-hair-strong);
-    border-radius: 14px;
-    background: transparent;
-    color: var(--gx-slate-500);
-    text-align: center;
-    /* The global button style is nowrap, which stops the description wrapping
-       and pushes it past the card edges on wide tiles. */
-    white-space: normal;
-    cursor: pointer;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    transition:
-      border-color 160ms ease,
-      background-color 160ms ease,
-      color 160ms ease;
-  }
-
-  .new-project-card:hover {
-    transform: none;
-    box-shadow: none;
-    border-color: var(--gx-org-primary-500);
-    background: color-mix(in oklch, var(--gx-org-primary-500) 4%, transparent);
-    color: var(--gx-org-ink);
-  }
-
-  .new-project-card:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: 2px;
-  }
-
-  .npc-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--gx-ring-soft);
-    color: var(--gx-org-primary-500);
-  }
-
-  .npc-title {
-    font-weight: 700;
-    font-size: 15px;
-    line-height: 1.3;
-    color: var(--gx-org-ink);
-  }
-
-  .npc-desc {
-    display: block;
-    max-width: 220px;
-    font-size: 12.5px;
-    line-height: 1.5;
-    color: var(--gx-slate-500);
-  }
-
-  /* ===== List view: ".projects-table" =====
-     Mirrors the Control Hub tables (".engines-table"): one card with a hairline
-     ring, a tinted header row, 60px rows split by hairlines. The row's columns
-     live on the shared grid template so the header lines up with every row. */
-  .projects-table {
-    --pt-cols: minmax(0, 1fr) 128px 120px 132px 80px 48px;
-    border: 1px solid var(--gx-hair-strong);
-    border-radius: 12px;
-    background: var(--gx-card);
-    overflow: hidden;
-  }
-
-  .pt-head,
-  .pt-row {
-    display: grid;
-    grid-template-columns: var(--pt-cols);
-    column-gap: 16px;
-    align-items: center;
-    padding: 0 18px;
-  }
-
-  .pt-head {
-    min-height: 30px;
-    background: color-mix(
-      in oklch,
-      var(--gx-org-primary-500) 8%,
-      var(--gx-card)
-    );
-  }
-
-  .pt-label {
-    font-weight: 700;
-    font-size: 10px;
-    line-height: 14px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--gx-an-sub);
-    white-space: nowrap;
-  }
-
-  .pt-rows {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .pt-row {
-    min-height: 60px;
-    border-top: 1px solid var(--gx-hair);
-    transition: background-color 120ms ease;
-  }
-
-  .pt-row:hover,
-  .pt-row:focus-within {
-    background: var(--gx-row-hover);
-  }
-
-  /* The clickable part of the row spans every column but the actions, and
-     shares the row's grid so its cells sit under the header labels. */
-  .pt-open {
-    grid-column: 1 / 6;
-    display: grid;
-    grid-template-columns: subgrid;
-    align-items: center;
-    min-width: 0;
-    padding: 10px 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-
-  .pt-open:hover,
-  .pt-open:active {
-    transform: none;
-    box-shadow: none;
-    background: none;
-  }
-
-  .pt-open:focus-visible {
-    outline: 2px solid var(--gx-org-primary-500);
-    outline-offset: -2px;
-    border-radius: 6px;
-  }
-
-  .pt-project {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .pt-emoji {
-    width: 36px;
-    height: 36px;
-    font-size: 17px;
-  }
-
-  .pt-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .pt-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 600;
-    font-size: 14px;
-    line-height: 1.3;
-    color: var(--gx-org-ink);
-  }
-
-  .pt-desc {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 12.5px;
-    line-height: 1.4;
-    color: var(--gx-slate-500);
-  }
-
-  .pt-desc--empty {
-    font-style: italic;
-    color: var(--gx-slate-400);
-  }
-
-  .pt-cell {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-size: 13px;
-    line-height: 1.3;
-    color: var(--gx-slate-500);
-    white-space: nowrap;
-  }
-
-  .pt-col-chats {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .pt-team {
-    color: var(--gx-tx-chip-icon-fg);
-  }
-
-  .pt-actions {
-    display: flex;
-    justify-content: flex-end;
   }
 
   @keyframes spin {
@@ -1773,62 +1117,526 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  .empty-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 56px 24px;
+    text-align: center;
+    background: #fff;
+    border: 1px dashed var(--line);
+    border-radius: 20px;
+  }
+
+  .empty-ic {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .empty-card h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: -0.3px;
+    color: var(--ink);
+  }
+
+  .empty-card p {
+    margin: 0;
+    max-width: 420px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .empty-card .btn-primary {
+    margin-top: 8px;
+  }
+
+  /* ===== Grid view ===== */
+  .grid-view {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 1280px) {
+    .grid-view {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 960px) {
+    .grid-view {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px 20px 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: relative;
+  }
+
+  .card:hover {
+    border-color: #c6d2e8;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .proj-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .proj-icon.lg {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    font-size: 22px;
+  }
+
+  .proj-icon.md {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 19px;
+  }
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 21px;
+    letter-spacing: -0.3px;
+    color: var(--ink);
+    line-height: normal;
+  }
+
+  /* The title is the card's link; its ::after is stretched over the whole
+     card so a click anywhere opens the project (the kebab sits above it via
+     its own z-index). background/shadow are stripped so app.css's glass pill
+     doesn't paint a white box behind the title. */
+  .card-link {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+    display: inline;
+    /* The title is a <button>; app.css gives bare buttons a hover transform.
+       A transform here would re-root the stretched ::after to the title box,
+       collapsing the full-card overlay and causing a hover on/off flicker.
+       Keep it transform-free so the overlay always spans the whole card. */
+    transform: none;
+    transition: none;
+  }
+
+  .card-link:hover,
+  .card-link:active {
+    transform: none;
+  }
+
+  .card-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    z-index: 1;
+  }
+
+  .card-desc {
+    margin: 0;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    /* Reserve two lines so every card is the same height and the dashed
+       "New project" tile lines up with them. */
+    min-height: 42px;
+  }
+
+  .card-desc--empty {
+    font-style: italic;
+    opacity: 0.85;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    border: none;
+    box-shadow: none;
+  }
+
+  .tag.private {
+    background: var(--chip);
+    color: var(--muted);
+    font-weight: 500;
+    box-shadow: none;
+  }
+
+  .tag.private.team {
+    background: color-mix(in srgb, var(--primary-ink) 10%, transparent);
+    color: var(--primary-ink);
+  }
+
+  .card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--line);
+    padding-top: 15px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .card-foot span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* More / kebab menu */
+  .row-menu {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+
+  .more-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: background-color 120ms ease;
+    color: var(--muted);
+  }
+
+  .more-btn:hover,
+  .more-btn[aria-expanded="true"] {
+    background: var(--chip);
+    transform: none;
+    box-shadow: none;
+  }
+
+  .menu-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    inset-inline-end: 0;
+    min-width: 170px;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    z-index: 30;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: start;
+  }
+
+  .menu-item:hover {
+    background: var(--tint);
+  }
+
+  .menu-item svg {
+    color: var(--muted);
+  }
+
+  .menu-item--danger {
+    color: #c0392b;
+  }
+
+  .menu-item--danger svg {
+    color: #c0392b;
+  }
+
+  .menu-item--danger:hover {
+    background: #fdecea;
+  }
+
+  /* New-project tile */
+  .new-card {
+    align-self: stretch;
+    min-height: 220px;
+    border: 1px dashed var(--line);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    padding: 20px;
+    background: transparent;
+    color: var(--muted);
+    white-space: normal;
+  }
+
+  .new-card:hover {
+    border-color: #b9c7e2;
+    background: #fbfcfe;
+  }
+
+  .new-card .plus {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: var(--tint-2);
+    color: var(--primary-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .new-card .new-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--ink);
+  }
+
+  .new-card .new-desc {
+    font-size: 13px;
+    line-height: 19.5px;
+    color: var(--muted);
+    max-width: 200px;
+  }
+
+  /* ===== List view ===== */
+  .list-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .list-table th {
+    text-align: left;
+    padding: 12px 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    line-height: normal;
+  }
+
+  .list-table td {
+    border-top: 1px solid var(--line);
+    padding: 15px 0 14px;
+    font-size: 14px;
+    color: var(--muted);
+    vertical-align: middle;
+  }
+
+  .list-table th:first-child,
+  .list-table td:first-child {
+    padding-left: 24px;
+  }
+
+  .list-table th:last-child,
+  .list-table td:last-child {
+    padding-right: 24px;
+  }
+
+  .list-table th + th,
+  .list-table td + td {
+    padding-left: 16px;
+  }
+
+  .list-table .c-tag {
+    width: 146px;
+  }
+  .list-table .c-access {
+    width: 126px;
+  }
+  .list-table .c-upd {
+    width: 146px;
+  }
+  .list-table .c-chats {
+    width: 90px;
+  }
+  .list-table .c-act {
+    width: 56px;
+  }
+
+  .list-table tbody tr:hover td {
+    background: #f3f6fb;
+  }
+
+  .row-name {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Bare text link. background/shadow/blur/transform are stripped so app.css's
+     glass-pill button style doesn't paint a white box behind the name (same as
+     the grid's .card-link). */
+  .row-name .nm {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 16px;
+    /* Blue because the name is the clickable link to the project. */
+    color: var(--primary-ink);
+    display: block;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+    transition: none;
+    padding: 0;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .row-name .nm:hover,
+  .row-name .nm:active {
+    background: none;
+    box-shadow: none;
+    transform: none;
+    text-decoration: underline;
+  }
+
+  .row-name .ds {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+    display: block;
+  }
+
+  .row-name .ds--empty {
+    font-style: italic;
+    opacity: 0.85;
+  }
+
+  .access {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .access--team {
+    color: var(--primary-ink);
+  }
+
+  .c-act {
+    text-align: right;
+  }
+
+  .c-act .row-menu {
+    display: inline-flex;
+  }
+
+  /* The mock list has no actions column; keep the kebab for functionality
+     but reveal it only on row hover / focus so rows read as clean as the mock. */
+  .list-table .c-act .more-btn {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .list-table tbody tr:hover .c-act .more-btn,
+  .list-table .c-act .more-btn:focus-visible,
+  .list-table .c-act .more-btn[aria-expanded="true"] {
+    opacity: 1;
+  }
+
   @media (max-width: 768px) {
     .projects-page {
-      padding: var(--space-lg);
+      padding: 16px;
+      gap: 20px;
     }
 
-    .page-header {
+    .title-block {
       flex-direction: column;
       align-items: flex-start;
-      gap: var(--space-md);
+      gap: 12px;
     }
 
-    .new-project-btn {
+    .btn-primary {
       width: 100%;
       justify-content: center;
     }
 
-    .projects-grid {
+    .grid-view {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .projects-toolbar {
-      flex-wrap: wrap;
-    }
-
-    .search-bar {
+    .search {
       flex: 1 1 100%;
     }
 
-    /* One card per row: no neighbour to line up with, so drop the reserved
-       second description line. */
-    .card-description {
-      min-height: 0;
-    }
-
-    /* Phones: the table keeps the project and its actions only. */
-    .projects-table {
-      --pt-cols: minmax(0, 1fr) 48px;
-    }
-
-    .pt-head {
-      display: none;
-    }
-
-    .pt-row {
-      padding: 0 12px;
-    }
-
-    .pt-open {
-      grid-column: 1 / 2;
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .pt-open .pt-col-tag,
-    .pt-open .pt-col-access,
-    .pt-open .pt-col-updated,
-    .pt-open .pt-col-chats {
+    .list-table .c-access,
+    .list-table .c-upd {
       display: none;
     }
   }

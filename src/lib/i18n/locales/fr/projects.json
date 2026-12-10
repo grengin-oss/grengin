@@ -136,6 +136,18 @@
     "colVisibility": "Visibilité",
     "colUpdated": "Dernière mise à jour",
     "colActions": "Opérations",
-    "addedManyToProject": "{count} membres ajoutés à {project}"
+    "addedManyToProject": "{count} membres ajoutés à {project}",
+    "setupTitle": "Configurer ce projet",
+    "setupProgress": "{done} sur 3",
+    "setupProgressLabel": "Progression de la configuration",
+    "setupDone": "Terminé",
+    "setupInstructionsTitle": "Ajouter des instructions",
+    "setupInstructionsDesc": "Indiquez à l'IA comment travailler sur ce projet.",
+    "setupSourcesTitle": "Ajouter des sources",
+    "setupSourcesDesc": "Importez des fichiers ou des liens comme contexte pour chaque conversation.",
+    "setupMembersTitle": "Inviter des membres",
+    "setupMembersDesc": "Ce projet est privé. Ajoutez des personnes pour travailler ensemble.",
+    "setupAdd": "Ajouter",
+    "setupInvite": "Inviter"
   }
 }
