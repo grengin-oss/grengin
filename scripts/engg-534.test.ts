@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {
   isImageAttachment,
   isPdfAttachment,
+  isVideoAttachment,
   modelAttachmentBlock,
   modelAllowsMultipleImages,
   modelMissesEarlierFiles,
@@ -22,6 +23,8 @@ const heic = { name: 'IMG_1.HEIC', type: '' }; // extension-only, upper-case
 const pdf = { name: 'report.pdf', type: 'application/pdf' };
 const pdfByExt = { name: 'report.PDF', type: '' };
 const csv = { name: 'data.csv', type: 'text/csv' };
+const mp4 = { name: 'clip.mp4', type: 'video/mp4' };
+const mkv = { name: 'Movie.MKV', type: '' }; // extension-only, blank MIME, upper-case
 
 // ── File-kind detection ──────────────────────────────────────────────────────
 assert.equal(isImageAttachment(png), true);
@@ -31,33 +34,48 @@ assert.equal(isImageAttachment(csv), false);
 assert.equal(isPdfAttachment(pdf), true);
 assert.equal(isPdfAttachment(pdfByExt), true);
 assert.equal(isPdfAttachment(png), false);
+assert.equal(isVideoAttachment(mp4), true);
+assert.equal(isVideoAttachment(mkv), true); // blank MIME, matched by extension
+assert.equal(isVideoAttachment(png), false);
+assert.equal(isVideoAttachment(pdf), false);
+assert.equal(isVideoAttachment(csv), false);
 
 // ── modelAttachmentBlock: only an explicit `false` blocks ────────────────────
 const noVision: ModelInfo = { key: 'm', name: 'M', supports_vision: false };
 const noPdf: ModelInfo = { key: 'm', name: 'M', supports_pdf_native: false };
+const noVideo: ModelInfo = { key: 'm', name: 'M', supports_video: false };
 const full: ModelInfo = {
   key: 'm',
   name: 'M',
   supports_vision: true,
   supports_pdf_native: true,
   supports_multiple_images: true,
+  supports_video: true,
 };
 const silent: ModelInfo = { key: 'm', name: 'M' }; // sends none of the fields
 
-// No vision → images blocked, but other files (incl. PDFs) are not.
+// No vision → images blocked, but other files (incl. PDFs, videos) are not.
 assert.equal(modelAttachmentBlock(noVision, png), 'no_images');
 assert.equal(modelAttachmentBlock(noVision, heic), 'no_images');
 assert.equal(modelAttachmentBlock(noVision, pdf), null);
 assert.equal(modelAttachmentBlock(noVision, csv), null);
+assert.equal(modelAttachmentBlock(noVision, mp4), null);
 
 // No PDF → PDFs blocked, images fine.
 assert.equal(modelAttachmentBlock(noPdf, pdf), 'no_pdf');
 assert.equal(modelAttachmentBlock(noPdf, pdfByExt), 'no_pdf');
 assert.equal(modelAttachmentBlock(noPdf, png), null);
 
+// No video → videos blocked, images/PDFs/docs fine.
+assert.equal(modelAttachmentBlock(noVideo, mp4), 'no_video');
+assert.equal(modelAttachmentBlock(noVideo, mkv), 'no_video');
+assert.equal(modelAttachmentBlock(noVideo, png), null);
+assert.equal(modelAttachmentBlock(noVideo, pdf), null);
+assert.equal(modelAttachmentBlock(noVideo, csv), null);
+
 // A fully-capable model and a model that sends no capability fields both allow
 // everything (today's behaviour is preserved for silent models).
-for (const file of [png, heic, pdf, csv]) {
+for (const file of [png, heic, pdf, csv, mp4, mkv]) {
   assert.equal(modelAttachmentBlock(full, file), null);
   assert.equal(modelAttachmentBlock(silent, file), null);
 }
@@ -80,6 +98,9 @@ assert.equal(modelMissesEarlierFiles(full, [png, pdf, csv]), false);
 assert.equal(modelMissesEarlierFiles(silent, [png, pdf]), false);
 assert.equal(modelMissesEarlierFiles(noVision, []), false);
 assert.equal(modelMissesEarlierFiles(undefined, [png, pdf]), false);
+assert.equal(modelMissesEarlierFiles(noVideo, [png, pdf, csv]), false);
+assert.equal(modelMissesEarlierFiles(noVideo, [csv, mp4]), true);
+assert.equal(modelMissesEarlierFiles(full, [png, pdf, csv, mp4]), false);
 
 // ── Live /models catalog shapes (single-image + no-PDF, image-gen, deepseek) ─
 const gpt61Sol: ModelInfo = {
@@ -184,5 +205,39 @@ const imagesPdfOnly: GlobalAttachments = {
   accepted_types: ['image/*', 'application/pdf', '.png', '.pdf'],
 };
 assert.equal(modelAcceptAttribute(imagesPdfOnly, deepseekV4Pro), undefined);
+
+// ── Video capability narrows the picker like images/PDFs ─────────────────────
+const limitsWithVideo: GlobalAttachments = {
+  ...limits,
+  accepted_types: ['image/*', 'video/*', 'application/pdf', 'text/*', '.mp4', '.csv'],
+};
+// Video-capable (full) / silent models keep the whole explicit list.
+assert.equal(
+  modelAcceptAttribute(limitsWithVideo, full),
+  'image/*,video/*,application/pdf,text/*,.mp4,.csv',
+);
+assert.equal(
+  modelAcceptAttribute(limitsWithVideo, silent),
+  'image/*,video/*,application/pdf,text/*,.mp4,.csv',
+);
+// No video → both the `video/*` wildcard and the `.mp4` extension are dropped;
+// everything else stays.
+assert.equal(
+  modelAcceptAttribute(limitsWithVideo, noVideo),
+  'image/*,application/pdf,text/*,.csv',
+);
+
+// Unrestricted global list: a video-less model gets the curated allowlist with
+// `video/*` hidden, while images/PDFs stay (vision/pdf not restricted here).
+const openNoVideo = modelAcceptAttribute(limitsOpen, noVideo);
+assert.ok(openNoVideo, 'a video-less model under `*/*` gets a curated list');
+assert.ok(!openNoVideo!.split(',').includes('video/*'), 'videos are hidden');
+assert.ok(openNoVideo!.split(',').includes('image/*'), 'images stay (vision not restricted)');
+assert.ok(openNoVideo!.includes('application/pdf'), 'PDF stays (pdf not restricted)');
+assert.ok(openNoVideo!.includes('text/*'), 'documents stay available');
+
+// A fully-capable model under `*/*` still restricts nothing → video stays
+// offered and the picker is left fully unrestricted.
+assert.equal(modelAcceptAttribute(limitsOpen, full), undefined);
 
 console.log('engg-534.test.ts: all assertions passed');

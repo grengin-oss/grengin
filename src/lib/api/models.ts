@@ -31,6 +31,13 @@ export interface ModelInfo {
    */
   supports_multiple_images?: boolean;
   supports_pdf_native?: boolean;
+  /**
+   * Whether the model can read video attachments. Absent on older/gateway
+   * responses → treated as "supported" (today's behaviour); only an explicit
+   * `false` drops videos from the picker and blocks them on attach. Mirrors
+   * `supports_vision` for images. (grengin-api /models.)
+   */
+  supports_video?: boolean;
   supports_web_search?: boolean;
   /** Max images an image model may return per request. A model property, not a user control. */
   max_images?: number | null;
@@ -248,6 +255,52 @@ export function isImageAttachment(file: { name: string; type: string }): boolean
   return IMAGE_MIME_TYPES.includes(type) || IMAGE_EXTENSIONS.some((ext) => name.endsWith(ext));
 }
 
+/** Video MIME types the composer recognises as attachable videos. */
+const VIDEO_MIME_TYPES = [
+  'video/mp4',
+  'video/webm',
+  'video/ogg',
+  'video/quicktime',
+  'video/x-msvideo',
+  'video/x-matroska',
+  'video/mpeg',
+  'video/3gpp',
+  'video/3gpp2',
+  'video/x-ms-wmv',
+  'video/x-flv',
+];
+
+/** Video filename extensions the composer recognises as attachable videos. */
+const VIDEO_EXTENSIONS = [
+  '.mp4',
+  '.m4v',
+  '.webm',
+  '.ogv',
+  '.mov',
+  '.avi',
+  '.mkv',
+  '.mpeg',
+  '.mpg',
+  '.3gp',
+  '.wmv',
+  '.flv',
+];
+
+/**
+ * Does the file look like a video (by MIME type or extension)? Browsers leave
+ * the MIME blank for some containers (e.g. `.mkv`), so the extension list backs
+ * up the type check — mirrors {@link isImageAttachment}.
+ */
+export function isVideoAttachment(file: { name: string; type: string }): boolean {
+  const type = (file.type || '').toLowerCase();
+  const name = (file.name || '').toLowerCase();
+  return (
+    type.startsWith('video/') ||
+    VIDEO_MIME_TYPES.includes(type) ||
+    VIDEO_EXTENSIONS.some((ext) => name.endsWith(ext))
+  );
+}
+
 /** Does the file look like a PDF (by MIME type or `.pdf` extension)? */
 export function isPdfAttachment(file: { name: string; type: string }): boolean {
   const type = (file.type || '').toLowerCase();
@@ -267,26 +320,36 @@ function isPdfAcceptToken(token: string): boolean {
   return token === 'application/pdf' || token === '.pdf';
 }
 
+/** Does an HTML `accept` token (MIME, `type/*`, or `.ext`) name a video kind? */
+function isVideoAcceptToken(token: string): boolean {
+  if (token === 'video/*') return true;
+  if (token.startsWith('.')) return VIDEO_EXTENSIONS.includes(token);
+  return token.startsWith('video/') || VIDEO_MIME_TYPES.includes(token);
+}
+
 /** `image/*` is the one image token added to the picker for vision models. */
 const IMAGE_ACCEPT_TOKENS = ['image/*'];
 
 /** The PDF tokens added to the picker for models with native PDF support. */
 const PDF_ACCEPT_TOKENS = ['application/pdf', '.pdf'];
 
+/** `video/*` is the one video token added to the picker for video-capable models. */
+const VIDEO_ACCEPT_TOKENS = ['video/*'];
+
 /**
- * The non-image, non-PDF file kinds the composer supports, used to build the
- * picker's `accept` list when the backend leaves the global list unrestricted
- * (the match-anything token). The HTML `accept` attribute is an allowlist — it
- * can't say "anything except images" — so to reflect model capabilities we list the
- * document, data, media and code types here and add image/PDF tokens only when
- * the model supports them. Kept broad so narrowing hides only what the model
+ * The non-image, non-PDF, non-video file kinds the composer supports, used to
+ * build the picker's `accept` list when the backend leaves the global list
+ * unrestricted (the match-anything token). The HTML `accept` attribute is an
+ * allowlist — it can't say "anything except images" — so to reflect model
+ * capabilities we list the document, data, audio and code types here and add
+ * image/PDF/video tokens only when the model supports them. Kept broad so
+ * narrowing hides only what the model
  * can't read; anything missing can still be drag-dropped (that path validates
  * against the unrestricted global list, not this one).
  */
 const DEFAULT_DOCUMENT_ACCEPT_TOKENS = [
   'text/*',
   'audio/*',
-  'video/*',
   // Documents & rich text
   '.doc',
   '.docx',
@@ -341,16 +404,17 @@ const DEFAULT_DOCUMENT_ACCEPT_TOKENS = [
 /**
  * The HTML `accept` value for the file input, narrowed to what the selected
  * model can actually read (ENGG-534). Image tokens are dropped when the model
- * can't see images (`supports_vision: false`) and PDF tokens when it can't read
- * PDFs (`supports_pdf_native: false`), so the OS file picker only offers files
- * the model supports.
+ * can't see images (`supports_vision: false`), PDF tokens when it can't read
+ * PDFs (`supports_pdf_native: false`), and video tokens when it can't read
+ * videos (`supports_video: false`), so the OS file picker only offers files the
+ * model supports.
  *
  * - An explicit global `accepted_types` list is filtered down by capability.
  * - An unrestricted, match-anything global list can't be filtered — `accept`
  *   is an allowlist, not a denylist — so when the model restricts
  *   something we fall back to a curated set ({@link DEFAULT_DOCUMENT_ACCEPT_TOKENS})
- *   plus image/PDF tokens only where supported; when the model restricts nothing
- *   the picker is left fully unrestricted (today's behaviour).
+ *   plus image/PDF/video tokens only where supported; when the model restricts
+ *   nothing the picker is left fully unrestricted (today's behaviour).
  *
  * The post-selection {@link modelAttachmentBlock} check still guards anything
  * that reaches the composer by other means (drag-and-drop, paste). A model that
@@ -362,31 +426,34 @@ export function modelAcceptAttribute(
 ): string | undefined {
   const noImages = model?.supports_vision === false;
   const noPdf = model?.supports_pdf_native === false;
+  const noVideo = model?.supports_video === false;
   const types = limits.accepted_types ?? [];
   const unrestricted =
     types.length === 0 || types.some((t) => t === '*/*' || t === '*');
 
   if (unrestricted) {
     // Nothing to narrow → keep the picker fully unrestricted.
-    if (!noImages && !noPdf) return undefined;
+    if (!noImages && !noPdf && !noVideo) return undefined;
     // Build a capability-aware allowlist from the curated default set.
     const tokens = [
       ...DEFAULT_DOCUMENT_ACCEPT_TOKENS,
       ...(noImages ? [] : IMAGE_ACCEPT_TOKENS),
       ...(noPdf ? [] : PDF_ACCEPT_TOKENS),
+      ...(noVideo ? [] : VIDEO_ACCEPT_TOKENS),
     ];
     return tokens.join(',');
   }
 
   // Explicit global list → filter it down by capability.
-  if (!noImages && !noPdf) return attachmentAcceptAttribute(limits);
+  if (!noImages && !noPdf && !noVideo) return attachmentAcceptAttribute(limits);
   const narrowed = types.filter((raw) => {
     const token = raw.trim().toLowerCase();
     if (noImages && isImageAcceptToken(token)) return false;
     if (noPdf && isPdfAcceptToken(token)) return false;
+    if (noVideo && isVideoAcceptToken(token)) return false;
     return true;
   });
-  // Everything was image/PDF and the model takes neither → nothing left to
+  // Everything was image/PDF/video and the model takes none → nothing left to
   // enumerate; leave the picker unrestricted rather than block all files.
   if (narrowed.length === 0) return undefined;
   return narrowed.join(',');
@@ -397,11 +464,12 @@ export function modelAcceptAttribute(
  * explicit `false` on the model's capability field blocks the file; absent
  * fields keep today's behaviour (the attachment is allowed). `no_images` covers
  * a model that can't see images at all (`supports_vision: false`); `no_pdf`
- * covers a model that can't read PDFs (`supports_pdf_native: false`). The
- * one-image-per-message cap (`supports_multiple_images: false`) is a count
+ * covers a model that can't read PDFs (`supports_pdf_native: false`);
+ * `no_video` covers a model that can't read videos (`supports_video: false`).
+ * The one-image-per-message cap (`supports_multiple_images: false`) is a count
  * constraint handled separately — see {@link modelAllowsMultipleImages}.
  */
-export type ModelAttachmentBlock = 'no_images' | 'no_pdf';
+export type ModelAttachmentBlock = 'no_images' | 'no_pdf' | 'no_video';
 
 export function modelAttachmentBlock(
   model: ModelInfo | undefined | null,
@@ -410,6 +478,7 @@ export function modelAttachmentBlock(
   if (!model) return null;
   if (model.supports_vision === false && isImageAttachment(file)) return 'no_images';
   if (model.supports_pdf_native === false && isPdfAttachment(file)) return 'no_pdf';
+  if (model.supports_video === false && isVideoAttachment(file)) return 'no_video';
   return null;
 }
 
