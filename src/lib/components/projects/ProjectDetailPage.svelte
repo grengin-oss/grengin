@@ -1977,7 +1977,7 @@ SPDX-License-Identifier: Apache-2.0
       </div>
       <!-- Green "done" badge pinned to the right edge of a completed step card. -->
       {#snippet stepCheck()}
-        <span class="step-check" aria-label="Done" role="img">
+        <span class="step-check" aria-label={$_("projects.setupDone")} role="img">
           <svg
             width="14"
             height="14"
@@ -1995,15 +1995,15 @@ SPDX-License-Identifier: Apache-2.0
       {/snippet}
 
       <!-- Setup checklist rail -->
-      <aside class="rail" aria-label="Set up this project">
+      <aside class="rail" aria-label={$_("projects.setupTitle")}>
         <div class="rail-head">
-          <h2>Set up this project</h2>
-          <span>{setupDone} of 3</span>
+          <h2>{$_("projects.setupTitle")}</h2>
+          <span>{$_("projects.setupProgress", { values: { done: setupDone } })}</span>
         </div>
         <div
           class="progress"
           role="progressbar"
-          aria-label="Setup progress"
+          aria-label={$_("projects.setupProgressLabel")}
           aria-valuemin="0"
           aria-valuemax="3"
           aria-valuenow={setupDone}
@@ -2029,14 +2029,14 @@ SPDX-License-Identifier: Apache-2.0
             </svg>
           </span>
           <div class="txt">
-            <h3>Add instructions</h3>
-            <p>Tell the AI how to work on this project.</p>
+            <h3>{$_("projects.setupInstructionsTitle")}</h3>
+            <p>{$_("projects.setupInstructionsDesc")}</p>
             <button
               type="button"
               class="btn-sm"
               onclick={() => (activeTab = "instructions")}
             >
-              {hasInstructions ? "Done" : "Add"}
+              {hasInstructions ? $_("projects.setupDone") : $_("projects.setupAdd")}
             </button>
           </div>
           {#if hasInstructions}{@render stepCheck()}{/if}
@@ -2059,14 +2059,14 @@ SPDX-License-Identifier: Apache-2.0
             </svg>
           </span>
           <div class="txt">
-            <h3>Add sources</h3>
-            <p>Upload files or links as context for every chat.</p>
+            <h3>{$_("projects.setupSourcesTitle")}</h3>
+            <p>{$_("projects.setupSourcesDesc")}</p>
             <button
               type="button"
               class="btn-sm"
               onclick={() => (activeTab = "sources")}
             >
-              {hasSources ? "Done" : "Add"}
+              {hasSources ? $_("projects.setupDone") : $_("projects.setupAdd")}
             </button>
           </div>
           {#if hasSources}{@render stepCheck()}{/if}
@@ -2097,14 +2097,14 @@ SPDX-License-Identifier: Apache-2.0
             </svg>
           </span>
           <div class="txt">
-            <h3>Invite members</h3>
-            <p>This project is private. Add people to work together.</p>
+            <h3>{$_("projects.setupMembersTitle")}</h3>
+            <p>{$_("projects.setupMembersDesc")}</p>
             <button
               type="button"
               class="btn-sm"
               onclick={() => (showMembersModal = true)}
             >
-              {hasMembers ? "Done" : "Invite"}
+              {hasMembers ? $_("projects.setupDone") : $_("projects.setupInvite")}
             </button>
           </div>
           {#if hasMembers}{@render stepCheck()}{/if}

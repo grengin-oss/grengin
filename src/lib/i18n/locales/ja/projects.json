@@ -136,6 +136,18 @@
     "colVisibility": "公開範囲",
     "colUpdated": "最終更新日",
     "colActions": "操作",
-    "addedManyToProject": "{count} 人のメンバーを {project} に追加しました"
+    "addedManyToProject": "{count} 人のメンバーを {project} に追加しました",
+    "setupTitle": "このプロジェクトを設定",
+    "setupProgress": "3 件中 {done} 件",
+    "setupProgressLabel": "設定の進捗",
+    "setupDone": "完了",
+    "setupInstructionsTitle": "指示を追加",
+    "setupInstructionsDesc": "このプロジェクトでの AI の進め方を指定します。",
+    "setupSourcesTitle": "ソースを追加",
+    "setupSourcesDesc": "各チャットのコンテキストとしてファイルやリンクをアップロードします。",
+    "setupMembersTitle": "メンバーを招待",
+    "setupMembersDesc": "このプロジェクトは非公開です。一緒に作業するメンバーを追加しましょう。",
+    "setupAdd": "追加",
+    "setupInvite": "招待"
   }
 }

@@ -136,6 +136,18 @@
     "colVisibility": "Visibilidad",
     "colUpdated": "Última actualización",
     "colActions": "Acciones",
-    "addedManyToProject": "{count} miembros añadidos a {project}"
+    "addedManyToProject": "{count} miembros añadidos a {project}",
+    "setupTitle": "Configura este proyecto",
+    "setupProgress": "{done} de 3",
+    "setupProgressLabel": "Progreso de configuración",
+    "setupDone": "Hecho",
+    "setupInstructionsTitle": "Añadir instrucciones",
+    "setupInstructionsDesc": "Indica a la IA cómo trabajar en este proyecto.",
+    "setupSourcesTitle": "Añadir fuentes",
+    "setupSourcesDesc": "Sube archivos o enlaces como contexto para cada chat.",
+    "setupMembersTitle": "Invitar miembros",
+    "setupMembersDesc": "Este proyecto es privado. Añade personas para trabajar juntas.",
+    "setupAdd": "Añadir",
+    "setupInvite": "Invitar"
   }
 }

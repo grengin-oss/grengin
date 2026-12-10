@@ -136,6 +136,18 @@
     "colVisibility": "Visibility",
     "colUpdated": "Last updated",
     "colActions": "Actions",
-    "addedManyToProject": "{count} members added to {project}"
+    "addedManyToProject": "{count} members added to {project}",
+    "setupTitle": "Set up this project",
+    "setupProgress": "{done} of 3",
+    "setupProgressLabel": "Setup progress",
+    "setupDone": "Done",
+    "setupInstructionsTitle": "Add instructions",
+    "setupInstructionsDesc": "Tell the AI how to work on this project.",
+    "setupSourcesTitle": "Add sources",
+    "setupSourcesDesc": "Upload files or links as context for every chat.",
+    "setupMembersTitle": "Invite members",
+    "setupMembersDesc": "This project is private. Add people to work together.",
+    "setupAdd": "Add",
+    "setupInvite": "Invite"
   }
 }
