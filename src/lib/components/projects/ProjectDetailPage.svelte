@@ -2275,7 +2275,7 @@ SPDX-License-Identifier: Apache-2.0
       <h3 class="confirm-title">{$_("projects.confirmRemoveChat")}</h3>
       <p class="confirm-desc">
         {@html $_("projects.confirmRemoveChatDesc", {
-          values: { title: escapeHtml(confirmRemoveChat.title) },
+          values: { title: escapeHtml(confirmRemoveChat.title ?? $_("sidebar.untitledChat")) },
         })}
       </p>
       <div class="confirm-actions">
