@@ -535,10 +535,14 @@ SPDX-License-Identifier: Apache-2.0
     pendingProjectId = null;
     try {
       await linkProjectToConversation(newConversationId, projectId);
-      window.dispatchEvent(new CustomEvent("refreshChatHistory"));
     } catch (err) {
-      console.error("Failed to link conversation to project:", err);
+      // API 1.0.3+ links the project from the stream request's project_id, so this answers 409.
+      if (!(err instanceof ApiError && err.status === 409)) {
+        console.error("Failed to link conversation to project:", err);
+        return;
+      }
     }
+    window.dispatchEvent(new CustomEvent("refreshChatHistory"));
   }
 
   // Link skills chosen before the conversation existed. Runs once per new conversation.
@@ -1224,6 +1228,7 @@ SPDX-License-Identifier: Apache-2.0
           uploadedFiles,
           webSearch,
           selectedMcpServers,
+          projectId: pendingProjectId,
           ...callbacks,
         }),
     });
