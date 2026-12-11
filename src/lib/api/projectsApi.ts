@@ -37,8 +37,22 @@ function notifyProjectsChanged() {
   window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
 }
 
+const PROJECT_PAGE_SIZE = 100;
+const MAX_PROJECT_PAGES = 50;
+
+/** Every project the user can see. The API pages at most 100 at a time (default 20). */
 export async function listProjects(): Promise<ProjectListResponse> {
-  return camelizeKeys<ProjectListResponse>(await request('/projects'));
+  const projects: ProjectListResponse['projects'] = [];
+  let total = 0;
+  for (let page = 0; page < MAX_PROJECT_PAGES; page++) {
+    const response = camelizeKeys<ProjectListResponse>(
+      await request(`/projects?limit=${PROJECT_PAGE_SIZE}&offset=${page * PROJECT_PAGE_SIZE}`),
+    );
+    projects.push(...response.projects);
+    total = response.total;
+    if (response.projects.length < PROJECT_PAGE_SIZE || projects.length >= total) break;
+  }
+  return { projects, total };
 }
 
 export async function getProject(id: string): Promise<Project> {
