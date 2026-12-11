@@ -485,6 +485,7 @@ SPDX-License-Identifier: Apache-2.0
           {#each stepGroups as group (group.key)}
             {@const isBatch = group.items.length > 1}
             {@const isGroupExpanded = expandedGroups.has(group.key)}
+            {@const failedCount = group.items.filter((i) => i.status === 'error').length}
 
             {#if isBatch}
               <!-- Batch Group -->
@@ -495,7 +496,7 @@ SPDX-License-Identifier: Apache-2.0
                   onclick={() => toggleGroup(group.key)}
                   aria-expanded={isGroupExpanded}
                 >
-                  <span class="node-bullet"></span>
+                  <span class="node-bullet" class:node-bullet--err={group.hasError}></span>
 
                   {#if group.service}
                     <span class="svc-tag">
@@ -506,6 +507,9 @@ SPDX-License-Identifier: Apache-2.0
 
                   <span class="node-title">{group.cleanName}</span>
                   <span class="count-tag">{group.items.length} calls</span>
+                  {#if failedCount > 0}
+                    <span class="count-tag count-tag--fail">{failedCount} failed</span>
+                  {/if}
 
                   <div class="node-end">
                     {#if group.totalDuration > 0}
@@ -532,6 +536,11 @@ SPDX-License-Identifier: Apache-2.0
                         >
                           <span class="sub-branch">↳</span>
                           <span class="sub-idx">#{itemIdx + 1}</span>
+                          <span
+                            class="sub-bullet"
+                            class:sub-bullet--run={item.status === 'pending' || item.status === 'running'}
+                            class:sub-bullet--err={item.status === 'error'}
+                          ></span>
 
                           {#if item.toolCall.input?.value}
                             {@const entries = Object.entries(item.toolCall.input.value)}
@@ -1065,6 +1074,11 @@ SPDX-License-Identifier: Apache-2.0
     border-radius: 3px;
   }
 
+  .count-tag--fail {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
+  }
+
   .arg-row {
     display: inline-flex;
     align-items: center;
@@ -1170,6 +1184,17 @@ SPDX-License-Identifier: Apache-2.0
     color: #94a3b8;
     flex-shrink: 0;
   }
+
+  .sub-bullet {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #10b981;
+    flex-shrink: 0;
+  }
+
+  .sub-bullet--run { background: #3b82f6; }
+  .sub-bullet--err { background: #ef4444; }
 
   /* ─── Inspector Tray ─── */
   .inspector-tray {

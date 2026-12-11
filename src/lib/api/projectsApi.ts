@@ -172,7 +172,7 @@ export async function getProjectArtifacts(projectId: string): Promise<ProjectArt
 export async function linkProjectToConversation(conversationId: string, projectId: string): Promise<void> {
   await request<void>(`/conversations/${conversationId}/projects`, {
     method: 'POST',
-    body: JSON.stringify({ projectId }),
+    body: JSON.stringify({ project_id: projectId }),
   });
 }
 
