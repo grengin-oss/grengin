@@ -89,8 +89,8 @@ export interface ProjectDetail extends Project {
 
 export interface ProjectChat {
   id: string;
-  title: string;
-  lastMessage: string;
+  title: string | null;
+  lastMessage?: string | null;
   messageCount: number;
   createdAt: string;
   updatedAt: string;

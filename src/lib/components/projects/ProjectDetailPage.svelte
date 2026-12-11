@@ -292,15 +292,13 @@ SPDX-License-Identifier: Apache-2.0
   let filteredChats = $derived(
     chats.length
       ? searchChats.trim()
-        ? chats.filter(
-            (c) =>
-              c.title
-                .toLowerCase()
-                .includes(searchChats.trim().toLowerCase()) ||
-              c.lastMessage
-                .toLowerCase()
-                .includes(searchChats.trim().toLowerCase()),
-          )
+        ? chats.filter((c) => {
+            const query = searchChats.trim().toLowerCase();
+            return (
+              (c.title ?? "").toLowerCase().includes(query) ||
+              (c.lastMessage ?? "").toLowerCase().includes(query)
+            );
+          })
         : chats
       : [],
   );
@@ -366,7 +364,7 @@ SPDX-License-Identifier: Apache-2.0
         id: `chat_created_${chat.id}`,
         type: "chat_created",
         title: $_("projects.actChatStarted"),
-        description: chat.title,
+        description: chat.title ?? $_("sidebar.untitledChat"),
         timestamp: chat.createdAt,
         icon: "💬",
       });
@@ -377,7 +375,7 @@ SPDX-License-Identifier: Apache-2.0
           title: $_("projects.actChatActivity", {
             values: { count: chat.messageCount },
           }),
-          description: chat.lastMessage,
+          description: chat.lastMessage ?? "",
           timestamp: chat.updatedAt,
           icon: "🔄",
         });
@@ -1223,10 +1221,14 @@ SPDX-License-Identifier: Apache-2.0
                         </svg>
                       </div>
                       <div class="chat-card-body">
-                        <span class="chat-card-title">{chat.title}</span>
-                        <span class="chat-card-preview">
-                          {chat.lastMessage}
-                        </span>
+                        <span class="chat-card-title"
+                          >{chat.title ?? $_("sidebar.untitledChat")}</span
+                        >
+                        {#if chat.lastMessage}
+                          <span class="chat-card-preview">
+                            {chat.lastMessage}
+                          </span>
+                        {/if}
                       </div>
                       <div class="chat-card-meta">
                         <div class="meta-row">
