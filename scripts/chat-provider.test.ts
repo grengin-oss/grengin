@@ -58,6 +58,10 @@ try {
     assert.equal(call.body.model_name, 'deepseek-flash');
   }
   assert.deepEqual(calls.map(c=>c.method), ['POST','POST','PATCH','PATCH']);
+  assert.ok(calls.every(c => !('project_id' in c.body)), 'no project_id unless the chat starts from a project');
+  await sendMessage({...options, projectId: 'project-1'});
+  assert.equal(calls.at(-1)?.body.project_id, 'project-1', 'a chat started from a project sends project_id (snake_case)');
+  calls.pop();
   const before = calls.length;
   for (const bad of [{provider:''}, {provider:undefined}, {modelName:''}, {modelName:undefined}]) {
     await assert.rejects(sendMessage({...options,...bad} as any), /Select an available/);

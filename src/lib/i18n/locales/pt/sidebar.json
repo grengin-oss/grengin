@@ -109,7 +109,6 @@
     "loadingProjects": "Carregando projetos...",
     "projectOptions": "Opções do projeto",
     "share": "Compartilhar",
-    "shareLinkCopied": "Link de compartilhamento copiado para a área de transferência",
     "shareProjectError": "Falha ao gerar link de compartilhamento",
     "allProjects": "Todos os Projetos",
     "projectChats": "{count} conversas",
@@ -130,7 +129,9 @@
     "pastYear": "Ano passado",
     "older": "Mais antigo",
     "noMatchesFor": "Nenhum resultado para “{query}”",
-    "tryShorterWord": "Tente uma palavra mais curta ou outra grafia."
+    "tryShorterWord": "Tente uma palavra mais curta ou outra grafia.",
+    "copyProjectLink": "Copiar link do projeto",
+    "projectLinkCopied": "Link do projeto copiado. Ele só abre para quem já tem acesso a este projeto."
   },
   "topBar": {
     "alerts": "Alertas",

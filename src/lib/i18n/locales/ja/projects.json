@@ -148,6 +148,11 @@
     "setupMembersTitle": "メンバーを招待",
     "setupMembersDesc": "このプロジェクトは非公開です。一緒に作業するメンバーを追加しましょう。",
     "setupAdd": "追加",
-    "setupInvite": "招待"
+    "setupInvite": "招待",
+    "sourceStatusError": "処理に失敗しました",
+    "sourceStatusProcessing": "処理中",
+    "sourceStatusNoFile": "ファイルなし",
+    "sourceProcessingFailed": "{name} を処理できませんでした: {reason}",
+    "chatsPrivateHint": "このプロジェクトにリンクされたチャットは、開始したユーザーだけが閲覧できます。他のメンバーには表示されません。"
   }
 }

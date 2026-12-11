@@ -355,7 +355,8 @@
         "download": "다운로드",
         "fileUnavailable": "이 파일은 더 이상 사용할 수 없습니다",
         "downloadError": "파일을 다운로드할 수 없습니다."
-      }
+      },
+      "expiryRequired": "만료 날짜를 선택하거나 만료 옵션을 해제하세요."
     }
   }
 }

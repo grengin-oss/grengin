@@ -68,13 +68,24 @@ SPDX-License-Identifier: Apache-2.0
     if (!selectedProjectId || !artifactTitle.trim()) return;
     saving = true;
     try {
-      await contributeArtifact(selectedProjectId, {
+      const source = await contributeArtifact(selectedProjectId, {
         title: artifactTitle.trim(),
         content: messageContent,
         contentType,
       });
       const projectName = projects.find((p) => p.id === selectedProjectId)?.name;
-      toast.success($_('chat.saveToProject.saved', { values: { name: projectName ?? '' } }));
+      if (source.processingStatus === 'error') {
+        toast.error(
+          $_('projects.sourceProcessingFailed', {
+            values: {
+              name: source.fileName,
+              reason: source.processingError || $_('projects.sourceStatusError'),
+            },
+          }),
+        );
+      } else {
+        toast.success($_('chat.saveToProject.saved', { values: { name: projectName ?? '' } }));
+      }
       isOpen = false;
       onclose();
     } catch {

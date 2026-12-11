@@ -56,6 +56,7 @@ SPDX-License-Identifier: Apache-2.0
   let notify = $state(false);
   let expiryEnabled = $state(false);
   let expiryValue = $state(''); // datetime-local string
+  let createExpiryTouched = $state(false);
   let creating = $state(false);
 
   // Department notifications default on; organization notifications default off
@@ -83,6 +84,7 @@ SPDX-License-Identifier: Apache-2.0
   let editingId = $state<string | null>(null);
   let editExpiryEnabled = $state(false);
   let editExpiryValue = $state('');
+  let editExpiryTouched = $state(false);
   let editRefreshSnapshot = $state(false);
   let savingEdit = $state(false);
   let confirmRevokeId = $state<string | null>(null);
@@ -163,13 +165,18 @@ SPDX-License-Identifier: Apache-2.0
 
   async function handleCreate() {
     if (!canSubmitCreate) return;
+    // A checked expiry with no date would otherwise create a link that never expires.
+    if (expiryEnabled && !expiryValue) {
+      createExpiryTouched = true;
+      return;
+    }
     creating = true;
     try {
       const share = await createChatShare(conversationId, {
         access: newAccess,
         ...(newAccess === 'department' ? { department_ids: selectedDeptIds } : {}),
         notify,
-        ...(expiryEnabled && expiryValue ? { expires_at: toIso(expiryValue) } : {}),
+        ...(expiryEnabled ? { expires_at: toIso(expiryValue) } : {}),
       });
       // Prepend (newest first), replacing any entry the server may have merged.
       shares = [share, ...shares.filter((s) => s.id !== share.id)];
@@ -189,6 +196,7 @@ SPDX-License-Identifier: Apache-2.0
     selectedDeptIds = [];
     expiryEnabled = false;
     expiryValue = '';
+    createExpiryTouched = false;
   }
 
   async function copyLink(share: ChatShare, silentOnFail = false) {
@@ -206,6 +214,7 @@ SPDX-License-Identifier: Apache-2.0
     confirmRevokeId = null;
     editExpiryEnabled = !!share.expires_at;
     editExpiryValue = toLocalInput(share.expires_at);
+    editExpiryTouched = false;
     editRefreshSnapshot = false;
   }
 
@@ -215,11 +224,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   async function saveEdit(share: ChatShare) {
+    if (editExpiryEnabled && !editExpiryValue) {
+      editExpiryTouched = true;
+      return;
+    }
     savingEdit = true;
     try {
       // clear_expiry and expires_at are mutually exclusive.
       const expiryPatch =
-        editExpiryEnabled && editExpiryValue
+        editExpiryEnabled
           ? { expires_at: toIso(editExpiryValue) }
           : !editExpiryEnabled && share.expires_at
             ? { clear_expiry: true }
@@ -396,8 +409,17 @@ SPDX-License-Identifier: Apache-2.0
           </label>
           {#if expiryEnabled}
             <div class="input-wrap">
-              <input type="datetime-local" bind:value={expiryValue} disabled={creating} aria-label={$_('chat.share.expiryLabel')} />
+              <input
+                type="datetime-local"
+                bind:value={expiryValue}
+                disabled={creating}
+                aria-label={$_('chat.share.expiryLabel')}
+                aria-invalid={createExpiryTouched && !expiryValue}
+              />
             </div>
+            {#if createExpiryTouched && !expiryValue}
+              <span class="field-error" role="alert">{$_('chat.share.expiryRequired')}</span>
+            {/if}
           {/if}
         </div>
 
@@ -471,8 +493,16 @@ SPDX-License-Identifier: Apache-2.0
                     </label>
                     {#if editExpiryEnabled}
                       <div class="input-wrap">
-                        <input type="datetime-local" bind:value={editExpiryValue} aria-label={$_('chat.share.expiryLabel')} />
+                        <input
+                          type="datetime-local"
+                          bind:value={editExpiryValue}
+                          aria-label={$_('chat.share.expiryLabel')}
+                          aria-invalid={editExpiryTouched && !editExpiryValue}
+                        />
                       </div>
+                      {#if editExpiryTouched && !editExpiryValue}
+                        <span class="field-error" role="alert">{$_('chat.share.expiryRequired')}</span>
+                      {/if}
                     {/if}
                     <label class="sc-check">
                       <input type="checkbox" bind:checked={editRefreshSnapshot} />
@@ -681,6 +711,12 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 12px;
     line-height: 1.4;
     color: var(--gx-slate-400);
+  }
+
+  .field-error {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--gx-danger, #c23030);
   }
 
   /* ---- access cards ---- */

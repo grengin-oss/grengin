@@ -40,6 +40,7 @@ SPDX-License-Identifier: Apache-2.0
     Project,
     ProjectSource,
     ProjectChat,
+    SourceProcessingStatus,
     ProjectCategory,
     ProjectMember,
     ProjectMemberSearchResult,
@@ -121,7 +122,7 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const { shareUrl } = await shareProject(project.id);
       await navigator.clipboard.writeText(shareUrl);
-      toast.success($_("sidebar.shareLinkCopied"));
+      toast.success($_("sidebar.projectLinkCopied"));
     } catch {
       toast.error($_("sidebar.shareProjectError"));
     } finally {
@@ -292,15 +293,13 @@ SPDX-License-Identifier: Apache-2.0
   let filteredChats = $derived(
     chats.length
       ? searchChats.trim()
-        ? chats.filter(
-            (c) =>
-              c.title
-                .toLowerCase()
-                .includes(searchChats.trim().toLowerCase()) ||
-              c.lastMessage
-                .toLowerCase()
-                .includes(searchChats.trim().toLowerCase()),
-          )
+        ? chats.filter((c) => {
+            const query = searchChats.trim().toLowerCase();
+            return (
+              (c.title ?? "").toLowerCase().includes(query) ||
+              (c.lastMessage ?? "").toLowerCase().includes(query)
+            );
+          })
         : chats
       : [],
   );
@@ -366,7 +365,7 @@ SPDX-License-Identifier: Apache-2.0
         id: `chat_created_${chat.id}`,
         type: "chat_created",
         title: $_("projects.actChatStarted"),
-        description: chat.title,
+        description: chat.title ?? $_("sidebar.untitledChat"),
         timestamp: chat.createdAt,
         icon: "💬",
       });
@@ -377,7 +376,7 @@ SPDX-License-Identifier: Apache-2.0
           title: $_("projects.actChatActivity", {
             values: { count: chat.messageCount },
           }),
-          description: chat.lastMessage,
+          description: chat.lastMessage ?? "",
           timestamp: chat.updatedAt,
           icon: "🔄",
         });
@@ -533,13 +532,28 @@ SPDX-License-Identifier: Apache-2.0
     if (!files || files.length === 0) return;
     uploading = true;
     try {
+      const added: ProjectSource[] = [];
       for (const file of Array.from(files)) {
         const source = await uploadProjectSource(id, file);
+        added.push(source);
         sources = [...sources, source];
       }
-      toast.success(
-        $_("projects.filesUploaded", { values: { count: files.length } }),
-      );
+      // The upload answers with the final indexing state; report a failure instead of a plain success.
+      const failed = added.find((source) => source.processingStatus === "error");
+      if (failed) {
+        toast.error(
+          $_("projects.sourceProcessingFailed", {
+            values: {
+              name: failed.fileName,
+              reason: failed.processingError || $_("projects.sourceStatusError"),
+            },
+          }),
+        );
+      } else {
+        toast.success(
+          $_("projects.filesUploaded", { values: { count: files.length } }),
+        );
+      }
     } catch {
       toast.error($_("projects.fileUploadError"));
     } finally {
@@ -824,7 +838,8 @@ SPDX-License-Identifier: Apache-2.0
                 type="button"
                 onclick={handleShare}
                 disabled={sharing}
-                title={$_("sidebar.share")}
+                title={$_("sidebar.copyProjectLink")}
+                aria-label={$_("sidebar.copyProjectLink")}
               >
                 {#if sharing}
                   <div class="loading-spinner tiny"></div>
@@ -1096,6 +1111,7 @@ SPDX-License-Identifier: Apache-2.0
           <!-- CHATS TAB -->
           {#if activeTab === "chats"}
             <div class="chats-section">
+              <p class="chats-private-hint">{$_("projects.chatsPrivateHint")}</p>
               {#if chats.length > 3}
                 <div class="search-bar">
                   <svg
@@ -1223,10 +1239,14 @@ SPDX-License-Identifier: Apache-2.0
                         </svg>
                       </div>
                       <div class="chat-card-body">
-                        <span class="chat-card-title">{chat.title}</span>
-                        <span class="chat-card-preview">
-                          {chat.lastMessage}
-                        </span>
+                        <span class="chat-card-title"
+                          >{chat.title ?? $_("sidebar.untitledChat")}</span
+                        >
+                        {#if chat.lastMessage}
+                          <span class="chat-card-preview">
+                            {chat.lastMessage}
+                          </span>
+                        {/if}
                       </div>
                       <div class="chat-card-meta">
                         <div class="meta-row">
@@ -1338,6 +1358,37 @@ SPDX-License-Identifier: Apache-2.0
                 {/if}
               </div>
 
+              {#snippet sourceStatus(item: {
+                id: string;
+                processingStatus?: SourceProcessingStatus;
+                processingError?: string | null;
+              })}
+                {#if item.processingStatus === "error"}
+                  <span
+                    class="status-tag tag status-error"
+                    title={item.processingError || undefined}
+                  >
+                    {$_("projects.sourceStatusError")}
+                  </span>
+                {:else if item.processingStatus === "pending" || item.processingStatus === "processing"}
+                  <span class="status-tag tag status-pending">
+                    {$_("projects.sourceStatusProcessing")}
+                  </span>
+                {:else if item.processingStatus === "no_file"}
+                  <span class="status-tag tag status-error">
+                    {$_("projects.sourceStatusNoFile")}
+                  </span>
+                {/if}
+              {/snippet}
+              {#snippet sourceError(item: {
+                id: string;
+                processingStatus?: SourceProcessingStatus;
+                processingError?: string | null;
+              })}
+                {#if item.processingStatus === "error" && item.processingError}
+                  <span class="source-error">{item.processingError}</span>
+                {/if}
+              {/snippet}
               {#if uploadedSources.length > 0 || allArtifactItems.length > 0}
                 <div class="source-list">
                   {#each uploadedSources as source (source.id)}
@@ -1353,6 +1404,7 @@ SPDX-License-Identifier: Apache-2.0
                           <span class="origin-tag tag uploaded-tag">
                             {$_("projects.uploaded")}
                           </span>
+                          {@render sourceStatus(source)}
                           <span class="size-tag tag">
                             {formatFileSize(source.fileSize)}
                           </span>
@@ -1363,6 +1415,7 @@ SPDX-License-Identifier: Apache-2.0
                             })}
                           </span>
                         </div>
+                        {@render sourceError(source)}
                       </div>
                       <button
                         class="source-delete-btn"
@@ -1401,6 +1454,7 @@ SPDX-License-Identifier: Apache-2.0
                           <span class="origin-tag tag artifact-tag">
                             {$_("projects.artifact")}
                           </span>
+                          {@render sourceStatus(artifact)}
                           <span class="size-tag tag">
                             {formatFileSize(artifact.fileSize)}
                           </span>
@@ -1411,6 +1465,7 @@ SPDX-License-Identifier: Apache-2.0
                             })}
                           </span>
                         </div>
+                        {@render sourceError(artifact)}
                       </div>
                       <button
                         class="source-delete-btn"
@@ -2273,7 +2328,7 @@ SPDX-License-Identifier: Apache-2.0
       <h3 class="confirm-title">{$_("projects.confirmRemoveChat")}</h3>
       <p class="confirm-desc">
         {@html $_("projects.confirmRemoveChatDesc", {
-          values: { title: escapeHtml(confirmRemoveChat.title) },
+          values: { title: escapeHtml(confirmRemoveChat.title ?? $_("sidebar.untitledChat")) },
         })}
       </p>
       <div class="confirm-actions">
@@ -2959,6 +3014,12 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--text-primary);
   }
 
+  .chats-private-hint {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin: 0 0 var(--space-sm);
+  }
+
   .upload-hint {
     font-size: 0.78rem;
     color: var(--text-secondary);
@@ -3058,6 +3119,32 @@ SPDX-License-Identifier: Apache-2.0
     background: rgba(59, 130, 246, 0.12);
     color: #3b82f6;
     border: 1px solid rgba(59, 130, 246, 0.25);
+  }
+
+  .status-tag.tag {
+    padding: 1px 6px;
+    font-weight: 600;
+    font-size: 0.68rem;
+  }
+
+  .status-error {
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.25);
+  }
+
+  .status-pending {
+    background: rgba(245, 158, 11, 0.12);
+    color: #d97706;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+  }
+
+  .source-error {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.72rem;
+    color: #ef4444;
+    overflow-wrap: anywhere;
   }
 
   .bullet {

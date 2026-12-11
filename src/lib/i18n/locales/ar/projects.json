@@ -148,6 +148,11 @@
     "setupMembersTitle": "دعوة أعضاء",
     "setupMembersDesc": "هذا المشروع خاص. أضِف أشخاصًا للعمل معًا.",
     "setupAdd": "إضافة",
-    "setupInvite": "دعوة"
+    "setupInvite": "دعوة",
+    "sourceStatusError": "فشلت المعالجة",
+    "sourceStatusProcessing": "قيد المعالجة",
+    "sourceStatusNoFile": "لا يوجد ملف",
+    "sourceProcessingFailed": "تعذّرت معالجة {name}: {reason}",
+    "chatsPrivateHint": "تظل المحادثات المرتبطة بهذا المشروع خاصة بمن بدأها. لا يمكن للأعضاء الآخرين رؤيتها."
   }
 }

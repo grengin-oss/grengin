@@ -37,8 +37,22 @@ function notifyProjectsChanged() {
   window.dispatchEvent(new CustomEvent(PROJECTS_CHANGED_EVENT));
 }
 
+const PROJECT_PAGE_SIZE = 100;
+const MAX_PROJECT_PAGES = 50;
+
+/** Every project the user can see. The API pages at most 100 at a time (default 20). */
 export async function listProjects(): Promise<ProjectListResponse> {
-  return camelizeKeys<ProjectListResponse>(await request('/projects'));
+  const projects: ProjectListResponse['projects'] = [];
+  let total = 0;
+  for (let page = 0; page < MAX_PROJECT_PAGES; page++) {
+    const response = camelizeKeys<ProjectListResponse>(
+      await request(`/projects?limit=${PROJECT_PAGE_SIZE}&offset=${page * PROJECT_PAGE_SIZE}`),
+    );
+    projects.push(...response.projects);
+    total = response.total;
+    if (response.projects.length < PROJECT_PAGE_SIZE || projects.length >= total) break;
+  }
+  return { projects, total };
 }
 
 export async function getProject(id: string): Promise<Project> {
@@ -129,7 +143,11 @@ export async function contributeArtifact(projectId: string, payload: ContributeA
   return camelizeKeys<ProjectSource>(
     await request(`/projects/${projectId}/artifacts`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        title: payload.title,
+        content: payload.content,
+        content_type: payload.contentType,
+      }),
     }),
   );
 }
@@ -201,7 +219,7 @@ export async function getProjectMcpServers(projectId: string): Promise<ProjectMc
 export async function enableProjectMcpServer(projectId: string, serverId: string): Promise<void> {
   await request<void>(`/projects/${projectId}/mcp-servers`, {
     method: 'POST',
-    body: JSON.stringify({ serverId }),
+    body: JSON.stringify({ server_id: serverId }),
   });
 }
 

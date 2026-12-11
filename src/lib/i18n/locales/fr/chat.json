@@ -355,7 +355,8 @@
         "download": "Télécharger",
         "fileUnavailable": "Ce fichier n'est plus disponible",
         "downloadError": "Impossible de télécharger le fichier."
-      }
+      },
+      "expiryRequired": "Choisissez une date d'expiration ou décochez l'option d'expiration."
     }
   }
 }

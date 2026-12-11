@@ -10,6 +10,8 @@ export interface ChatStreamInput {
   uploadedFiles?: UploadedFile[];
   webSearch?: boolean;
   selectedMcpServers?: string[];
+  /** Project the chat was started from; the API links it before the first turn (API 1.0.3+). */
+  projectId?: string | null;
 }
 
 export function requireChatProvider(provider: string): string {
@@ -29,5 +31,6 @@ export function buildChatInput(input: ChatStreamInput) {
     selected_tools: [] as string[],
     selected_mcp_servers: input.selectedMcpServers || [],
     messages: [{ role: 'user', content: input.message, files: input.uploadedFiles || [] }],
+    ...(input.projectId ? { project_id: input.projectId } : {}),
   };
 }
