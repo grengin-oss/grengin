@@ -129,7 +129,11 @@ export async function contributeArtifact(projectId: string, payload: ContributeA
   return camelizeKeys<ProjectSource>(
     await request(`/projects/${projectId}/artifacts`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        title: payload.title,
+        content: payload.content,
+        content_type: payload.contentType,
+      }),
     }),
   );
 }
@@ -201,7 +205,7 @@ export async function getProjectMcpServers(projectId: string): Promise<ProjectMc
 export async function enableProjectMcpServer(projectId: string, serverId: string): Promise<void> {
   await request<void>(`/projects/${projectId}/mcp-servers`, {
     method: 'POST',
-    body: JSON.stringify({ serverId }),
+    body: JSON.stringify({ server_id: serverId }),
   });
 }
 
