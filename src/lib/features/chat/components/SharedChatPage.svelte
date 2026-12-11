@@ -122,7 +122,8 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const { conversation_id } = await forkSharedChat(token);
       window.dispatchEvent(new CustomEvent("refreshChatHistory"));
-      navigate(`/chat/${conversation_id}`);
+      // Chat.svelte opens a conversation from ?chatId; there is no /chat/:id route.
+      navigate(`/?chatId=${encodeURIComponent(conversation_id)}`);
     } catch (error) {
       const status = error instanceof ApiError ? error.status : 0;
       if (status === 404) {
