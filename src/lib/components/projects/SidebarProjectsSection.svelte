@@ -141,7 +141,7 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const { shareUrl } = await shareProject(project.id);
       await navigator.clipboard.writeText(shareUrl);
-      toast.success($_('sidebar.shareLinkCopied'));
+      toast.success($_('sidebar.projectLinkCopied'));
     } catch {
       toast.error($_('sidebar.shareProjectError'));
     }
@@ -256,7 +256,7 @@ SPDX-License-Identifier: Apache-2.0
                     <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
                     <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                   </svg>
-                  {$_('sidebar.share')}
+                  {$_('sidebar.copyProjectLink')}
                 </button>
                 <button class="dropdown-item dropdown-item--danger" onclick={() => confirmDelete(project)} role="menuitem">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

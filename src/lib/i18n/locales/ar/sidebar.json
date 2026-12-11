@@ -109,7 +109,6 @@
     "loadingProjects": "جارٍ تحميل المشاريع...",
     "projectOptions": "خيارات المشروع",
     "share": "مشاركة",
-    "shareLinkCopied": "تم نسخ رابط المشاركة إلى الحافظة",
     "shareProjectError": "تعذر إنشاء رابط المشاركة",
     "allProjects": "جميع المشاريع",
     "projectChats": "{count} محادثات",
@@ -130,7 +129,9 @@
     "pastYear": "العام الماضي",
     "older": "أقدم",
     "noMatchesFor": "لا توجد نتائج لـ «{query}»",
-    "tryShorterWord": "جرّب كلمة أقصر أو تهجئة مختلفة."
+    "tryShorterWord": "جرّب كلمة أقصر أو تهجئة مختلفة.",
+    "copyProjectLink": "نسخ رابط المشروع",
+    "projectLinkCopied": "تم نسخ رابط المشروع. لا يفتح إلا لمن لديهم وصول إلى هذا المشروع بالفعل."
   },
   "topBar": {
     "alerts": "التنبيهات",

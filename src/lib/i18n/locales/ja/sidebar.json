@@ -107,7 +107,6 @@
     "loadingProjects": "プロジェクトを読み込み中...",
     "projectOptions": "プロジェクトオプション",
     "share": "共有",
-    "shareLinkCopied": "共有リンクがクリップボードにコピーされました",
     "shareProjectError": "共有リンクの生成に失敗しました",
     "allProjects": "すべてのプロジェクト",
     "projectChats": "{count} チャット",
@@ -128,7 +127,9 @@
     "pastYear": "1年以内",
     "older": "それ以前",
     "noMatchesFor": "「{query}」に一致する項目はありません",
-    "tryShorterWord": "短い語句や別の表記でお試しください。"
+    "tryShorterWord": "短い語句や別の表記でお試しください。",
+    "copyProjectLink": "プロジェクトのリンクをコピー",
+    "projectLinkCopied": "プロジェクトのリンクをコピーしました。このプロジェクトへのアクセス権を持つユーザーのみが開けます。"
   },
   "topBar": {
     "alerts": "アラート",

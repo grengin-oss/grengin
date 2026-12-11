@@ -148,6 +148,11 @@
     "setupMembersTitle": "Invite members",
     "setupMembersDesc": "This project is private. Add people to work together.",
     "setupAdd": "Add",
-    "setupInvite": "Invite"
+    "setupInvite": "Invite",
+    "sourceStatusError": "Processing failed",
+    "sourceStatusProcessing": "Processing",
+    "sourceStatusNoFile": "No file",
+    "sourceProcessingFailed": "Couldn't process {name}: {reason}",
+    "chatsPrivateHint": "Chats linked to this project stay private to the person who started them. Other members can't see them."
   }
 }

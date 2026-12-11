@@ -108,7 +108,6 @@
     "loadingProjects": "Loading projects...",
     "projectOptions": "Project options",
     "share": "Share",
-    "shareLinkCopied": "Share link copied to clipboard",
     "shareProjectError": "Failed to generate share link",
     "allProjects": "All Projects",
     "projectChats": "{count} chats",
@@ -128,7 +127,9 @@
     "pastYear": "Past year",
     "older": "Older",
     "noMatchesFor": "No matches for “{query}”",
-    "tryShorterWord": "Try a shorter word or a different spelling."
+    "tryShorterWord": "Try a shorter word or a different spelling.",
+    "copyProjectLink": "Copy project link",
+    "projectLinkCopied": "Project link copied. It only opens for people who already have access to this project."
   },
   "topBar": {
     "alerts": "Alerts",

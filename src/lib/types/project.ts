@@ -47,6 +47,9 @@ export interface UpdateProjectPayload {
 
 export type SourceOrigin = 'uploaded' | 'artifact';
 
+/** Indexing state as the API reports it; `processingError` explains `error`. */
+export type SourceProcessingStatus = 'pending' | 'processing' | 'ready' | 'error' | 'no_file';
+
 export interface ProjectSource {
   id: string;
   projectId: string;
@@ -56,6 +59,8 @@ export interface ProjectSource {
   origin: SourceOrigin;
   uploadedAt: string;
   contributedBy?: string;
+  processingStatus?: SourceProcessingStatus;
+  processingError?: string | null;
 }
 
 export interface ContributeArtifactPayload {
