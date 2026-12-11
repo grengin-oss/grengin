@@ -22,7 +22,8 @@
       "expires": "El acceso expira",
       "scopes": "Permisos",
       "tryAsking": "Prueba a preguntar",
-      "openPrompt": "Preguntar esto en un chat nuevo"
+      "openPrompt": "Preguntar esto en un chat nuevo",
+      "manage": "Administrar conectores"
     },
     "loading": "Cargando conectores...",
     "failedToLoad": "Error al cargar conectores",
@@ -280,6 +281,7 @@
         "nameKebab": "Usa kebab-case en minúsculas (letras, números y guiones simples)."
       },
       "willImportAs": "Se importará como"
-    }
+    },
+    "manageWorkspace": "Administrar habilidades"
   }
 }

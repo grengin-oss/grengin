@@ -832,7 +832,7 @@
     "mcpAccess": {
       "accessControl": "Control de acceso",
       "backToServers": "Volver a servidores",
-      "tabAccess": "Control de acceso",
+      "tabAccess": "Reglas de acceso",
       "tabTools": "Acceso a herramientas",
       "loading": "Cargando reglas de acceso...",
       "loadingTools": "Cargando acceso a herramientas...",
@@ -1507,8 +1507,6 @@
       "openPrompt": "Preguntar esto en un chat nuevo",
       "verified": "Verificado",
       "copyPrompt": "Copiar indicación",
-      "toolsTitle": "Herramientas",
-      "toolsIntro": "Todo lo que este conector puede hacer, expuesto como herramientas individuales.",
       "informationTitle": "Información",
       "infoConnectorUrl": "URL del conector",
       "infoSignIn": "Inicio de sesión",
@@ -1546,11 +1544,11 @@
       "everyone": "Todos",
       "everyoneDesc": "Las {count} personas del espacio de trabajo",
       "someTeams": "Algunos equipos",
-      "someTeamsDesc": "Elegir departamentos",
+      "someTeamsDesc": "Elige equipos en Avanzado",
       "adminsOnly": "Solo administradores",
       "adminsOnlyDesc": "Solo los administradores del espacio de trabajo",
-      "advanced": "Avanzado",
-      "advancedDesc": "Las {count} herramientas de este conector, reglas por herramienta, dirección del servidor y registros.",
+      "advanced": "Herramientas y ajustes avanzados",
+      "advancedDesc": "Las {count} herramientas y lo que puede hacer cada una, reglas de acceso detalladas y ajustes de conexión.",
       "backToOverview": "Volver al resumen",
       "people": "Personas",
       "remindOthers": "Recordar a los otros {count}",
@@ -1560,7 +1558,16 @@
       "stateUnavailable": "No disponible",
       "peopleFoot": "{connected} conectadas. {notConnected} personas aún no se han conectado.",
       "saving": "Guardando…",
-      "whoCanUseOffNote": "Desactivado para todos. Actívalo para elegir quién puede usarlo."
+      "whoCanUseOffNote": "Desactivado para todos. Actívalo para elegir quién puede usarlo.",
+      "recommended": "Recomendado",
+      "accessSaved": "Acceso guardado",
+      "everyoneDescNoCount": "Todas las personas del espacio de trabajo",
+      "accessModal": {
+        "title": "¿Quién puede usar {name}?",
+        "note": "Hasta que guardes una opción, solo los administradores pueden usarlo.",
+        "decideLater": "Decidir más tarde",
+        "save": "Guardar"
+      }
     }
   },
   "permissions": {

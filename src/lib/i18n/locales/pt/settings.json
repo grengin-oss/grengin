@@ -84,7 +84,8 @@
       "expires": "O acesso expira",
       "scopes": "Permissões",
       "tryAsking": "Experimente perguntar",
-      "openPrompt": "Perguntar isto em um novo chat"
+      "openPrompt": "Perguntar isto em um novo chat",
+      "manage": "Gerenciar conectores"
     },
     "loading": "A carregar conectores...",
     "failedToLoad": "Falha ao carregar conectores",
@@ -280,6 +281,7 @@
         "nameKebab": "Use kebab-case em minúsculas (letras, números e hifens simples)."
       },
       "willImportAs": "Será importado como"
-    }
+    },
+    "manageWorkspace": "Gerenciar habilidades"
   }
 }

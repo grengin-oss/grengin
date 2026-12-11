@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 <script lang="ts">
   import { onMount } from "svelte";
   import { _ } from "svelte-i18n";
+  import { navigate } from "svelte-routing";
   import LoadingSpinner from "../../admin/components/LoadingSpinner.svelte";
   import Modal from "../../admin/components/Modal.svelte";
   import SkillCard from "./skills/SkillCard.svelte";
@@ -21,8 +22,16 @@ SPDX-License-Identifier: Apache-2.0
   import type { SkillResponse } from "../../types/skill.js";
   import { ApiError } from "../../api/client.js";
   import { toast } from "../../components/Toaster.svelte";
+  import { permissionsStore } from "../../features/auth/permissionsStore.svelte.js";
+  import { PERMISSIONS } from "../../features/auth/permissions.js";
 
   type Filter = "all" | "mine" | "builtin";
+
+  // People who can open Admin → Skills (same permission that guards that page
+  // and its sidebar item; super admins hold it too) get a way across.
+  const canManageSkills = $derived(
+    permissionsStore.hasPermission(PERMISSIONS.skills.manage),
+  );
 
   let loading = $state(true);
   let mySkills = $state<SkillResponse[]>([]);
@@ -247,7 +256,34 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </div>
 
-    <SkillAddMenu onwrite={openWrite} onimport={openImport} />
+    <div class="right-controls">
+      {#if canManageSkills}
+        <!-- A link across to Admin → Skills, not an action on this page: a
+             quiet text link just before "New skill", with the Control Hub shield. -->
+        <button
+          class="admin-link"
+          type="button"
+          title={$_("sidebar.adminPanel")}
+          onclick={() => navigate("/admin/skills")}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <span>{$_("userSkills.manageWorkspace")}</span>
+        </button>
+      {/if}
+      <SkillAddMenu onwrite={openWrite} onimport={openImport} />
+    </div>
   </div>
 
   {#if loading}
@@ -518,6 +554,33 @@ SPDX-License-Identifier: Apache-2.0
     gap: 12px;
     align-items: center;
     flex-wrap: wrap;
+  }
+
+  .right-controls {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* "Manage in Control Hub" — text link in the page's link colour, matching
+     the connector page's back / Control Hub links. */
+  .admin-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--us-accent);
+  }
+
+  .admin-link:hover {
+    text-decoration: underline;
+  }
+
+  .admin-link svg {
+    display: block;
+    flex-shrink: 0;
   }
 
   /* ---------------- ".filter-segment" ---------------- */

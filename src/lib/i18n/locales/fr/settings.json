@@ -22,7 +22,8 @@
       "expires": "Expiration de l'accès",
       "scopes": "Autorisations",
       "tryAsking": "Essayez de demander",
-      "openPrompt": "Poser cette question dans une nouvelle conversation"
+      "openPrompt": "Poser cette question dans une nouvelle conversation",
+      "manage": "Gérer les connecteurs"
     },
     "loading": "Chargement des connecteurs...",
     "failedToLoad": "Échec du chargement des connecteurs",
@@ -280,6 +281,7 @@
         "nameKebab": "Utilisez le kebab-case en minuscules (lettres, chiffres et traits d'union simples)."
       },
       "willImportAs": "Sera importé sous"
-    }
+    },
+    "manageWorkspace": "Gérer les compétences"
   }
 }

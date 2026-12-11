@@ -33,6 +33,7 @@ export const PERMISSIONS = {
   mcpServers: {
     view: "mcp_servers:view",
     manage: "mcp_servers:manage",
+    admin: "mcp_servers:admin",
   },
   auditLogs: {
     view: "audit_logs:view",

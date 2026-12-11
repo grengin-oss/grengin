@@ -147,7 +147,8 @@
         "nameKebab": "Use lowercase kebab-case (letters, numbers and single hyphens)."
       },
       "willImportAs": "Will be imported as"
-    }
+    },
+    "manageWorkspace": "Manage skills"
   },
   "userPromptSettings": {
     "loading": "Loading prompt settings...",
@@ -222,7 +223,8 @@
       "expires": "Access expires",
       "scopes": "Permissions",
       "tryAsking": "Try asking",
-      "openPrompt": "Ask this in a new chat"
+      "openPrompt": "Ask this in a new chat",
+      "manage": "Manage connectors"
     },
     "loading": "Loading connectors...",
     "failedToLoad": "Failed to load connectors",

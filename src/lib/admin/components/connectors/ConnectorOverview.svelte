@@ -21,6 +21,7 @@
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
   import ConnectorIcon from "./ConnectorIcon.svelte";
+  import ConnectorAccessChoices from "./ConnectorAccessChoices.svelte";
   import LoadingSpinner from "../LoadingSpinner.svelte";
   import Modal from "../Modal.svelte";
   import { toast } from "../../../components/Toaster.svelte";
@@ -50,6 +51,8 @@
     iconSrc?: string;
     onBack: () => void;
     onAdvanced: () => void;
+    /** "Some teams" — opens Advanced → Access rules, where teams are picked. */
+    onPickTeams: () => void;
     onConnect: () => void;
     onToggleEnabled: () => void | Promise<unknown>;
   };
@@ -60,6 +63,7 @@
     iconSrc = "",
     onBack,
     onAdvanced,
+    onPickTeams,
     onConnect,
     onToggleEnabled,
   }: Props = $props();
@@ -185,7 +189,6 @@
   );
 
   // Reference-style metadata (real contract fields only).
-  const toolList = $derived(overview?.tools ?? []);
   const connectorUrl = $derived(server.url ?? "");
   const version = $derived(overview?.integration.plugin_version ?? "");
   const authMethod = $derived<McpAuthenticationMethod | null>(
@@ -256,14 +259,7 @@
     });
   });
 
-  type AccessChoice = "everyone" | "teams" | "admins";
-  const accessChoice = $derived<AccessChoice>(
-    overview?.default_access === "all_users"
-      ? "everyone"
-      : overview?.default_access === "admin_only"
-        ? "admins"
-        : "teams",
-  );
+  const accessValue = $derived<McpDefaultAccess | null>(overview?.default_access ?? null);
 
   async function toggleCapability(row: CapRow) {
     if (row.readOnly || savingCapId) return;
@@ -281,17 +277,15 @@
     }
   }
 
-  async function setAccess(choice: AccessChoice) {
-    if (savingAccess || choice === accessChoice) return;
-    const value: McpDefaultAccess =
-      choice === "everyone"
-        ? "all_users"
-        : choice === "admins"
-          ? "admin_only"
-          : "explicit_only";
+  // Everyone / Admins only save straight away. "Some teams" never comes through
+  // here: it goes to Advanced → Access rules (onPickTeams), where the teams are
+  // chosen alongside it.
+  async function setAccess(value: McpDefaultAccess) {
+    if (savingAccess || value === accessValue) return;
     savingAccess = true;
     try {
       await updateServerDefaultAccess(server.id, value);
+      toast.success($_("admin.connectorOverview.accessSaved"));
       await load();
     } catch {
       toast.error($_("admin.connectorOverview.saveFailed"));
@@ -518,6 +512,25 @@
     <div class="co-grid">
       <!-- Left column -->
       <div class="co-col co-col--main">
+        <!-- Who can use it — the main decision an admin makes here, so it
+             leads. The tools themselves sit behind the Advanced row. -->
+        <section class="co-card">
+          <h3 class="co-card__title">{$_("admin.connectorOverview.whoCanUse")}</h3>
+          <p class="co-card__intro">{$_("admin.connectorOverview.whoCanUseIntro")}</p>
+          {#if !overview?.enabled}
+            <p class="co-card__note">{$_("admin.connectorOverview.whoCanUseOffNote")}</p>
+          {/if}
+          <div class:co-choices--off={!overview?.enabled}>
+            <ConnectorAccessChoices
+              value={accessValue}
+              memberCount={totalMembers}
+              disabled={savingAccess || !overview?.enabled}
+              onSelect={setAccess}
+              {onPickTeams}
+            />
+          </div>
+        </section>
+
         {#if prompts.length}
           <section class="co-card">
             <h3 class="co-card__title">{$_("admin.connectorOverview.tryAsking")}</h3>
@@ -586,90 +599,6 @@
             {/if}
           </ul>
         </section>
-        {/if}
-
-        <!-- Hidden: who-can-use ("Who can use it") access section. -->
-        {#if false}
-        <section class="co-card">
-          <h3 class="co-card__title">{$_("admin.connectorOverview.whoCanUse")}</h3>
-          <p class="co-card__intro">{$_("admin.connectorOverview.whoCanUseIntro")}</p>
-          {#if !overview?.enabled}
-            <p class="co-card__note">{$_("admin.connectorOverview.whoCanUseOffNote")}</p>
-          {/if}
-          <div
-            class="co-choices"
-            class:co-choices--off={!overview?.enabled}
-            role="radiogroup"
-            aria-label={$_("admin.connectorOverview.whoCanUse")}
-          >
-            <button
-              class="co-choice"
-              class:co-choice--on={accessChoice === "everyone"}
-              type="button"
-              role="radio"
-              aria-checked={accessChoice === "everyone"}
-              disabled={savingAccess || !overview?.enabled}
-              onclick={() => setAccess("everyone")}
-            >
-              <span class="co-radio" aria-hidden="true"></span>
-              <span class="co-choice__text">
-                <span class="co-choice__title">{$_("admin.connectorOverview.everyone")}</span>
-                <span class="co-choice__desc"
-                  >{$_("admin.connectorOverview.everyoneDesc", {
-                    values: { count: totalMembers },
-                  })}</span
-                >
-              </span>
-            </button>
-            <button
-              class="co-choice"
-              class:co-choice--on={accessChoice === "teams"}
-              type="button"
-              role="radio"
-              aria-checked={accessChoice === "teams"}
-              disabled={savingAccess || !overview?.enabled}
-              onclick={() => setAccess("teams")}
-            >
-              <span class="co-radio" aria-hidden="true"></span>
-              <span class="co-choice__text">
-                <span class="co-choice__title">{$_("admin.connectorOverview.someTeams")}</span>
-                <span class="co-choice__desc">{$_("admin.connectorOverview.someTeamsDesc")}</span>
-              </span>
-            </button>
-            <button
-              class="co-choice"
-              class:co-choice--on={accessChoice === "admins"}
-              type="button"
-              role="radio"
-              aria-checked={accessChoice === "admins"}
-              disabled={savingAccess || !overview?.enabled}
-              onclick={() => setAccess("admins")}
-            >
-              <span class="co-radio" aria-hidden="true"></span>
-              <span class="co-choice__text">
-                <span class="co-choice__title">{$_("admin.connectorOverview.adminsOnly")}</span>
-                <span class="co-choice__desc">{$_("admin.connectorOverview.adminsOnlyDesc")}</span>
-              </span>
-            </button>
-          </div>
-        </section>
-        {/if}
-
-        {#if toolList.length}
-          <section class="co-card">
-            <div class="co-tools-head">
-              <h3 class="co-card__title">{$_("admin.connectorOverview.toolsTitle")}</h3>
-              <span class="co-tools-count">{toolList.length}</span>
-            </div>
-            <p class="co-card__intro">{$_("admin.connectorOverview.toolsIntro")}</p>
-            <div class="co-tools">
-              {#each toolList as tool (tool.id)}
-                <span class="co-tool" title={tool.description || tool.name}>
-                  {tool.name}
-                </span>
-              {/each}
-            </div>
-          </section>
         {/if}
 
         <button class="co-advanced" type="button" onclick={onAdvanced}>
@@ -1160,47 +1089,6 @@
     outline-offset: 2px;
   }
 
-  /* Tools chips */
-  .co-tools-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .co-tools-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 22px;
-    height: 20px;
-    padding: 0 7px;
-    border-radius: 10px;
-    background: var(--gx-org-row-hover, #f2f4f7);
-    color: var(--gx-an-sub, #868c99);
-    font-weight: 600;
-    font-size: 12px;
-  }
-  .co-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .co-tool {
-    display: inline-flex;
-    align-items: center;
-    height: 28px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid var(--gx-hair, #dee1e6);
-    background: var(--gx-surface, #fff);
-    font: 500 12.5px/1 inherit;
-    color: var(--gx-an-sub, #4e5561);
-    white-space: nowrap;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   /* Information metadata grid */
   .co-info__grid {
     display: grid;
@@ -1314,68 +1202,6 @@
   }
   .co-switch--on .co-switch__knob {
     transform: translateX(16px);
-  }
-
-  /* Who can use it */
-  .co-choices {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-  }
-  @media (max-width: 640px) {
-    .co-choices {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .co-choice {
-    display: flex;
-    gap: 10px;
-    padding: 14px;
-    border-radius: 10px;
-    border: 1px solid var(--gx-hair, #dee1e6);
-    background: var(--gx-surface, #fff);
-    cursor: pointer;
-    text-align: left;
-    transition:
-      border-color 120ms ease,
-      background-color 120ms ease;
-  }
-  .co-choice:hover {
-    background: var(--gx-org-row-hover, #fafbfc);
-  }
-  .co-choice--on {
-    border-color: var(--gx-tx-accent, #3f5cb8);
-    background: var(--gx-nav-active-bg, #eef2fc);
-  }
-  .co-choice:disabled {
-    cursor: default;
-  }
-  .co-radio {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    margin-top: 2px;
-    border-radius: 8px;
-    box-shadow: inset 0 0 0 1.5px var(--gx-org-slate-350, #c7cbd3);
-    background: #fff;
-  }
-  .co-choice--on .co-radio {
-    box-shadow: inset 0 0 0 5px var(--gx-tx-accent, #3f5cb8);
-  }
-  .co-choice__text {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .co-choice__title {
-    font-weight: 600;
-    font-size: 14px;
-    color: var(--gx-org-ink, #1b1e24);
-  }
-  .co-choice__desc {
-    font-size: 12px;
-    color: var(--gx-an-sub, #868c99);
   }
 
   /* Advanced */

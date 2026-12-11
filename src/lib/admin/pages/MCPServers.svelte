@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
   import PageHeader from "../components/PageHeader.svelte";
   import Modal from "../components/Modal.svelte";
   import ConnectorBrowseModal from "../components/connectors/ConnectorBrowseModal.svelte";
+  import ConnectorAccessModal from "../components/connectors/ConnectorAccessModal.svelte";
   import ConnectorIcon from "../components/connectors/ConnectorIcon.svelte";
   import ConnectorOverview from "../components/connectors/ConnectorOverview.svelte";
   import LazyRender from "../../components/LazyRender.svelte";
@@ -149,7 +150,6 @@ SPDX-License-Identifier: Apache-2.0
   let pollInterval: ReturnType<typeof setInterval> | null = null;
   const POLL_INTERVAL_MS = 30_000;
   let viewMode = $state<"grid" | "list">("grid");
-  let detailTab = $state<"access" | "tools" | "connection">("access");
 
   // The open connector and its detail screen live in the URL, so a detail page
   // is directly linkable/shareable: `?server=<id>` opens the overview, and
@@ -176,22 +176,40 @@ SPDX-License-Identifier: Apache-2.0
       : "overview",
   );
 
+  type DetailTab = "tools" | "access" | "connection";
+  const DETAIL_TABS: readonly DetailTab[] = ["tools", "access", "connection"];
+
+  /**
+   * The Advanced view's tab, also from the URL (`&tab=`), so "Some teams" on
+   * the overview can land straight on Access rules. Tools is the default: it
+   * is what the Advanced row promises.
+   */
+  const detailTab = $derived.by<DetailTab>(() => {
+    const tab = detailParams.get("tab") as DetailTab | null;
+    if (!tab || !DETAIL_TABS.includes(tab)) return "tools";
+    // Connection only exists for OAuth servers.
+    if (tab === "connection" && selectedServer?.auth_type !== "oauth2") return "tools";
+    return tab;
+  });
+
   const MCP_PATH = "/admin/mcp-servers";
-  function detailUrl(id: string, view: "overview" | "advanced" = "overview") {
+  function detailUrl(
+    id: string,
+    view: "overview" | "advanced" = "overview",
+    tab?: DetailTab,
+  ) {
     const q = new URLSearchParams({ server: id });
-    if (view === "advanced") q.set("view", "advanced");
+    if (view === "advanced") {
+      q.set("view", "advanced");
+      if (tab && tab !== "tools") q.set("tab", tab);
+    }
     return `${MCP_PATH}?${q.toString()}`;
   }
 
-  // Reset the Advanced view's inner tab when the open connector changes, so a
-  // freshly opened server always lands on its first tab.
-  let lastDetailId = $state<string | null>(null);
-  $effect(() => {
-    if (selectedServerId !== lastDetailId) {
-      lastDetailId = selectedServerId;
-      detailTab = "access";
-    }
-  });
+  function selectDetailTab(tab: DetailTab) {
+    if (!selectedServerId || tab === detailTab) return;
+    navigate(detailUrl(selectedServerId, "advanced", tab), { replace: true });
+  }
 
   /** ".search-row" — filters both views by name and description. */
   let query = $state("");
@@ -932,25 +950,54 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  // ----- "Who can use it?" right after adding a connector -----
+  // addConnector creates the server for admins only; this modal asks who else
+  // should get it. Whatever the admin does, they then land on its page.
+  let accessPrompt = $state<{ server: MCPServer; name: string } | null>(null);
+
+  function promptForAccess(server: MCPServer, key: string) {
+    browseOpen = false;
+    accessPrompt = {
+      server,
+      name: connectorsCatalog.entryByKey.get(key)?.display_name ?? server.name,
+    };
+  }
+
+  async function finishAccessPrompt(view: "overview" | "teams") {
+    const id = accessPrompt?.server.id;
+    accessPrompt = null;
+    if (!id) return;
+    // The detail page reads the server from this list, so make sure it's in.
+    if (!servers.some((s) => s.id === id)) await loadServers();
+    navigate(view === "teams" ? detailUrl(id, "advanced", "access") : detailUrl(id));
+  }
+
   /** Admin: add a connector (creates its MCP server), like adding an AI engine. */
   async function addFromBrowse(key: string) {
     addingConnector = key;
-    try {
-      await addConnector(key);
+    // addConnector hands back the existing server when the connector is
+    // already here (or upgrades a legacy one in place, same id). Those keep
+    // their access as is, so only a brand-new server asks who can use it.
+    const knownIds = new Set(servers.map((s) => s.id));
+    const afterAdd = async (server: MCPServer) => {
       await connectorsCatalog.refresh();
       // A new connector server appears in this page's own list too.
       await loadServers();
       toast.success($_("admin.connectors.added"));
+      // "Who can use it?" modal, turned off until the recommended access
+      // comes from the backend (see recommendedAccess in connectorAccess.ts).
+      // Uncomment to show it again after a new connector is added.
+      // if (!knownIds.has(server.id)) promptForAccess(server, key);
+    };
+    try {
+      await afterAdd(await addConnector(key));
     } catch (err) {
       if (err instanceof ConnectorSettingsRequired) {
         askForSettings({
           title: err.pluginName,
           settings: err.settings,
           submit: async (values) => {
-            await addConnector(key, "admin_only", values);
-            await connectorsCatalog.refresh();
-            await loadServers();
-            toast.success($_("admin.connectors.added"));
+            await afterAdd(await addConnector(key, "admin_only", values));
           },
         });
       } else {
@@ -1161,6 +1208,7 @@ SPDX-License-Identifier: Apache-2.0
       iconSrc={serverIcon(selectedServer)}
       onBack={closeServerDetail}
       onAdvanced={() => navigate(detailUrl(selectedServer!.id, "advanced"))}
+      onPickTeams={() => navigate(detailUrl(selectedServer!.id, "advanced", "access"))}
       onConnect={() => handleConnect(selectedServer!, true)}
       onToggleEnabled={() => toggleServerEnabled(selectedServer!)}
     />
@@ -1217,25 +1265,26 @@ SPDX-License-Identifier: Apache-2.0
         </div>
       </div>
 
-      <!-- ".tabs-switcher" -->
+      <!-- ".tabs-switcher" — Tools first: the overview's Advanced row leads
+           here for the tools and what each one may do. -->
       <div class="tabs-switcher" role="tablist">
         <button
           class="tab-btn"
           type="button"
           role="tab"
-          aria-selected={detailTab === "access"}
-          onclick={() => (detailTab = "access")}
+          aria-selected={detailTab === "tools"}
+          onclick={() => selectDetailTab("tools")}
         >
-          {$_("admin.mcpAccess.tabAccess")}
+          {$_("admin.mcpAccess.tabTools")}
         </button>
         <button
           class="tab-btn"
           type="button"
           role="tab"
-          aria-selected={detailTab === "tools"}
-          onclick={() => (detailTab = "tools")}
+          aria-selected={detailTab === "access"}
+          onclick={() => selectDetailTab("access")}
         >
-          {$_("admin.mcpAccess.tabTools")}
+          {$_("admin.mcpAccess.tabAccess")}
         </button>
         {#if selectedServer.auth_type === "oauth2"}
           <button
@@ -1243,7 +1292,7 @@ SPDX-License-Identifier: Apache-2.0
             type="button"
             role="tab"
             aria-selected={detailTab === "connection"}
-            onclick={() => (detailTab = "connection")}
+            onclick={() => selectDetailTab("connection")}
           >
             {$_("admin.mcpOAuth.tabConnection")}
           </button>
@@ -1253,14 +1302,14 @@ SPDX-License-Identifier: Apache-2.0
       <div class="detail-content">
         {#if detailTab === "access"}
           <ServerAccessPanel server={selectedServer} />
-        {:else if detailTab === "tools"}
-          <ToolAccessPanel server={selectedServer} />
         {:else if detailTab === "connection" && selectedServer.auth_type === "oauth2"}
           {#if selectedServer.auth_mode === "organization"}
             <OrgConnectionPanel server={selectedServer} />
           {:else}
             <PerUserConnectionPanel server={selectedServer} />
           {/if}
+        {:else}
+          <ToolAccessPanel server={selectedServer} />
         {/if}
       </div>
     </div>
@@ -2361,6 +2410,15 @@ SPDX-License-Identifier: Apache-2.0
       browseOpen = false;
       openCreateModal();
     }}
+  />
+
+  <!-- ===== Who can use it? — right after adding a connector ===== -->
+  <ConnectorAccessModal
+    server={accessPrompt?.server ?? null}
+    name={accessPrompt?.name ?? ""}
+    onClose={() => finishAccessPrompt("overview")}
+    onSaved={() => finishAccessPrompt("overview")}
+    onPickTeams={() => finishAccessPrompt("teams")}
   />
 </div>
 

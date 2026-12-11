@@ -832,7 +832,7 @@
     "mcpAccess": {
       "accessControl": "アクセス制御",
       "backToServers": "サーバーに戻る",
-      "tabAccess": "アクセス制御",
+      "tabAccess": "アクセスルール",
       "tabTools": "ツールアクセス",
       "loading": "アクセスルールを読み込み中...",
       "loadingTools": "ツールアクセスを読み込み中...",
@@ -1507,8 +1507,6 @@
       "openPrompt": "新しいチャットで質問する",
       "verified": "確認済み",
       "copyPrompt": "プロンプトをコピー",
-      "toolsTitle": "ツール",
-      "toolsIntro": "このコネクタでできることすべてを、個別のツールとして公開します。",
       "informationTitle": "情報",
       "infoConnectorUrl": "コネクタ URL",
       "infoSignIn": "サインイン",
@@ -1546,11 +1544,11 @@
       "everyone": "全員",
       "everyoneDesc": "ワークスペースの{count}人全員",
       "someTeams": "一部のチーム",
-      "someTeamsDesc": "部門を選択",
+      "someTeamsDesc": "詳細設定でチームを選択",
       "adminsOnly": "管理者のみ",
       "adminsOnlyDesc": "ワークスペースの管理者のみ",
-      "advanced": "詳細設定",
-      "advancedDesc": "このコネクタの{count}個のツール、ツールごとのルール、サーバーアドレス、ログ。",
+      "advanced": "ツールと詳細設定",
+      "advancedDesc": "{count}個のツールとそれぞれができること、詳細なアクセスルール、接続設定。",
       "backToOverview": "概要に戻る",
       "people": "ユーザー",
       "remindOthers": "他の{count}人にリマインド",
@@ -1560,7 +1558,16 @@
       "stateUnavailable": "利用不可",
       "peopleFoot": "{connected}人が接続済み。{notConnected}人はまだ接続していません。",
       "saving": "保存中…",
-      "whoCanUseOffNote": "全員に対して無効です。有効にすると、使用できるユーザーを選べます。"
+      "whoCanUseOffNote": "全員に対して無効です。有効にすると、使用できるユーザーを選べます。",
+      "recommended": "おすすめ",
+      "accessSaved": "アクセスを保存しました",
+      "everyoneDescNoCount": "ワークスペースの全員",
+      "accessModal": {
+        "title": "{name}を使えるのは誰ですか？",
+        "note": "選択を保存するまでは、管理者だけが使えます。",
+        "decideLater": "後で決める",
+        "save": "保存"
+      }
     }
   },
   "permissions": {

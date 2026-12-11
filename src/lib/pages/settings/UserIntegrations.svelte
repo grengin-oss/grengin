@@ -21,6 +21,8 @@ SPDX-License-Identifier: Apache-2.0
   import { startMcpAuthorization } from "../../api/mcpAuthorize.js";
   import { ApiError } from "../../api/client.js";
   import { toast } from "../../components/Toaster.svelte";
+  import { permissionsStore } from "../../features/auth/permissionsStore.svelte.js";
+  import { PERMISSIONS } from "../../features/auth/permissions.js";
 
   type ConnectionStatus = "connected" | "expired" | "error" | "disconnected";
 
@@ -65,6 +67,12 @@ SPDX-License-Identifier: Apache-2.0
   let detailId = $state<string | null>(null);
   const detailServer = $derived(
     detailId ? (servers.find((s) => s.id === detailId) ?? null) : null,
+  );
+
+  // Connector admins (`mcp_servers:admin`; super admins hold it too) get a
+  // way across to Admin → Connectors.
+  const canManageConnectors = $derived(
+    permissionsStore.hasPermission(PERMISSIONS.mcpServers.admin),
   );
 
   function openDetail(server: MergedServer) {
@@ -288,15 +296,51 @@ SPDX-License-Identifier: Apache-2.0
   </svg>
 {/snippet}
 
+<!-- "Manage" — across to Admin → Connectors (the list, or one connector), for
+     connector admins. Led by the Control Hub shield, as in the user menu. -->
+{#snippet manageLink(path: string)}
+  <button
+    class="mc-back mc-admin-link"
+    title={$_("sidebar.adminPanel")}
+    type="button"
+    onclick={() => navigate(path)}
+  >
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+    </svg>
+    <span>{$_("userIntegrations.detail.manage")}</span>
+  </button>
+{/snippet}
+
 <!-- Member-facing connector detail: same design as the admin overview, minus
      every admin control (capabilities toggles, who-can-use, people, turn-off-for-
-     everyone) and admin API call. Driven only by /mcp-servers + /mcp/connections. -->
+     everyone) and admin API call. Driven only by /mcp-servers + /mcp/connections.
+     The one admin touch: a "Manage in Control Hub" link, for people who may
+     open the admin page where those controls live. -->
 {#snippet connectorDetail(server: MergedServer)}
   <div class="mc">
-    <button class="mc-back" type="button" onclick={closeDetail}>
-      <span class="mc-back__arrow" aria-hidden="true">&#8592;</span>
-      <span>{$_("userIntegrations.detail.back")}</span>
-    </button>
+    <!-- Navigation row: back to the list on one side, across to this
+         connector's admin page on the other — kept apart from the account
+         actions below, which only touch your own connection. -->
+    <div class="mc-nav">
+      <button class="mc-back" type="button" onclick={closeDetail}>
+        <span class="mc-back__arrow" aria-hidden="true">&#8592;</span>
+        <span>{$_("userIntegrations.detail.back")}</span>
+      </button>
+      {#if canManageConnectors}
+        {@render manageLink(`/admin/mcp-servers?server=${encodeURIComponent(server.id)}`)}
+      {/if}
+    </div>
 
     <header class="mc-header">
       <div class="mc-head-main">
@@ -537,29 +581,34 @@ SPDX-License-Identifier: Apache-2.0
         </div>
         <span class="server-count">{countLabel}</span>
       </div>
-      <div
-        class="layout-toggles"
-        role="group"
-        aria-label={$_("admin.mcpServers.viewModeLabel")}
-      >
-        <button
-          class="grid-toggle"
-          type="button"
-          aria-pressed={viewMode === "grid"}
-          onclick={() => (viewMode = "grid")}
+      <div class="toolbar-right">
+        {#if canManageConnectors}
+          {@render manageLink("/admin/mcp-servers")}
+        {/if}
+        <div
+          class="layout-toggles"
+          role="group"
+          aria-label={$_("admin.mcpServers.viewModeLabel")}
         >
-          <GridIcon />
-          <span>{$_("admin.mcpServers.viewGrid")}</span>
-        </button>
-        <button
-          class="grid-toggle"
-          type="button"
-          aria-pressed={viewMode === "list"}
-          onclick={() => (viewMode = "list")}
-        >
-          <ListIcon />
-          <span>{$_("admin.mcpServers.viewList")}</span>
-        </button>
+          <button
+            class="grid-toggle"
+            type="button"
+            aria-pressed={viewMode === "grid"}
+            onclick={() => (viewMode = "grid")}
+          >
+            <GridIcon />
+            <span>{$_("admin.mcpServers.viewGrid")}</span>
+          </button>
+          <button
+            class="grid-toggle"
+            type="button"
+            aria-pressed={viewMode === "list"}
+            onclick={() => (viewMode = "list")}
+          >
+            <ListIcon />
+            <span>{$_("admin.mcpServers.viewList")}</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1011,6 +1060,23 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 16px;
   }
 
+  /* Back link on one side, "Manage in Control Hub" on the other. */
+  .mc-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 24px;
+    flex-wrap: wrap;
+  }
+  /* Same link style as the back link, led by the Control Hub shield. */
+  .mc-admin-link {
+    align-self: center;
+  }
+  .mc-admin-link svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
   .mc-header {
     display: flex;
     justify-content: space-between;
@@ -1247,6 +1313,13 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     align-self: stretch;
     gap: 16px;
+    flex-wrap: wrap;
+  }
+  .toolbar-right {
+    margin-inline-start: auto;
+    display: flex;
+    align-items: center;
+    gap: 20px;
     flex-wrap: wrap;
   }
   .toolbar-left {

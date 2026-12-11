@@ -22,7 +22,8 @@
       "expires": "액세스 만료",
       "scopes": "권한",
       "tryAsking": "이렇게 물어보세요",
-      "openPrompt": "새 채팅에서 질문하기"
+      "openPrompt": "새 채팅에서 질문하기",
+      "manage": "커넥터 관리"
     },
     "loading": "커넥터 로드 중...",
     "failedToLoad": "커넥터를 불러오지 못했습니다",
@@ -280,6 +281,7 @@
         "nameKebab": "소문자 케밥 케이스(문자, 숫자, 단일 하이픈)를 사용하세요."
       },
       "willImportAs": "다음 이름으로 가져옵니다"
-    }
+    },
+    "manageWorkspace": "스킬 관리"
   }
 }

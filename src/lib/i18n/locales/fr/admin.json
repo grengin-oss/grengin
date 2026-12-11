@@ -832,7 +832,7 @@
     "mcpAccess": {
       "accessControl": "Contrôle d'accès",
       "backToServers": "Retour aux serveurs",
-      "tabAccess": "Contrôle d'accès",
+      "tabAccess": "Règles d'accès",
       "tabTools": "Accès aux outils",
       "loading": "Chargement des règles d'accès...",
       "loadingTools": "Chargement de l'accès aux outils...",
@@ -1507,8 +1507,6 @@
       "openPrompt": "Poser cette question dans un nouveau chat",
       "verified": "Vérifié",
       "copyPrompt": "Copier l'invite",
-      "toolsTitle": "Outils",
-      "toolsIntro": "Tout ce que ce connecteur peut faire, exposé sous forme d'outils individuels.",
       "informationTitle": "Informations",
       "infoConnectorUrl": "URL du connecteur",
       "infoSignIn": "Connexion",
@@ -1546,11 +1544,11 @@
       "everyone": "Tout le monde",
       "everyoneDesc": "Les {count} personnes de l'espace de travail",
       "someTeams": "Certaines équipes",
-      "someTeamsDesc": "Choisir des départements",
+      "someTeamsDesc": "Choisir des équipes dans Avancé",
       "adminsOnly": "Administrateurs uniquement",
       "adminsOnlyDesc": "Uniquement les administrateurs de l'espace de travail",
-      "advanced": "Avancé",
-      "advancedDesc": "Les {count} outils de ce connecteur, les règles par outil, l'adresse du serveur et les journaux.",
+      "advanced": "Outils et paramètres avancés",
+      "advancedDesc": "Les {count} outils et ce que chacun peut faire, les règles d'accès détaillées et les paramètres de connexion.",
       "backToOverview": "Retour à l'aperçu",
       "people": "Personnes",
       "remindOthers": "Rappeler aux {count} autres",
@@ -1560,7 +1558,16 @@
       "stateUnavailable": "Indisponible",
       "peopleFoot": "{connected} connectées. {notConnected} personnes ne se sont pas encore connectées.",
       "saving": "Enregistrement…",
-      "whoCanUseOffNote": "Désactivé pour tout le monde. Activez-le pour choisir qui peut l'utiliser."
+      "whoCanUseOffNote": "Désactivé pour tout le monde. Activez-le pour choisir qui peut l'utiliser.",
+      "recommended": "Recommandé",
+      "accessSaved": "Accès enregistré",
+      "everyoneDescNoCount": "Tout l'espace de travail",
+      "accessModal": {
+        "title": "Qui peut utiliser {name} ?",
+        "note": "Tant que vous n'avez pas enregistré de choix, seuls les administrateurs peuvent l'utiliser.",
+        "decideLater": "Décider plus tard",
+        "save": "Enregistrer"
+      }
     }
   },
   "permissions": {

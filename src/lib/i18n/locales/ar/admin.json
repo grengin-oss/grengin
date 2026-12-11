@@ -832,7 +832,7 @@
     "mcpAccess": {
       "accessControl": "التحكم في الوصول",
       "backToServers": "العودة إلى الخوادم",
-      "tabAccess": "التحكم في الوصول",
+      "tabAccess": "قواعد الوصول",
       "tabTools": "وصول الأداة",
       "loading": "جارٍ تحميل قواعد الوصول...",
       "loadingTools": "جارٍ تحميل وصول الأداة...",
@@ -1507,8 +1507,6 @@
       "openPrompt": "اسأل هذا في محادثة جديدة",
       "verified": "موثّق",
       "copyPrompt": "نسخ الموجّه",
-      "toolsTitle": "الأدوات",
-      "toolsIntro": "كل ما يمكن لهذا الموصّل فعله، معروضًا كأدوات منفصلة.",
       "informationTitle": "معلومات",
       "infoConnectorUrl": "رابط الموصّل",
       "infoSignIn": "تسجيل الدخول",
@@ -1546,11 +1544,11 @@
       "everyone": "الجميع",
       "everyoneDesc": "جميع الأشخاص في مساحة العمل البالغ عددهم {count}",
       "someTeams": "بعض الفرق",
-      "someTeamsDesc": "اختيار الأقسام",
+      "someTeamsDesc": "اختر الفرق من الإعدادات المتقدمة",
       "adminsOnly": "المسؤولون فقط",
       "adminsOnlyDesc": "مسؤولو مساحة العمل فقط",
-      "advanced": "متقدّم",
-      "advancedDesc": "الأدوات الـ{count} خلف هذا الموصّل، وقواعد كل أداة، وعنوان الخادم والسجلات.",
+      "advanced": "الأدوات والإعدادات المتقدمة",
+      "advancedDesc": "الأدوات الـ{count} وما يمكن لكل منها فعله، وقواعد الوصول التفصيلية، وإعدادات الاتصال.",
       "backToOverview": "العودة إلى النظرة العامة",
       "people": "الأشخاص",
       "remindOthers": "تذكير الـ{count} الآخرين",
@@ -1560,7 +1558,16 @@
       "stateUnavailable": "غير متاح",
       "peopleFoot": "{connected} متصلون. {notConnected} أشخاص لم يتصلوا بعد.",
       "saving": "جارٍ الحفظ…",
-      "whoCanUseOffNote": "متوقف للجميع. فعّله لاختيار من يمكنه استخدامه."
+      "whoCanUseOffNote": "متوقف للجميع. فعّله لاختيار من يمكنه استخدامه.",
+      "recommended": "موصى به",
+      "accessSaved": "تم حفظ الوصول",
+      "everyoneDescNoCount": "كل من في مساحة العمل",
+      "accessModal": {
+        "title": "من يمكنه استخدام {name}؟",
+        "note": "إلى أن تحفظ اختيارًا، يمكن للمسؤولين فقط استخدامه.",
+        "decideLater": "القرار لاحقًا",
+        "save": "حفظ"
+      }
     }
   },
   "permissions": {
