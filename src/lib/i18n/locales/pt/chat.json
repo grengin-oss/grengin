@@ -355,7 +355,8 @@
         "download": "Transferir",
         "fileUnavailable": "Este ficheiro já não está disponível",
         "downloadError": "Não foi possível transferir o ficheiro."
-      }
+      },
+      "expiryRequired": "Escolha uma data de expiração ou desmarque a opção de expiração."
     }
   }
 }
