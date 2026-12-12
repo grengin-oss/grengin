@@ -363,6 +363,9 @@ SPDX-License-Identifier: Apache-2.0
     if (status === "disconnected") {
       return $_("admin.mcpServers.status.disconnected");
     }
+    if (status === "configured") {
+      return $_("admin.mcpServers.status.configured");
+    }
 
     return status ?? "";
   }
@@ -449,10 +452,11 @@ SPDX-License-Identifier: Apache-2.0
       );
     }
     if (server.default_access) {
+      const knownAccess = ["all_users", "admin_only", "explicit_only"];
       parts.push(
-        $_("admin.mcpServers.scope.defaultAccess", {
-          values: { value: server.default_access },
-        }),
+        knownAccess.includes(server.default_access)
+          ? $_("admin.mcpServers.scope.accessValue." + server.default_access)
+          : server.default_access,
       );
     }
     const synced = relativeTime(server.last_synced_at);
@@ -2855,7 +2859,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .status-dot--configured {
-    background: var(--gx-ok-dot);
+    background: var(--gx-muted);
   }
 
   .status-dot--off {
@@ -2873,8 +2877,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .conn-label--configured {
-    color: var(--gx-ok-text);
-    text-transform: capitalize;
+    color: var(--gx-muted);
   }
 
   .conn-label--off {
@@ -4343,7 +4346,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .status-pill--configured {
-    background: var(--gx-ok-bg);
+    background: var(--gx-fill-soft);
   }
 
   .status-label {
@@ -4358,7 +4361,8 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .status-label--configured {
-    color: var(--gx-ok-text);
+    color: var(--gx-muted);
+    text-transform: none;
   }
 
   .status-label--off {

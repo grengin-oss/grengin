@@ -626,7 +626,7 @@
       "clientSecretPlaceholder": "Introduza o segredo do cliente",
       "showSecret": "Mostrar segredo",
       "hideSecret": "Ocultar segredo",
-      "defaultAccess": "Acesso predefinido",
+      "defaultAccess": "Acesso",
       "defaultAccessPlaceholder": "permitir/recusar",
       "enabled": "Ativado",
       "disabled": "Desativado",
@@ -648,7 +648,8 @@
       },
       "status": {
         "connected": "Ligado",
-        "disconnected": "Desligado"
+        "disconnected": "Desligado",
+        "configured": "Disponível"
       },
       "actions": {
         "connect": "Ligar",
@@ -698,7 +699,7 @@
       "sectionAccess": "Acesso",
       "advancedConnectionConfig": "Avançado — Configuração de conexão",
       "formatJson": "Formatar JSON",
-      "defaultAccessHelp": "Se os departamentos podem usar este servidor por padrão antes de definir o escopo.",
+      "defaultAccessHelp": "Se este servidor é permitido antes de definir o escopo por departamento.",
       "addModalSubtitle": "Conecte um novo servidor de ferramentas para o modelo usar",
       "editModalSubtitle": "Atualize a conexão e o acesso deste servidor",
       "deleteSubtitle": "Isso remove o servidor e suas ferramentas para todos",
@@ -714,9 +715,13 @@
       },
       "scope": {
         "unscoped": "Ainda não vinculado a nenhum departamento",
-        "defaultAccess": "Acesso padrão: {value}",
+        "accessValue": {
+          "all_users": "Todos os membros",
+          "admin_only": "Apenas administradores",
+          "explicit_only": "Membros selecionados"
+        },
         "usersConnected": "{count} usuários conectados",
-        "syncedAgo": "sincronizado {time}"
+        "syncedAgo": "Sincronizado {time}"
       },
       "firstRun": {
         "heading": "Conecte as ferramentas que sua equipe usa todos os dias",

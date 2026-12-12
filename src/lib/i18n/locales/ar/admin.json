@@ -626,7 +626,7 @@
       "clientSecretPlaceholder": "إدخال سر العميل",
       "showSecret": "إظهار السر",
       "hideSecret": "إخفاء السر",
-      "defaultAccess": "الوصول الافتراضي",
+      "defaultAccess": "الوصول",
       "defaultAccessPlaceholder": "سماح/رفض",
       "enabled": "مفعّل",
       "disabled": "معطّل",
@@ -648,7 +648,8 @@
       },
       "status": {
         "connected": "متصل",
-        "disconnected": "غير متصل"
+        "disconnected": "غير متصل",
+        "configured": "متاح"
       },
       "actions": {
         "connect": "اتصال",
@@ -698,7 +699,7 @@
       "sectionAccess": "الوصول",
       "advancedConnectionConfig": "متقدم — إعدادات الاتصال",
       "formatJson": "تنسيق JSON",
-      "defaultAccessHelp": "ما إذا كان بإمكان الأقسام استخدام هذا الخادم افتراضيًا قبل تحديد النطاق.",
+      "defaultAccessHelp": "ما إذا كان هذا الخادم مسموحًا به قبل تحديد نطاق الأقسام.",
       "addModalSubtitle": "اربط خادم أدوات جديدًا ليستخدمه النموذج",
       "editModalSubtitle": "حدّث اتصال هذا الخادم وصلاحيات الوصول إليه",
       "deleteSubtitle": "سيؤدي هذا إلى إزالة الخادم وأدواته للجميع",
@@ -714,7 +715,11 @@
       },
       "scope": {
         "unscoped": "لم يُحدَّد نطاقه لأي قسم بعد",
-        "defaultAccess": "الوصول الافتراضي: {value}",
+        "accessValue": {
+          "all_users": "جميع الأعضاء",
+          "admin_only": "المسؤولون فقط",
+          "explicit_only": "أعضاء محددون"
+        },
         "usersConnected": "{count} مستخدمين متصلين",
         "syncedAgo": "تمت المزامنة {time}"
       },

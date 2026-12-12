@@ -626,7 +626,7 @@
       "clientSecretPlaceholder": "클라이언트 시크릿 입력",
       "showSecret": "시크릿 표시",
       "hideSecret": "시크릿 숨기기",
-      "defaultAccess": "기본 액세스",
+      "defaultAccess": "액세스",
       "defaultAccessPlaceholder": "허용/거부",
       "enabled": "활성화됨",
       "disabled": "비활성화됨",
@@ -648,7 +648,8 @@
       },
       "status": {
         "connected": "연결됨",
-        "disconnected": "연결 해제됨"
+        "disconnected": "연결 해제됨",
+        "configured": "사용 가능"
       },
       "actions": {
         "connect": "연결",
@@ -698,7 +699,7 @@
       "sectionAccess": "액세스",
       "advancedConnectionConfig": "고급 — 연결 구성",
       "formatJson": "JSON 서식",
-      "defaultAccessHelp": "범위를 설정하기 전에 부서가 이 서버를 기본으로 사용할 수 있는지 여부입니다.",
+      "defaultAccessHelp": "부서별 범위를 설정하기 전에 이 서버가 허용되는지 여부입니다.",
       "addModalSubtitle": "모델이 사용할 새 도구 서버를 연결합니다",
       "editModalSubtitle": "이 서버의 연결과 액세스를 업데이트합니다",
       "deleteSubtitle": "모든 사용자에게서 서버와 도구가 삭제됩니다",
@@ -714,7 +715,11 @@
       },
       "scope": {
         "unscoped": "아직 어떤 부서에도 범위가 지정되지 않음",
-        "defaultAccess": "기본 액세스: {value}",
+        "accessValue": {
+          "all_users": "모든 구성원",
+          "admin_only": "관리자만",
+          "explicit_only": "선택한 구성원"
+        },
         "usersConnected": "사용자 {count}명 연결됨",
         "syncedAgo": "{time} 동기화됨"
       },
