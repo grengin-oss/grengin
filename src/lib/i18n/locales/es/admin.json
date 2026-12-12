@@ -626,7 +626,7 @@
       "clientSecretPlaceholder": "Introduzca el secreto de cliente",
       "showSecret": "Mostrar secreto",
       "hideSecret": "Ocultar secreto",
-      "defaultAccess": "Acceso predeterminado",
+      "defaultAccess": "Acceso",
       "defaultAccessPlaceholder": "permitir/denegar",
       "enabled": "Activado",
       "disabled": "Desactivado",
@@ -648,7 +648,8 @@
       },
       "status": {
         "connected": "Conectado",
-        "disconnected": "Desconectado"
+        "disconnected": "Desconectado",
+        "configured": "Disponible"
       },
       "actions": {
         "connect": "Conectar",
@@ -698,7 +699,7 @@
       "sectionAccess": "Acceso",
       "advancedConnectionConfig": "Avanzado — Configuración de conexión",
       "formatJson": "Formatear JSON",
-      "defaultAccessHelp": "Si los departamentos pueden usar este servidor de forma predeterminada antes de definir el alcance.",
+      "defaultAccessHelp": "Si este servidor está permitido antes de definir el alcance por departamento.",
       "addModalSubtitle": "Conecta un nuevo servidor de herramientas para el modelo",
       "editModalSubtitle": "Actualiza la conexión y el acceso de este servidor",
       "deleteSubtitle": "Esto elimina el servidor y sus herramientas para todos",
@@ -714,9 +715,13 @@
       },
       "scope": {
         "unscoped": "Aún no está asignado a ningún departamento",
-        "defaultAccess": "Acceso predeterminado: {value}",
+        "accessValue": {
+          "all_users": "Todos los miembros",
+          "admin_only": "Solo administradores",
+          "explicit_only": "Miembros seleccionados"
+        },
         "usersConnected": "{count} usuarios conectados",
-        "syncedAgo": "sincronizado {time}"
+        "syncedAgo": "Sincronizado {time}"
       },
       "firstRun": {
         "heading": "Conecta las herramientas que tu equipo usa cada día",
@@ -1273,6 +1278,7 @@
         "project_member_added": "Miembro del proyecto añadido",
         "project_member_removed": "Miembro del proyecto eliminado",
         "project_artifact_added": "Artefacto de proyecto añadido",
+        "project_source_added": "Fuente del proyecto añadida",
         "project_source_removed": "Fuente del proyecto eliminada",
         "project_linked_to_conversation": "Proyecto vinculado a la conversación",
         "project_unlinked_from_conversation": "Proyecto desvinculado de la conversación",
@@ -1284,7 +1290,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "Complemento de proveedor habilitado",
         "mutation_post_admin_provider_plugins_provider_key_test": "Complemento de proveedor probado",
         "mutation_post_projects_id_mcp_servers": "Servidor MCP del proyecto añadido",
-        "mutation_put_chat_chat_id_branch": "Rama de Conversación Cambiada"
+        "mutation_put_chat_chat_id_branch": "Rama de Conversación Cambiada",
+        "mutation_post_connectors_connection_id_complete": "Conexión de conector completada",
+        "artifact_deleted": "Artefacto eliminado",
+        "chat_share_created": "Uso compartido de chat creado",
+        "chat_share_updated": "Uso compartido de chat actualizado",
+        "chat_share_revoked": "Uso compartido de chat revocado",
+        "chat_share_forked": "Uso compartido de chat bifurcado"
       }
     },
     "maintenance": {

@@ -718,7 +718,7 @@
       "clientSecretPlaceholder": "Enter client secret",
       "showSecret": "Show secret",
       "hideSecret": "Hide secret",
-      "defaultAccess": "Default Access",
+      "defaultAccess": "Access",
       "defaultAccessPlaceholder": "allow/deny",
       "enabled": "Enabled",
       "disabled": "Disabled",
@@ -740,7 +740,8 @@
       },
       "status": {
         "connected": "Connected",
-        "disconnected": "Disconnected"
+        "disconnected": "Disconnected",
+        "configured": "Available"
       },
       "actions": {
         "connect": "Connect",
@@ -790,7 +791,7 @@
       "sectionAccess": "Access",
       "advancedConnectionConfig": "Advanced — Connection Config",
       "formatJson": "Format JSON",
-      "defaultAccessHelp": "Whether departments can use this server by default before scoping is set.",
+      "defaultAccessHelp": "Whether this server is allowed before any per-department scoping is set.",
       "addModalSubtitle": "Connect a new tool server for the model to use",
       "editModalSubtitle": "Update this server's connection and access",
       "deleteSubtitle": "This removes the server and its tools for everyone",
@@ -806,9 +807,13 @@
       },
       "scope": {
         "unscoped": "Not scoped to any department yet",
-        "defaultAccess": "Default access: {value}",
+        "accessValue": {
+          "all_users": "All members",
+          "admin_only": "Admins only",
+          "explicit_only": "Selected members"
+        },
         "usersConnected": "{count} users connected",
-        "syncedAgo": "synced {time}"
+        "syncedAgo": "Synced {time}"
       },
       "firstRun": {
         "heading": "Connect the tools your team uses every day",
@@ -1365,6 +1370,7 @@
         "project_member_added": "Project Member Added",
         "project_member_removed": "Project Member Removed",
         "project_artifact_added": "Project Artifact Added",
+        "project_source_added": "Project Source Added",
         "project_source_removed": "Project Source Removed",
         "project_linked_to_conversation": "Project Linked to Conversation",
         "project_unlinked_from_conversation": "Project Unlinked from Conversation",
@@ -1376,7 +1382,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "Provider Plugin Enabled",
         "mutation_post_admin_provider_plugins_provider_key_test": "Provider Plugin Tested",
         "mutation_post_projects_id_mcp_servers": "Project MCP Server Added",
-        "mutation_put_chat_chat_id_branch": "Conversation Branch Switched"
+        "mutation_put_chat_chat_id_branch": "Conversation Branch Switched",
+        "mutation_post_connectors_connection_id_complete": "Connector Connection Completed",
+        "artifact_deleted": "Artifact Deleted",
+        "chat_share_created": "Chat Share Created",
+        "chat_share_updated": "Chat Share Updated",
+        "chat_share_revoked": "Chat Share Revoked",
+        "chat_share_forked": "Chat Share Forked"
       }
     },
     "maintenance": {

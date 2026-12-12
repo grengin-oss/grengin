@@ -626,7 +626,7 @@
       "clientSecretPlaceholder": "クライアントシークレットを入力",
       "showSecret": "シークレットを表示",
       "hideSecret": "シークレットを隠す",
-      "defaultAccess": "デフォルトアクセス",
+      "defaultAccess": "アクセス",
       "defaultAccessPlaceholder": "許可/拒否",
       "enabled": "有効",
       "disabled": "無効",
@@ -648,7 +648,8 @@
       },
       "status": {
         "connected": "接続済み",
-        "disconnected": "切断済み"
+        "disconnected": "切断済み",
+        "configured": "利用可能"
       },
       "actions": {
         "connect": "接続",
@@ -698,7 +699,7 @@
       "sectionAccess": "アクセス",
       "advancedConnectionConfig": "詳細 — 接続設定",
       "formatJson": "JSON を整形",
-      "defaultAccessHelp": "スコープを設定する前に、部門がこのサーバーを既定で利用できるかどうかを指定します。",
+      "defaultAccessHelp": "部門のスコープを設定する前に、このサーバーが許可されているかどうかを指定します。",
       "addModalSubtitle": "モデルが使用する新しいツールサーバーを接続します",
       "editModalSubtitle": "このサーバーの接続とアクセスを更新します",
       "deleteSubtitle": "サーバーとそのツールが全員から削除されます",
@@ -714,7 +715,11 @@
       },
       "scope": {
         "unscoped": "まだ部門にスコープ設定されていません",
-        "defaultAccess": "既定のアクセス: {value}",
+        "accessValue": {
+          "all_users": "全メンバー",
+          "admin_only": "管理者のみ",
+          "explicit_only": "選択したメンバー"
+        },
         "usersConnected": "{count} 人のユーザーが接続済み",
         "syncedAgo": "{time}に同期"
       },
@@ -1273,6 +1278,7 @@
         "project_member_added": "プロジェクトメンバーを追加しました",
         "project_member_removed": "プロジェクトメンバーを削除しました",
         "project_artifact_added": "プロジェクトのアーティファクトを追加しました",
+        "project_source_added": "プロジェクトのソースを追加しました",
         "project_source_removed": "プロジェクトのソースを削除しました",
         "project_linked_to_conversation": "プロジェクトを会話にリンクしました",
         "project_unlinked_from_conversation": "プロジェクトを会話からリンク解除しました",
@@ -1284,7 +1290,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "プロバイダープラグインを有効化しました",
         "mutation_post_admin_provider_plugins_provider_key_test": "プロバイダープラグインをテストしました",
         "mutation_post_projects_id_mcp_servers": "プロジェクトのMCPサーバーを追加しました",
-        "mutation_put_chat_chat_id_branch": "会話のブランチを切り替えました"
+        "mutation_put_chat_chat_id_branch": "会話のブランチを切り替えました",
+        "mutation_post_connectors_connection_id_complete": "コネクタ接続が完了しました",
+        "artifact_deleted": "アーティファクトを削除しました",
+        "chat_share_created": "チャット共有を作成しました",
+        "chat_share_updated": "チャット共有を更新しました",
+        "chat_share_revoked": "チャット共有を取り消しました",
+        "chat_share_forked": "チャット共有をフォークしました"
       }
     },
     "maintenance": {
