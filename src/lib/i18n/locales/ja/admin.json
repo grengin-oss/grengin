@@ -1273,6 +1273,7 @@
         "project_member_added": "プロジェクトメンバーを追加しました",
         "project_member_removed": "プロジェクトメンバーを削除しました",
         "project_artifact_added": "プロジェクトのアーティファクトを追加しました",
+        "project_source_added": "プロジェクトのソースを追加しました",
         "project_source_removed": "プロジェクトのソースを削除しました",
         "project_linked_to_conversation": "プロジェクトを会話にリンクしました",
         "project_unlinked_from_conversation": "プロジェクトを会話からリンク解除しました",
@@ -1284,7 +1285,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "プロバイダープラグインを有効化しました",
         "mutation_post_admin_provider_plugins_provider_key_test": "プロバイダープラグインをテストしました",
         "mutation_post_projects_id_mcp_servers": "プロジェクトのMCPサーバーを追加しました",
-        "mutation_put_chat_chat_id_branch": "会話のブランチを切り替えました"
+        "mutation_put_chat_chat_id_branch": "会話のブランチを切り替えました",
+        "mutation_post_connectors_connection_id_complete": "コネクタ接続が完了しました",
+        "artifact_deleted": "アーティファクトを削除しました",
+        "chat_share_created": "チャット共有を作成しました",
+        "chat_share_updated": "チャット共有を更新しました",
+        "chat_share_revoked": "チャット共有を取り消しました",
+        "chat_share_forked": "チャット共有をフォークしました"
       }
     },
     "maintenance": {

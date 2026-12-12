@@ -1273,6 +1273,7 @@
         "project_member_added": "프로젝트 멤버 추가됨",
         "project_member_removed": "프로젝트 멤버 제거됨",
         "project_artifact_added": "프로젝트 아티팩트 추가됨",
+        "project_source_added": "프로젝트 소스 추가됨",
         "project_source_removed": "프로젝트 소스 제거됨",
         "project_linked_to_conversation": "프로젝트가 대화에 연결됨",
         "project_unlinked_from_conversation": "프로젝트가 대화에서 연결 해제됨",
@@ -1284,7 +1285,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "공급자 플러그인 활성화됨",
         "mutation_post_admin_provider_plugins_provider_key_test": "공급자 플러그인 테스트됨",
         "mutation_post_projects_id_mcp_servers": "프로젝트 MCP 서버 추가됨",
-        "mutation_put_chat_chat_id_branch": "대화 분기 전환됨"
+        "mutation_put_chat_chat_id_branch": "대화 분기 전환됨",
+        "mutation_post_connectors_connection_id_complete": "커넥터 연결 완료됨",
+        "artifact_deleted": "아티팩트 삭제됨",
+        "chat_share_created": "채팅 공유 생성됨",
+        "chat_share_updated": "채팅 공유 업데이트됨",
+        "chat_share_revoked": "채팅 공유 취소됨",
+        "chat_share_forked": "채팅 공유 복제됨"
       }
     },
     "maintenance": {

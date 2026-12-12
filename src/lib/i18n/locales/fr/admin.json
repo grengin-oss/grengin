@@ -1273,6 +1273,7 @@
         "project_member_added": "Membre du projet ajouté",
         "project_member_removed": "Membre du projet retiré",
         "project_artifact_added": "Artefact de projet ajouté",
+        "project_source_added": "Source du projet ajoutée",
         "project_source_removed": "Source du projet supprimée",
         "project_linked_to_conversation": "Projet lié à la conversation",
         "project_unlinked_from_conversation": "Projet dissocié de la conversation",
@@ -1284,7 +1285,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "Plugin de fournisseur activé",
         "mutation_post_admin_provider_plugins_provider_key_test": "Plugin de fournisseur testé",
         "mutation_post_projects_id_mcp_servers": "Serveur MCP du projet ajouté",
-        "mutation_put_chat_chat_id_branch": "Branche de Conversation Changée"
+        "mutation_put_chat_chat_id_branch": "Branche de Conversation Changée",
+        "mutation_post_connectors_connection_id_complete": "Connexion du connecteur terminée",
+        "artifact_deleted": "Artefact supprimé",
+        "chat_share_created": "Partage de conversation créé",
+        "chat_share_updated": "Partage de conversation mis à jour",
+        "chat_share_revoked": "Partage de conversation révoqué",
+        "chat_share_forked": "Partage de conversation dupliqué"
       }
     },
     "maintenance": {

@@ -1273,6 +1273,7 @@
         "project_member_added": "تمت إضافة عضو إلى المشروع",
         "project_member_removed": "تمت إزالة عضو من المشروع",
         "project_artifact_added": "تمت إضافة عنصر إلى المشروع",
+        "project_source_added": "تمت إضافة مصدر المشروع",
         "project_source_removed": "تمت إزالة مصدر المشروع",
         "project_linked_to_conversation": "تم ربط المشروع بالمحادثة",
         "project_unlinked_from_conversation": "تم إلغاء ربط المشروع بالمحادثة",
@@ -1284,7 +1285,13 @@
         "mutation_post_admin_provider_plugins_provider_key_enable": "تم تفعيل مكوّن الموفّر",
         "mutation_post_admin_provider_plugins_provider_key_test": "تم اختبار مكوّن الموفّر",
         "mutation_post_projects_id_mcp_servers": "تمت إضافة خادم MCP للمشروع",
-        "mutation_put_chat_chat_id_branch": "تم تبديل فرع المحادثة"
+        "mutation_put_chat_chat_id_branch": "تم تبديل فرع المحادثة",
+        "mutation_post_connectors_connection_id_complete": "اكتمل اتصال الموصل",
+        "artifact_deleted": "تم حذف العنصر",
+        "chat_share_created": "تم إنشاء مشاركة المحادثة",
+        "chat_share_updated": "تم تحديث مشاركة المحادثة",
+        "chat_share_revoked": "تم إلغاء مشاركة المحادثة",
+        "chat_share_forked": "تم تفريع مشاركة المحادثة"
       }
     },
     "maintenance": {
