@@ -142,6 +142,10 @@
       "title": "Configurer {name}",
       "subtitle": "Saisissez les valeurs dont ce connecteur a besoin pour votre organisation.",
       "invalid": "Saisissez une valeur valide pour {name}.",
+      "atlassianSite": "Site Atlassian",
+      "atlassianSiteHint": "Le nom de votre site, comme acme ou acme.atlassian.net. Nous trouvons son ID cloud ; vous pouvez aussi coller l'ID cloud.",
+      "atlassianSiteNotFound": "Aucun site Atlassian ne s'appelle {site}.",
+      "atlassianSiteInvalid": "Saisissez un nom de site Atlassian comme acme, ou son ID cloud.",
       "save": "Enregistrer",
       "saving": "Enregistrement…"
     },

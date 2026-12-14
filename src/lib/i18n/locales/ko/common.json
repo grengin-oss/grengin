@@ -142,6 +142,10 @@
       "title": "{name} 설정",
       "subtitle": "조직에서 이 커넥터에 필요한 값을 입력하세요.",
       "invalid": "{name}에 올바른 값을 입력하세요.",
+      "atlassianSite": "Atlassian 사이트",
+      "atlassianSiteHint": "acme 또는 acme.atlassian.net 같은 사이트 이름입니다. 클라우드 ID는 자동으로 찾으며, 클라우드 ID를 직접 붙여넣을 수도 있습니다.",
+      "atlassianSiteNotFound": "{site}(이)라는 Atlassian 사이트가 없습니다.",
+      "atlassianSiteInvalid": "acme 같은 Atlassian 사이트 이름 또는 클라우드 ID를 입력하세요.",
       "save": "저장",
       "saving": "저장 중…"
     },

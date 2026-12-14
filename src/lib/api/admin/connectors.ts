@@ -340,6 +340,23 @@ export function findConnectorServer(servers: MCPServer[], key: string): MCPServe
   return matches.find((s) => !isLegacyConnectorServer(s)) ?? matches[0];
 }
 
+const CLOUD_ID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * An Atlassian `cloud_id` setting from what an admin knows: a pasted cloud ID is
+ * kept, anything else is treated as the site name (`acme`, `acme.atlassian.net`)
+ * and looked up by the backend, since Atlassian's lookup is not readable from a browser.
+ */
+export async function atlassianCloudId(input: string): Promise<string> {
+  const value = input.trim();
+  if (CLOUD_ID.test(value)) return value.toLowerCase();
+  const site = await request<{ site: string; cloud_id: string }>(
+    `/admin/connectors/atlassian-site?site=${encodeURIComponent(value)}`,
+    { method: 'GET' },
+  );
+  return site.cloud_id;
+}
+
 export async function fetchNativePlugin(key: string): Promise<NativeConnectorPlugin> {
   const plugin = await request<NativeConnectorPlugin>(
     `/discovery/connector-plugins/${encodeURIComponent(key)}`,

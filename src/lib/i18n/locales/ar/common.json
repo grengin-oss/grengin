@@ -142,6 +142,10 @@
       "title": "إعداد {name}",
       "subtitle": "أدخل القيم التي يحتاجها هذا الموصل لمؤسستك.",
       "invalid": "أدخل قيمة صالحة لـ {name}.",
+      "atlassianSite": "موقع Atlassian",
+      "atlassianSiteHint": "اسم موقعك، مثل acme أو acme.atlassian.net. نبحث عن معرّف السحابة الخاص به، ويمكنك أيضًا لصق معرّف السحابة.",
+      "atlassianSiteNotFound": "لا يوجد موقع Atlassian باسم {site}.",
+      "atlassianSiteInvalid": "أدخل اسم موقع Atlassian مثل acme، أو معرّف السحابة الخاص به.",
       "save": "حفظ",
       "saving": "جارٍ الحفظ…"
     },
