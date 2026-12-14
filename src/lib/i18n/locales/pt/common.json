@@ -142,10 +142,6 @@
       "title": "Configurar {name}",
       "subtitle": "Informe os valores de que este conector precisa para sua organização.",
       "invalid": "Informe um valor válido para {name}.",
-      "atlassianSite": "Espaço de trabalho da Atlassian",
-      "atlassianSiteHint": "A parte antes de .atlassian.net, como acme. Você também pode colar sua URL da Atlassian ou o ID de nuvem.",
-      "atlassianSiteNotFound": "Nenhum espaço de trabalho da Atlassian se chama {site}.",
-      "atlassianSiteInvalid": "Digite o nome do seu espaço de trabalho da Atlassian, como acme.",
       "save": "Salvar",
       "saving": "Salvando…"
     },

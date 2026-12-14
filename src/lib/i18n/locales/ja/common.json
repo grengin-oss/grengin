@@ -142,10 +142,6 @@
       "title": "{name} の設定",
       "subtitle": "組織でこのコネクタに必要な値を入力してください。",
       "invalid": "{name} に有効な値を入力してください。",
-      "atlassianSite": "Atlassian ワークスペース",
-      "atlassianSiteHint": ".atlassian.net の前の部分（例: acme）。Atlassian の URL やクラウド ID を貼り付けることもできます。",
-      "atlassianSiteNotFound": "{site} という Atlassian ワークスペースはありません。",
-      "atlassianSiteInvalid": "acme のような Atlassian ワークスペース名を入力してください。",
       "save": "保存",
       "saving": "保存中…"
     },

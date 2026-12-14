@@ -142,10 +142,6 @@
       "title": "{name} 설정",
       "subtitle": "조직에서 이 커넥터에 필요한 값을 입력하세요.",
       "invalid": "{name}에 올바른 값을 입력하세요.",
-      "atlassianSite": "Atlassian 워크스페이스",
-      "atlassianSiteHint": ".atlassian.net 앞부분입니다(예: acme). Atlassian URL이나 클라우드 ID를 붙여넣을 수도 있습니다.",
-      "atlassianSiteNotFound": "{site}(이)라는 Atlassian 워크스페이스가 없습니다.",
-      "atlassianSiteInvalid": "acme 같은 Atlassian 워크스페이스 이름을 입력하세요.",
       "save": "저장",
       "saving": "저장 중…"
     },
