@@ -2392,7 +2392,7 @@ SPDX-License-Identifier: Apache-2.0
               type="text"
               autocomplete="off"
               maxlength={atlassian ? 200 : setting.maxLength}
-              placeholder={atlassian ? "acme.atlassian.net" : (setting.example ?? "")}
+              placeholder={atlassian ? "acme" : (setting.example ?? "")}
               bind:value={settingsValues[setting.name]}
             />
             {#if atlassian}
