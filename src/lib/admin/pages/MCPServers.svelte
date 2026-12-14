@@ -560,6 +560,8 @@ SPDX-License-Identifier: Apache-2.0
   function closeServerDetail() {
     navigate(MCP_PATH);
     loadServers();
+    // Browse hides connectors the store lists as added, so a deleted one must leave it too.
+    connectorsCatalog.refresh();
   }
 
   function openCreateModal() {
