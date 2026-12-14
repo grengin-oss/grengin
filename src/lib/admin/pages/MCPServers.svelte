@@ -40,6 +40,7 @@ SPDX-License-Identifier: Apache-2.0
   import { connectorsStore } from "../stores/connectorsStore.svelte.js";
   import {
     addConnector,
+    atlassianCloudId,
     connectConnector,
     connectorKeyOf,
     ConnectorSettingsRequired,
@@ -118,6 +119,23 @@ SPDX-License-Identifier: Apache-2.0
     const values = Object.fromEntries(
       Object.entries(settingsValues).map(([k, v]) => [k, v.trim()]),
     );
+    if (values.cloud_id) {
+      settingsSaving = true;
+      settingsError = null;
+      try {
+        values.cloud_id = await atlassianCloudId(values.cloud_id);
+      } catch (err) {
+        settingsError =
+          err instanceof ApiError && err.status === 404
+            ? $_("connectors.settings.atlassianSiteNotFound", { values: { site: values.cloud_id } })
+            : err instanceof ApiError && err.status === 400
+              ? $_("connectors.settings.atlassianSiteInvalid")
+              : connectorErrorText(err, $_("connectors.settings.atlassianSiteInvalid"));
+        return;
+      } finally {
+        settingsSaving = false;
+      }
+    }
     const invalid = settingsRequest.settings.find((s) => {
       const value = values[s.name] ?? "";
       return !value || (s.pattern ? !new RegExp(s.pattern, "u").test(value) : false);
@@ -560,6 +578,8 @@ SPDX-License-Identifier: Apache-2.0
   function closeServerDetail() {
     navigate(MCP_PATH);
     loadServers();
+    // Browse hides connectors the store lists as added, so a deleted one must leave it too.
+    connectorsCatalog.refresh();
   }
 
   function openCreateModal() {
@@ -2360,17 +2380,24 @@ SPDX-License-Identifier: Apache-2.0
         }}
       >
         {#each settingsRequest?.settings ?? [] as setting (setting.name)}
+          <!-- An Atlassian cloud ID is asked for as the site name, which admins know; save looks it up. -->
+          {@const atlassian = setting.name === "cloud_id"}
           <div class="add-field">
-            <label class="add-label" for={`connector-setting-${setting.name}`}>{setting.name}</label>
+            <label class="add-label" for={`connector-setting-${setting.name}`}>
+              {atlassian ? $_("connectors.settings.atlassianSite") : setting.name}
+            </label>
             <input
               id={`connector-setting-${setting.name}`}
               class="add-input"
               type="text"
               autocomplete="off"
-              maxlength={setting.maxLength}
-              placeholder={setting.example ?? ""}
+              maxlength={atlassian ? 200 : setting.maxLength}
+              placeholder={atlassian ? "acme" : (setting.example ?? "")}
               bind:value={settingsValues[setting.name]}
             />
+            {#if atlassian}
+              <span class="field-hint">{$_("connectors.settings.atlassianSiteHint")}</span>
+            {/if}
           </div>
         {/each}
         {#if settingsError}

@@ -142,6 +142,10 @@
       "title": "إعداد {name}",
       "subtitle": "أدخل القيم التي يحتاجها هذا الموصل لمؤسستك.",
       "invalid": "أدخل قيمة صالحة لـ {name}.",
+      "atlassianSite": "مساحة عمل Atlassian",
+      "atlassianSiteHint": "الجزء الذي يسبق ‎.atlassian.net، مثل acme. يمكنك أيضًا لصق رابط Atlassian أو معرّف السحابة.",
+      "atlassianSiteNotFound": "لا توجد مساحة عمل Atlassian باسم {site}.",
+      "atlassianSiteInvalid": "أدخل اسم مساحة عمل Atlassian، مثل acme.",
       "save": "حفظ",
       "saving": "جارٍ الحفظ…"
     },

@@ -142,6 +142,10 @@
       "title": "Set up {name}",
       "subtitle": "Enter the values this connector needs for your organization.",
       "invalid": "Enter a valid value for {name}.",
+      "atlassianSite": "Atlassian workspace",
+      "atlassianSiteHint": "The part before .atlassian.net, like acme. You can also paste your Atlassian URL or the cloud ID.",
+      "atlassianSiteNotFound": "No Atlassian workspace is named {site}.",
+      "atlassianSiteInvalid": "Enter your Atlassian workspace name, like acme.",
       "save": "Save",
       "saving": "Saving…"
     },

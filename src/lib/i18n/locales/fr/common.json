@@ -142,6 +142,10 @@
       "title": "Configurer {name}",
       "subtitle": "Saisissez les valeurs dont ce connecteur a besoin pour votre organisation.",
       "invalid": "Saisissez une valeur valide pour {name}.",
+      "atlassianSite": "Espace de travail Atlassian",
+      "atlassianSiteHint": "La partie avant .atlassian.net, comme acme. Vous pouvez aussi coller votre URL Atlassian ou l'ID cloud.",
+      "atlassianSiteNotFound": "Aucun espace de travail Atlassian ne s'appelle {site}.",
+      "atlassianSiteInvalid": "Saisissez le nom de votre espace de travail Atlassian, comme acme.",
       "save": "Enregistrer",
       "saving": "Enregistrement…"
     },
