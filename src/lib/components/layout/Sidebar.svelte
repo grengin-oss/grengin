@@ -19,10 +19,7 @@ SPDX-License-Identifier: Apache-2.0
     APP_EVENTS,
   } from "../../features/shortcuts/shortcuts.svelte.js";
   import SidebarSearchModal from "./SidebarSearchModal.svelte";
-  import {
-    listProjects,
-    PROJECTS_CHANGED_EVENT,
-  } from "../../api/projectsApi";
+  import { listProjects, PROJECTS_CHANGED_EVENT } from "../../api/projectsApi";
 
   interface Props {
     isCollapsed?: boolean;
@@ -91,9 +88,7 @@ SPDX-License-Identifier: Apache-2.0
 
   // Count shown on the sidebar's "Projects" row; hidden when there are none.
   let projectCount = $state<number | null>(null);
-  let projectCountLabel = $derived(
-    projectCount ? String(projectCount) : "",
-  );
+  let projectCountLabel = $derived(projectCount ? String(projectCount) : "");
 
   async function refreshProjectCount() {
     try {
@@ -137,9 +132,7 @@ SPDX-License-Identifier: Apache-2.0
     permissionsStore.hasPermission(PERMISSIONS.roles.view),
   );
   let canViewSettings = $derived(permissionsStore.canViewSsoProviders());
-  let canViewMcpServers = $derived(
-    permissionsStore.hasPermission(PERMISSIONS.mcpServers.view),
-  );
+  let canViewMcpServers = $derived(permissionsStore.canViewConnectors());
   let canViewAuditLogs = $derived(
     permissionsStore.hasPermission(PERMISSIONS.auditLogs.view),
   );
@@ -608,8 +601,9 @@ SPDX-License-Identifier: Apache-2.0
         aria-label={item.label}
       >
         {#if item.icon}
-          <span class="ch-item__icon" aria-hidden="true">{@html item.icon}</span
-          >
+          <span class="ch-item__icon" aria-hidden="true">
+            {@html item.icon}
+          </span>
         {/if}
         <span class="ch-item__label">{item.label}</span>
       </button>
@@ -705,9 +699,9 @@ SPDX-License-Identifier: Apache-2.0
         />
       </svg>
       {#if notifState.unreadCount > 0}
-        <span class="alerts-badge"
-          >{notifState.unreadCount > 99 ? "99+" : notifState.unreadCount}</span
-        >
+        <span class="alerts-badge">
+          {notifState.unreadCount > 99 ? "99+" : notifState.unreadCount}
+        </span>
       {/if}
     </button>
   {/snippet}
@@ -751,9 +745,9 @@ SPDX-License-Identifier: Apache-2.0
             </button>
           </span>
         </div>
-        <span class="ch-category" id="nav-section-control-hub"
-          >{$_("sidebar.sectionControlHub")}</span
-        >
+        <span class="ch-category" id="nav-section-control-hub">
+          {$_("sidebar.sectionControlHub")}
+        </span>
         <button
           class="ch-module"
           onclick={() => handleAdminMenuItemClick("/")}
@@ -818,8 +812,10 @@ SPDX-License-Identifier: Apache-2.0
               <span
                 class="ch-category"
                 class:ch-category--gap={adminSectionIds.indexOf(item.id) > 0}
-                id="nav-section-{item.id}">{item.label}</span
+                id="nav-section-{item.id}"
               >
+                {item.label}
+              </span>
             {:else}
               {@render navItem(item)}
             {/if}
@@ -1552,7 +1548,6 @@ SPDX-License-Identifier: Apache-2.0
     object-fit: contain;
     flex-shrink: 0;
   }
-
 
   .rail-spacer {
     height: 12px;

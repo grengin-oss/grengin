@@ -39,8 +39,11 @@ SPDX-License-Identifier: Apache-2.0
 </Route>
 <!-- Legacy User Management route — redirects to Organization › Users tab (ENGG-388). -->
 <Route path="/admin/users"><Users /></Route>
+<!-- The Organization page renders Teams and/or Users per the viewer's grants, so
+     a department admin with only `users:view` (and no `departments:view`) must be
+     let in — otherwise the admin landing bounces them straight to Forbidden. -->
 <Route path="/admin/departments">
-  <PermissionGuard permission={PERMISSIONS.departments.view}>
+  <PermissionGuard permission={[PERMISSIONS.departments.view, PERMISSIONS.users.view]}>
     {#snippet children()}
       <Departments />
     {/snippet}
@@ -74,8 +77,18 @@ SPDX-License-Identifier: Apache-2.0
     {/snippet}
   </PermissionGuard>
 </Route>
+<!-- Department admins reach connectors with `mcp_servers:delegate` (to add
+     credentials for connectors delegated to their department), so the guard
+     accepts any connector grant, not just the org-wide `view`. -->
 <Route path="/admin/mcp-servers">
-  <PermissionGuard permission={PERMISSIONS.mcpServers.view}>
+  <PermissionGuard
+    permission={[
+      PERMISSIONS.mcpServers.view,
+      PERMISSIONS.mcpServers.manage,
+      PERMISSIONS.mcpServers.admin,
+      PERMISSIONS.mcpServers.delegate,
+    ]}
+  >
     {#snippet children()}
       <MCPServers />
     {/snippet}

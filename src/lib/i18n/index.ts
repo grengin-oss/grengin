@@ -119,16 +119,10 @@ const ROUTE_NAMESPACES: Record<string, Namespace[]> = {
  * into separate chunks that are fetched only when requested.
  */
 const LOADERS: Record<string, () => Promise<{ default: Record<string, unknown> }>> = {
-  'en/common':    () => import('./locales/en/common.json'),
-  'en/auth':      () => import('./locales/en/auth.json'),
-  'en/sidebar':   () => import('./locales/en/sidebar.json'),
-  'en/alerts':    () => import('./locales/en/alerts.json'),
-  'en/chat':      () => import('./locales/en/chat.json'),
-  'en/admin':     () => import('./locales/en/admin.json'),
-  'en/analytics': () => import('./locales/en/analytics.json'),
-  'en/settings':  () => import('./locales/en/settings.json'),
-  'en/error':     () => import('./locales/en/error.json'),
-  'en/projects':  () => import('./locales/en/projects.json'),
+  // English is NOT lazy-loaded: it is the fallback locale and is bundled +
+  // registered eagerly at boot (see "Eager English" below) so every page can
+  // show readable English immediately instead of raw keys. Only the other
+  // locales are code-split and fetched on demand.
 
   'es/common':    () => import('./locales/es/common.json'),
   'es/auth':      () => import('./locales/es/auth.json'),
@@ -337,7 +331,39 @@ function resolveInitialLocale(): SupportedLocale {
 
 const initialLocale = resolveInitialLocale();
 
-// Initialize svelte-i18n with empty messages — they'll be filled lazily
+// ---------------------------------------------------------------------------
+// Eager English (always-available fallback)
+// ---------------------------------------------------------------------------
+
+/**
+ * English is the source-of-truth fallback locale, so we bundle every English
+ * namespace into the initial chunk and register it synchronously, before the
+ * app mounts. This is the generic fix for the "flash of raw keys" problem: the
+ * very first paint of *any* page shows readable English (e.g. "Overview")
+ * instead of the raw key ("sidebar.overview"), even before the user's locale —
+ * or a route's namespace — has finished loading. The active locale is still
+ * code-split and fetched lazily, then it upgrades the UI in place once it
+ * arrives (components read the `$_` store reactively).
+ *
+ * The glob auto-discovers every `locales/en/*.json`, so adding a namespace
+ * needs no change here.
+ */
+const EN_MESSAGES = import.meta.glob<{ default: Record<string, unknown> }>(
+  './locales/en/*.json',
+  { eager: true },
+);
+
+for (const [path, mod] of Object.entries(EN_MESSAGES)) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  addMessages('en', (mod.default ?? mod) as any);
+  // Mark the namespace as already loaded so loadNamespace() never re-fetches
+  // the English copy over the network.
+  const ns = path.slice(path.lastIndexOf('/') + 1).replace(/\.json$/, '');
+  loaded.add(`en/${ns}`);
+}
+
+// Initialize svelte-i18n. English messages are already registered above; other
+// locales are filled in lazily per route.
 init({
   fallbackLocale: 'en',
   initialLocale,

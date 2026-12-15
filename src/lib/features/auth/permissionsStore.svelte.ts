@@ -103,6 +103,20 @@ function createPermissionsStore() {
     return hasPermission(PERMISSIONS.departments.manage);
   }
 
+  // The connectors (MCP servers) area is reachable with any connector grant, not
+  // just the org-wide `view`. A department admin holds `mcp_servers:delegate`
+  // (scoped to their department) so they can add credentials and pick users for
+  // connectors delegated to them — without that, the nav item, the route guard
+  // and the admin landing all shut them out of the Control Hub entirely.
+  function canViewConnectors(): boolean {
+    return (
+      hasPermission(PERMISSIONS.mcpServers.view) ||
+      hasPermission(PERMISSIONS.mcpServers.manage) ||
+      hasPermission(PERMISSIONS.mcpServers.admin) ||
+      hasPermission(PERMISSIONS.mcpServers.delegate)
+    );
+  }
+
   function hasScopedUsersView(): boolean {
     const viewScope = permissions[PERMISSIONS.users.view];
     const manageScope = permissions[PERMISSIONS.users.manage];
@@ -153,6 +167,9 @@ function createPermissionsStore() {
     }
     if (canViewAiEngines()) {
       return '/admin/ai-engines';
+    }
+    if (canViewConnectors()) {
+      return '/admin/mcp-servers';
     }
     if (hasPermission(PERMISSIONS.analytics.view)) {
       return '/admin/analytics';
@@ -216,6 +233,7 @@ function createPermissionsStore() {
     canViewUsers,
     canManageUsers,
     canManageDepartments,
+    canViewConnectors,
     hasScopedUsersView,
     canViewRoles,
     canManageRoles,

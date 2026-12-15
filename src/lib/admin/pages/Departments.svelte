@@ -36,6 +36,12 @@ SPDX-License-Identifier: Apache-2.0
   const canViewUsers = $derived(permissionsStore.canViewUsers());
   const canManageDepartments = $derived(permissionsStore.canManageDepartments());
   const canManageUsers = $derived(permissionsStore.canManageUsers());
+  // The role filter needs the org roles list (`GET /admin/roles`), which only
+  // `roles:view` may read. A department admin manages users without it, so gate
+  // the fetch and the filter — otherwise the page 403s and toasts on load.
+  const canViewRoles = $derived(
+    permissionsStore.hasPermission(PERMISSIONS.roles.view),
+  );
 
   const tabs = $derived(
     [
@@ -94,7 +100,7 @@ SPDX-License-Identifier: Apache-2.0
   let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 
   onMount(() => {
-    if (canViewUsers) loadRoles();
+    if (canViewUsers && canViewRoles) loadRoles();
     return () => {
       if (searchDebounce) clearTimeout(searchDebounce);
     };
@@ -252,21 +258,23 @@ SPDX-License-Identifier: Apache-2.0
             />
           </label>
 
-          <div class="select">
-            <select
-              bind:value={filterRole}
-              onchange={applyFilters}
-              aria-label={$_('admin.common.role')}
-            >
-              <option value="">{$_('admin.common.allRoles')}</option>
-              {#each roles as role (role.id)}
-                <option value={role.id}>{role.name}</option>
-              {/each}
-            </select>
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-              <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
+          {#if canViewRoles}
+            <div class="select">
+              <select
+                bind:value={filterRole}
+                onchange={applyFilters}
+                aria-label={$_('admin.common.role')}
+              >
+                <option value="">{$_('admin.common.allRoles')}</option>
+                {#each roles as role (role.id)}
+                  <option value={role.id}>{role.name}</option>
+                {/each}
+              </select>
+              <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
+                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+          {/if}
 
           <div class="select">
             <select
