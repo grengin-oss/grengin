@@ -10,17 +10,23 @@ SPDX-License-Identifier: Apache-2.0
   import LoadingSpinner from "../admin/components/LoadingSpinner.svelte";
 
   interface Props {
-    permission: string;
+    /** A single permission, or several of which the user needs any one. */
+    permission: string | string[];
     requireGlobal?: boolean;
     children?: Snippet;
   }
 
   let { permission, requireGlobal = false, children }: Props = $props();
 
+  let required = $derived(
+    Array.isArray(permission) ? permission : [permission],
+  );
   let canAccess = $derived(
-    requireGlobal
-      ? permissionsStore.isPermissionGlobal(permission)
-      : permissionsStore.hasPermission(permission),
+    required.some((p) =>
+      requireGlobal
+        ? permissionsStore.isPermissionGlobal(p)
+        : permissionsStore.hasPermission(p),
+    ),
   );
   let isReady = $derived(
     permissionsStore.hasFetched && !permissionsStore.isLoading,

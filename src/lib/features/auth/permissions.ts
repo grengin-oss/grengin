@@ -34,6 +34,10 @@ export const PERMISSIONS = {
     view: "mcp_servers:view",
     manage: "mcp_servers:manage",
     admin: "mcp_servers:admin",
+    // Held by department admins: lets them manage (add credentials for, and
+    // pick department users on) connectors a super admin delegated to their
+    // department, without the org-wide `view`/`manage` grants.
+    delegate: "mcp_servers:delegate",
   },
   auditLogs: {
     view: "audit_logs:view",
