@@ -28,7 +28,61 @@ export interface PaginatedUsers {
   offset: number;
 }
 
-export interface SSOProvider {
+/**
+ * Control Hub setup state (API 1.0.4, doc 01). `status` is computed from the
+ * saved settings: a `draft` is missing fields, `configured` is ready to enable,
+ * `active` is enabled. The fields below are optional on our types so the webapp
+ * keeps working against a backend that predates the Control Hub — read them
+ * with a fallback rather than assuming they're present.
+ */
+export type SSOProviderStatus = "draft" | "configured" | "active";
+export type SSOHealthStatus = "active" | "needs_attention" | "error";
+export type SSOHealthReason =
+  | "setup_incomplete"
+  | "provider_unavailable"
+  | "client_secret_expired"
+  | "client_secret_expiring"
+  | "client_credentials_rejected"
+  | "client_not_authorized"
+  | "redirect_uri_mismatch"
+  | "provider_unreachable"
+  | "provider_error"
+  | "token_verification_failed";
+
+export interface SSOProviderHealth {
+  status: SSOHealthStatus;
+  /** Absent when `status` is "active". */
+  reason?: SSOHealthReason;
+  /** English fallback text only; prefer wording keyed off `reason`. */
+  message?: string;
+  last_sign_in_at?: string;
+  last_failure_at?: string;
+}
+
+/** The field names the status/health model can mark as missing. */
+export type SSOMissingField =
+  | "name"
+  | "client_id"
+  | "client_secret"
+  | "issuer_url"
+  | "redirect_url";
+
+/**
+ * The setup/health fields doc 01 adds to both the list and detail responses.
+ * All optional: a pre-Control-Hub backend omits them, and the page falls back
+ * to deriving status from `is_enabled`.
+ */
+export interface SSOProviderSetupFields {
+  status?: SSOProviderStatus;
+  missing_fields?: SSOMissingField[];
+  health?: SSOProviderHealth;
+  use_pkce?: boolean;
+  link_by_verified_email?: boolean;
+  /** ISO timestamp; when the stored client secret expires. */
+  client_secret_expires_at?: string;
+}
+
+export interface SSOProvider extends SSOProviderSetupFields {
   id: string;
   provider: string;
   name: string;
@@ -61,7 +115,7 @@ export interface EditableField {
   value: string;
 }
 
-export interface SSOProviderDetails {
+export interface SSOProviderDetails extends SSOProviderSetupFields {
   id: string;
   provider: EditableField;
   name: EditableField;
@@ -88,6 +142,46 @@ export interface SSOProviderDetails {
   use_grengin_proxy: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * Advanced OIDC endpoint overrides (doc 01). Rarely needed — the issuer or
+ * discovery URL derives these. The redesigned form doesn't surface an editor
+ * for it yet, so it's carried through only if a caller supplies it.
+ */
+export interface OIDCProviderConfiguration {
+  authorization_endpoint?: string;
+  token_endpoint?: string;
+  userinfo_endpoint?: string;
+  jwks_uri?: string;
+  issuer?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * The provider catalog that drives the "Browse providers" modal (doc 01).
+ * `grengin_proxy_available` gates the "Sign in via Grengin" group. An entry
+ * with a `provider_id` is already saved — edit that id instead of creating.
+ */
+export interface SSOCatalogEntry {
+  provider: string;
+  name: string;
+  group: "via_grengin" | "direct";
+  description: string;
+  coming_soon: boolean;
+  required_fields: string[];
+  /** Suggested issuer/discovery default for the setup form. */
+  issuer_url?: string;
+  /** Callback to register at the identity provider. */
+  redirect_url?: string;
+  /** Present when a provider with this slug is already saved: edit, don't create. */
+  provider_id?: string;
+}
+
+export interface SSOProviderCatalog {
+  deployment_type: "cloud" | "self_hosted";
+  grengin_proxy_available: boolean;
+  providers: SSOCatalogEntry[];
 }
 
 export interface AIEngine {

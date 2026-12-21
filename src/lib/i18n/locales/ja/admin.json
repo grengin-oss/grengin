@@ -332,7 +332,10 @@
           "validating": "検証中…",
           "configure": "設定",
           "saveEnable": "保存して有効化",
-          "close": "閉じる"
+          "close": "閉じる",
+          "browseProviders": "プロバイダーを参照",
+          "finishSetup": "設定を完了",
+          "saveDraft": "下書きとして保存"
         },
         "messages": {
           "loading": "OAuthプロバイダーを読み込み中...",
@@ -405,7 +408,8 @@
         "card": {
           "allowedDomains": "許可ドメイン",
           "allDomains": "すべてのドメイン",
-          "unrestricted": "制限なし — すべてのユーザーがサインインできます"
+          "unrestricted": "制限なし — すべてのユーザーがサインインできます",
+          "yourApp": "自分のアプリ"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — 職場または学校のアカウントでサインイン",
@@ -450,6 +454,80 @@
             "notSupported": "Grengin プロキシは Google と Microsoft でのみ利用できます。",
             "fieldConflict": "プロバイダーが Grengin プロキシを使用している間は、このフィールドを変更できません。",
             "generic": "Grengin プロキシの設定を変更できませんでした。もう一度お試しください。"
+          }
+        },
+        "status": {
+          "active": "有効",
+          "disabled": "無効",
+          "notset": "未設定"
+        },
+        "sections": {
+          "viaGrengin": "Grengin 経由",
+          "viaGrenginMeta": "grengin.com のワークスペースで利用可能",
+          "viaGrenginDesc": "Grengin がサインインアプリを代わりに運用します。設定は不要で、クライアント ID もシークレットもいりません。",
+          "direct": "直接",
+          "directDesc": "組織独自のアプリでサインインします。プロバイダー側で作成し、その資格情報をここに貼り付けます。"
+        },
+        "health": {
+          "setup_incomplete": "このプロバイダーを有効にするには設定を完了してください。",
+          "provider_unavailable": "このプロバイダーではサインインを開始できません。発行者 URL を確認し、接続をテストしてください。",
+          "client_secret_expired": "クライアントシークレットの有効期限が切れました。新しいシークレットを作成してここに貼り付けてください。",
+          "client_secret_expiring": "クライアントシークレットは {date} に失効します。",
+          "client_credentials_rejected": "プロバイダーがクライアント ID またはシークレットを拒否しました。",
+          "client_not_authorized": "プロバイダーのアプリにユーザーのサインインが許可されていません。付与タイプを確認してください。",
+          "redirect_uri_mismatch": "このリダイレクト URL をプロバイダーのアプリに追加してください：{redirect_url}。",
+          "provider_unreachable": "前回のサインイン時に Grengin はプロバイダーに到達できませんでした。",
+          "provider_error": "前回のサインイン時にプロバイダーがエラーを返しました。",
+          "token_verification_failed": "プロバイダーのサインイントークンを検証できませんでした。発行者を確認してください。"
+        },
+        "browse": {
+          "title": "プロバイダーを参照",
+          "subtitle": "人々のサインイン方法を選びます。複数追加できます。",
+          "searchPlaceholder": "プロバイダーを検索",
+          "filterLabel": "プロバイダーを絞り込む",
+          "filterAll": "すべて",
+          "viaReady": "ワンクリックで利用可能。Grengin がアプリを運用します。",
+          "directSetup": "組織独自のアプリを使います。設定には約 10 分かかります。",
+          "add": "追加",
+          "added": "追加済み",
+          "addProvider": "{name} を追加",
+          "comingSoon": "近日公開",
+          "resultCount": "{count} 件の結果",
+          "noResults": "検索に一致するプロバイダーはありません。",
+          "cantFind": "プロバイダーが見つかりませんか？ OpenID Connect をお使いください。ほとんどのプロバイダーが対応しています。",
+          "addedToast": "{name} を追加しました。有効にするには設定を完了してください。",
+          "addError": "{name} を追加できませんでした。"
+        },
+        "setup": {
+          "redirectUrl": "リダイレクト URL",
+          "redirectUrlHint": "これをプロバイダーの OAuth アプリに承認済みリダイレクト URI として追加します。",
+          "copy": "コピー",
+          "copied": "コピーしました",
+          "copyRedirectUrl": "リダイレクト URL をコピー",
+          "copyError": "クリップボードにコピーできませんでした。",
+          "advanced": "詳細オプション",
+          "pkce": "PKCE を使用",
+          "pkceHint": "認可コードの交換に証明キーを追加します。推奨。",
+          "linkEmail": "確認済みメールで連携",
+          "linkEmailHint": "再訪した人を確認済みのメールアドレスで既存アカウントに照合します。",
+          "secretExpiry": "シークレットの有効期限",
+          "secretExpiryHint": "この日付の前に管理者へ警告します。期限がない場合は空のままにします。",
+          "errors": {
+            "fieldRequired": "有効にするには必須です。",
+            "setupIncomplete": "このプロバイダーを有効にする前に必須項目を入力してください。"
+          }
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "まだオフにできません",
+            "body": "{name} は管理者がサインインに使う唯一の方法です。オフにするとすべての管理者が締め出されます。",
+            "hint": "少なくとも 1 人の管理者が使える別の方法を追加または有効にしてから、もう一度お試しください。"
+          },
+          "switch": {
+            "title": "{name} を自社アプリに切り替えますか？",
+            "body": "自社の {name} アプリを有効にすると Grengin 経由の {name} はオフになります。同時に有効にできるのは 1 つだけです。",
+            "hint": "誰もアカウントを失いません。利用者は同じボタンでサインインを続けられます。",
+            "confirm": "直接接続に切り替え"
           }
         }
       }
@@ -528,6 +606,24 @@
       "deleting": "削除中…",
       "manageScoping": "部門を編集",
       "manageDepartmentsTitle": "{user}の{role}ロールに対する部門スコープを管理",
+      "manageScopeTitle": "部門スコープの管理",
+      "userLabel": "ユーザー",
+      "roleLabel": "ロール",
+      "scopeAppliesAll": "このロールは現在すべての部門に適用されています。",
+      "scopeAppliesCount": "このロールは {count} 件の部門に適用されます。",
+      "addDepartmentsButton": "部門を追加",
+      "searchStartTyping": "入力すると一致する部門が表示されます。",
+      "searchResultCount": "{count} 件の結果",
+      "departmentAddedLabel": "追加済み",
+      "addPanelClose": "閉じる",
+      "pendingAddLabel": "追加済み",
+      "pendingRemoveLabel": "削除されます",
+      "undoRemove": "元に戻す",
+      "discardTitle": "変更を破棄しますか？",
+      "discardConfirm": "破棄",
+      "keepEditing": "編集を続ける",
+      "scopeSaved": "部門スコープを保存しました",
+      "scopeSaveFailed": "部門スコープを保存できませんでした",
       "assignedDepartments": "割り当てられた部門",
       "assignedDepartmentsHint": "各行はこのロールに紐づく部門のスコープです。",
       "loadingAssignedDepartments": "割り当てられた部門を読み込み中…",

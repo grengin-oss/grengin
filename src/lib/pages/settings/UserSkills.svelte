@@ -188,8 +188,13 @@ SPDX-License-Identifier: Apache-2.0
     if (!deleteTarget) return;
     deleting = true;
     try {
-      await deleteMySkill(deleteTarget.id);
-      mySkills = mySkills.filter((s) => s.id !== deleteTarget!.id);
+      const deletedId = deleteTarget.id;
+      await deleteMySkill(deletedId);
+      // Drop the skill from BOTH sources: /me/skills and the /skills catalog
+      // return the same user skill, and allSkills de-dups by id — leaving it in
+      // catalogSkills would let the Map re-add the card we just deleted.
+      mySkills = mySkills.filter((s) => s.id !== deletedId);
+      catalogSkills = catalogSkills.filter((s) => s.id !== deletedId);
       toast.success($_("userSkills.messages.deleted"));
       deleteTarget = null;
     } catch (error) {

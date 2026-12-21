@@ -126,6 +126,7 @@
       "connectorReconnecting": "다시 연결 중…",
       "manageConnectors": "+ 커넥터 관리",
       "manageSkills": "+ 스킬 관리",
+      "manageSkillsConnectors": "+ 스킬 및 커넥터 관리",
       "imageGenTitle": "이미지 생성",
       "imageGenSubtitle": "이미지를 생성하거나 편집할 모델을 선택하세요",
       "imageModeBanner": "이미지 모드 활성",

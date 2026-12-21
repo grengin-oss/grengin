@@ -332,7 +332,10 @@
           "validating": "جارٍ التحقق…",
           "configure": "تهيئة",
           "saveEnable": "حفظ وتفعيل",
-          "close": "إغلاق"
+          "close": "إغلاق",
+          "browseProviders": "تصفّح الموفّرين",
+          "finishSetup": "أكمل الإعداد",
+          "saveDraft": "حفظ كمسودة"
         },
         "messages": {
           "loading": "جارٍ تحميل مزودي OAuth...",
@@ -405,7 +408,8 @@
         "card": {
           "allowedDomains": "النطاقات المسموح بها",
           "allDomains": "جميع النطاقات",
-          "unrestricted": "غير مقيّد — يمكن لأي مستخدم تسجيل الدخول"
+          "unrestricted": "غير مقيّد — يمكن لأي مستخدم تسجيل الدخول",
+          "yourApp": "تطبيقك"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — تسجيل الدخول بحسابات العمل أو الدراسة",
@@ -450,6 +454,80 @@
             "notSupported": "وكيل Grengin متاح فقط لـ Google وMicrosoft.",
             "fieldConflict": "لا يمكن تغيير هذا الحقل أثناء استخدام المزود لوكيل Grengin.",
             "generic": "تعذّر تغيير إعداد وكيل Grengin. أعد المحاولة."
+          }
+        },
+        "status": {
+          "active": "نشط",
+          "disabled": "معطّل",
+          "notset": "لم يُعدّ بعد"
+        },
+        "sections": {
+          "viaGrengin": "عبر Grengin",
+          "viaGrenginMeta": "متاح في مساحات عمل grengin.com",
+          "viaGrenginDesc": "يُشغّل Grengin تطبيق تسجيل الدخول نيابةً عنك. لا شيء لإعداده، ولا معرّف عميل أو سرّ.",
+          "direct": "مباشر",
+          "directDesc": "سجّل الدخول عبر تطبيق مؤسستك الخاص. تنشئه لدى الموفّر وتلصق بياناته هنا."
+        },
+        "health": {
+          "setup_incomplete": "أكمل الإعداد لتفعيل هذا الموفّر.",
+          "provider_unavailable": "تعذّر بدء تسجيل الدخول لهذا الموفّر. تحقّق من عنوان المُصدِر واختبر الاتصال.",
+          "client_secret_expired": "انتهت صلاحية سرّ العميل. أنشئ سرًّا جديدًا والصقه هنا.",
+          "client_secret_expiring": "تنتهي صلاحية سرّ العميل في {date}.",
+          "client_credentials_rejected": "رفض الموفّر معرّف العميل أو السرّ.",
+          "client_not_authorized": "تطبيق الموفّر غير مسموح له بتسجيل دخول المستخدمين. تحقّق من أنواع المنح.",
+          "redirect_uri_mismatch": "أضف عنوان إعادة التوجيه هذا إلى تطبيق الموفّر: {redirect_url}.",
+          "provider_unreachable": "تعذّر على Grengin الوصول إلى الموفّر عند آخر تسجيل دخول.",
+          "provider_error": "أعاد الموفّر خطأً عند آخر تسجيل دخول.",
+          "token_verification_failed": "لم يتم التحقّق من رموز تسجيل الدخول الخاصة بالموفّر. تحقّق من المُصدِر."
+        },
+        "browse": {
+          "title": "تصفّح الموفّرين",
+          "subtitle": "اختر كيف سيسجّل الأشخاص الدخول. يمكنك إضافة أكثر من واحد.",
+          "searchPlaceholder": "ابحث عن الموفّرين",
+          "filterLabel": "تصفية الموفّرين",
+          "filterAll": "الكل",
+          "viaReady": "جاهز بنقرة واحدة. يُشغّل Grengin التطبيق.",
+          "directSetup": "استخدم تطبيق مؤسستك الخاص. يستغرق الإعداد نحو 10 دقائق.",
+          "add": "إضافة",
+          "added": "تمت الإضافة",
+          "addProvider": "إضافة {name}",
+          "comingSoon": "قريبًا",
+          "resultCount": "{count} نتيجة",
+          "noResults": "لا يوجد موفّرون يطابقون بحثك.",
+          "cantFind": "لا تجد موفّرك؟ استخدم OpenID Connect — معظم الموفّرين يدعمونه.",
+          "addedToast": "تمت إضافة {name}. أكمل الإعداد لتفعيله.",
+          "addError": "تعذّرت إضافة {name}."
+        },
+        "setup": {
+          "redirectUrl": "عنوان إعادة التوجيه",
+          "redirectUrlHint": "أضف هذا كعنوان إعادة توجيه مُصرَّح به في تطبيق OAuth الخاص بموفّرك.",
+          "copy": "نسخ",
+          "copied": "تم النسخ",
+          "copyRedirectUrl": "نسخ عنوان إعادة التوجيه",
+          "copyError": "تعذّر النسخ إلى الحافظة.",
+          "advanced": "خيارات متقدمة",
+          "pkce": "استخدام PKCE",
+          "pkceHint": "يضيف مفتاح إثبات إلى تبادل رمز التفويض. مُوصى به.",
+          "linkEmail": "الربط عبر البريد المُتحقَّق منه",
+          "linkEmailHint": "مطابقة العائدين بحساب موجود عبر عنوان بريدهم الإلكتروني المُتحقَّق منه.",
+          "secretExpiry": "انتهاء صلاحية السر",
+          "secretExpiryHint": "سننبّه المسؤولين قبل هذا التاريخ. اتركه فارغًا إن لم تكن له صلاحية تنتهي.",
+          "errors": {
+            "fieldRequired": "مطلوب لتفعيل هذا.",
+            "setupIncomplete": "أكمل الحقول المطلوبة قبل تفعيل هذا الموفّر."
+          }
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "لا يمكن إيقاف هذا بعد",
+            "body": "{name} هو الطريقة الوحيدة التي يستخدمها مسؤولوك لتسجيل الدخول. إيقافه سيحبس جميع المسؤولين خارجًا.",
+            "hint": "أضِف أو فعّل طريقة أخرى يمكن لمسؤول واحد على الأقل استخدامها، ثم حاول مجددًا."
+          },
+          "switch": {
+            "title": "تبديل {name} إلى تطبيقك الخاص؟",
+            "body": "تفعيل تطبيق {name} الخاص بك يُوقف {name} عبر Grengin. يمكن تفعيل واحد فقط في كل مرة.",
+            "hint": "لا يفقد أحد حسابه. يواصل الأشخاص تسجيل الدخول بالزر نفسه.",
+            "confirm": "التبديل إلى المباشر"
           }
         }
       }
@@ -528,6 +606,24 @@
       "deleting": "جارٍ الحذف…",
       "manageScoping": "إدارة النطاق",
       "manageDepartmentsTitle": "إدارة نطاق القسم للمستخدم {user} على الدور {role}",
+      "manageScopeTitle": "إدارة نطاق الأقسام",
+      "userLabel": "المستخدم",
+      "roleLabel": "الدور",
+      "scopeAppliesAll": "ينطبق هذا الدور حاليًا على كل قسم.",
+      "scopeAppliesCount": "ينطبق هذا الدور على {count} قسم.",
+      "addDepartmentsButton": "إضافة أقسام",
+      "searchStartTyping": "ابدأ الكتابة لعرض الأقسام المطابقة.",
+      "searchResultCount": "{count} نتيجة",
+      "departmentAddedLabel": "تمت الإضافة",
+      "addPanelClose": "إغلاق",
+      "pendingAddLabel": "تمت الإضافة",
+      "pendingRemoveLabel": "ستتم الإزالة",
+      "undoRemove": "تراجع",
+      "discardTitle": "تجاهل التغييرات؟",
+      "discardConfirm": "تجاهل",
+      "keepEditing": "متابعة التحرير",
+      "scopeSaved": "تم حفظ نطاق الأقسام",
+      "scopeSaveFailed": "تعذّر حفظ نطاق الأقسام",
       "assignedDepartments": "الأقسام المعينة",
       "assignedDepartmentsHint": "يمثل كل إدخال نطاق قسم مرتبطًا بالفعل بهذا الدور.",
       "loadingAssignedDepartments": "جارٍ تحميل الأقسام المعينة...",

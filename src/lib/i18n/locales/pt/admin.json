@@ -332,7 +332,10 @@
           "validating": "A validar…",
           "configure": "Configurar",
           "saveEnable": "Guardar e ativar",
-          "close": "Fechar"
+          "close": "Fechar",
+          "browseProviders": "Explorar provedores",
+          "finishSetup": "Concluir configuração",
+          "saveDraft": "Salvar como rascunho"
         },
         "messages": {
           "loading": "A carregar fornecedores OAuth...",
@@ -405,7 +408,8 @@
         "card": {
           "allowedDomains": "Domínios permitidos",
           "allDomains": "Todos os domínios",
-          "unrestricted": "Sem restrição — qualquer usuário pode entrar"
+          "unrestricted": "Sem restrição — qualquer usuário pode entrar",
+          "yourApp": "Seu aplicativo"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — entre com contas corporativas ou de estudante",
@@ -450,6 +454,80 @@
             "notSupported": "O proxy da Grengin só está disponível para a Google e a Microsoft.",
             "fieldConflict": "Este campo não pode ser alterado enquanto o fornecedor usa o proxy da Grengin.",
             "generic": "Não foi possível alterar a definição do proxy da Grengin. Tente novamente."
+          }
+        },
+        "status": {
+          "active": "Ativo",
+          "disabled": "Desativado",
+          "notset": "Não configurado"
+        },
+        "sections": {
+          "viaGrengin": "Via Grengin",
+          "viaGrenginMeta": "Disponível em workspaces do grengin.com",
+          "viaGrenginDesc": "O Grengin executa o aplicativo de login para você. Nada a configurar, sem ID de cliente nem segredo.",
+          "direct": "Direto",
+          "directDesc": "Faça login com o próprio aplicativo da sua organização. Você o cria no provedor e cola as credenciais aqui."
+        },
+        "health": {
+          "setup_incomplete": "Conclua a configuração para ativar este provedor.",
+          "provider_unavailable": "Não é possível iniciar o login para este provedor. Verifique a URL do emissor e teste a conexão.",
+          "client_secret_expired": "O segredo do cliente expirou. Crie um novo segredo e cole-o aqui.",
+          "client_secret_expiring": "O segredo do cliente expira em {date}.",
+          "client_credentials_rejected": "O provedor rejeitou o ID de cliente ou o segredo.",
+          "client_not_authorized": "O aplicativo do provedor não tem permissão para fazer login de usuários. Verifique os tipos de concessão.",
+          "redirect_uri_mismatch": "Adicione esta URL de redirecionamento ao aplicativo do provedor: {redirect_url}.",
+          "provider_unreachable": "O Grengin não conseguiu alcançar o provedor no último login.",
+          "provider_error": "O provedor retornou um erro no último login.",
+          "token_verification_failed": "Os tokens de login do provedor não foram verificados. Verifique o emissor."
+        },
+        "browse": {
+          "title": "Explorar provedores",
+          "subtitle": "Escolha como as pessoas vão fazer login. Você pode adicionar mais de um.",
+          "searchPlaceholder": "Buscar provedores",
+          "filterLabel": "Filtrar provedores",
+          "filterAll": "Todos",
+          "viaReady": "Pronto com um clique. O Grengin executa o aplicativo.",
+          "directSetup": "Use o próprio aplicativo da sua organização. Cerca de 10 minutos para configurar.",
+          "add": "Adicionar",
+          "added": "Adicionado",
+          "addProvider": "Adicionar {name}",
+          "comingSoon": "Em breve",
+          "resultCount": "{count} resultados",
+          "noResults": "Nenhum provedor corresponde à sua busca.",
+          "cantFind": "Não encontra seu provedor? Use OpenID Connect — a maioria é compatível.",
+          "addedToast": "{name} adicionado. Conclua a configuração para ativá-lo.",
+          "addError": "Não foi possível adicionar {name}."
+        },
+        "setup": {
+          "redirectUrl": "URL de redirecionamento",
+          "redirectUrlHint": "Adicione-a como URI de redirecionamento autorizada no app OAuth do seu provedor.",
+          "copy": "Copiar",
+          "copied": "Copiado",
+          "copyRedirectUrl": "Copiar URL de redirecionamento",
+          "copyError": "Não foi possível copiar para a área de transferência.",
+          "advanced": "Opções avançadas",
+          "pkce": "Usar PKCE",
+          "pkceHint": "Adiciona uma chave de prova à troca do código de autorização. Recomendado.",
+          "linkEmail": "Vincular por e-mail verificado",
+          "linkEmailHint": "Associa quem retorna a uma conta existente pelo e-mail verificado.",
+          "secretExpiry": "Expiração do segredo",
+          "secretExpiryHint": "Avisaremos os administradores antes desta data. Deixe vazio se não expirar.",
+          "errors": {
+            "fieldRequired": "Necessário para ativar.",
+            "setupIncomplete": "Preencha os campos obrigatórios antes de ativar este provedor."
+          }
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "Ainda não é possível desativar",
+            "body": "{name} é o único método que seus administradores usam para entrar. Desativá-lo deixaria todos de fora.",
+            "hint": "Adicione ou ative outro método que pelo menos um administrador possa usar e tente novamente."
+          },
+          "switch": {
+            "title": "Trocar {name} para o seu próprio app?",
+            "body": "Ativar o seu próprio app {name} desativa o {name} via Grengin. Só um pode ficar ativo por vez.",
+            "hint": "Ninguém perde a conta. As pessoas continuam entrando com o mesmo botão.",
+            "confirm": "Trocar para Direto"
           }
         }
       }
@@ -528,6 +606,24 @@
       "deleting": "Excluindo…",
       "manageScoping": "Editar departamentos",
       "manageDepartmentsTitle": "Gerenciar o escopo de departamentos para {user} no papel {role}",
+      "manageScopeTitle": "Gerenciar escopo de departamentos",
+      "userLabel": "Usuário",
+      "roleLabel": "Função",
+      "scopeAppliesAll": "Atualmente esta função se aplica a todos os departamentos.",
+      "scopeAppliesCount": "Esta função se aplica a {count} departamentos.",
+      "addDepartmentsButton": "Adicionar departamentos",
+      "searchStartTyping": "Comece a digitar para ver os departamentos correspondentes.",
+      "searchResultCount": "{count} resultados",
+      "departmentAddedLabel": "Adicionado",
+      "addPanelClose": "Fechar",
+      "pendingAddLabel": "Adicionado",
+      "pendingRemoveLabel": "Será removido",
+      "undoRemove": "Desfazer",
+      "discardTitle": "Descartar alterações?",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Continuar editando",
+      "scopeSaved": "Escopo de departamentos salvo",
+      "scopeSaveFailed": "Não foi possível salvar o escopo de departamentos",
       "assignedDepartments": "Departamentos atribuídos",
       "assignedDepartmentsHint": "Cada entrada representa um escopo de departamento vinculado a esta função.",
       "loadingAssignedDepartments": "Carregando departamentos atribuídos...",

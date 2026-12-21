@@ -2552,42 +2552,9 @@ SPDX-License-Identifier: Apache-2.0
               class="dropdown-panel tools-menu"
               class:dropdown-panel--hidden={openMenu !== "tools"}
             >
-              <div class="tools-menu__head">
-                <span class="tools-menu__title"
-                  >{$_("chat.messageInput.tools")}</span
-                >
-                <span class="tools-menu__sub"
-                  >{$_("chat.messageInput.toolsSubtitle")}</span
-                >
-              </div>
-
-              <div class="tools-skills-box">
-                <span class="tools-section-label"
-                  >{$_("chat.skills.label")}</span
-                >
-                <SkillPicker
-                  bind:this={skillPicker}
-                  {conversationId}
-                  bind:pendingSkillIds
-                  bind:selectedCount={activeSkillCount}
-                  bind:catalog={skillCatalog}
-                />
-              </div>
-
-              <!-- The design gives each section its own footer link
-                   (".tools-menu__footer"): skills here, connectors at the end. -->
-              <button
-                class="tools-menu__footer"
-                type="button"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  closeMenus();
-                  navigate("/settings?tab=skills");
-                }}
-              >
-                {$_("chat.messageInput.manageSkills")}
-              </button>
-
+              <!-- Connectors first, then Skills, each a flat list divided by a
+                   hairline, closing with one "+ Manage Skills & Connectors"
+                   link (design: grengin-tools-picker, "Default" variant). -->
               <div class="tools-connectors">
                 <span class="tools-section-label"
                   >{$_("chat.messageInput.connectorsSection")}</span
@@ -2600,29 +2567,10 @@ SPDX-License-Identifier: Apache-2.0
                   <span class="cx-state cx-state--error">{mcpServersError}</span
                   >
                 {:else if mcpServers.length === 0}
-                  <div class="cx-empty">
-                    <span class="cx-empty__icon" aria-hidden="true">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M9 2v6" />
-                        <path d="M15 2v6" />
-                        <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
-                        <path d="M12 17v5" />
-                      </svg>
-                    </span>
-                    <span class="cx-empty__title"
-                      >{$_("chat.messageInput.noConnectors")}</span
-                    >
+                  <span class="cx-state cx-state--empty">
+                    {$_("chat.messageInput.noConnectors")}
                     <button
-                      class="cx-empty__btn"
+                      class="cx-link"
                       type="button"
                       onclick={(e) => {
                         e.stopPropagation();
@@ -2632,7 +2580,7 @@ SPDX-License-Identifier: Apache-2.0
                     >
                       {$_("chat.messageInput.connectApps")}
                     </button>
-                  </div>
+                  </span>
                 {:else}
                   {#each mcpServers as server (server.id)}
                     {@const on = selectedMcpServers.includes(server.id)}
@@ -2717,6 +2665,25 @@ SPDX-License-Identifier: Apache-2.0
                 {/if}
               </div>
 
+              <div class="tp-divider" aria-hidden="true"></div>
+
+              <!-- Skills own their rows + inline empty state via SkillPicker,
+                   which keeps the Tools-chip badge count in sync. -->
+              <div class="tools-skills">
+                <span class="tools-section-label"
+                  >{$_("chat.skills.label")}</span
+                >
+                <SkillPicker
+                  bind:this={skillPicker}
+                  {conversationId}
+                  bind:pendingSkillIds
+                  bind:selectedCount={activeSkillCount}
+                  bind:catalog={skillCatalog}
+                />
+              </div>
+
+              <div class="tp-divider" aria-hidden="true"></div>
+
               <button
                 class="tools-menu__footer"
                 type="button"
@@ -2726,7 +2693,7 @@ SPDX-License-Identifier: Apache-2.0
                   navigate("/settings?tab=integrations");
                 }}
               >
-                {$_("chat.messageInput.manageConnectors")}
+                {$_("chat.messageInput.manageSkillsConnectors")}
               </button>
             </div>
           </div>
@@ -3594,22 +3561,22 @@ SPDX-License-Identifier: Apache-2.0
     background: var(--gx-cx-warn-dot);
   }
 
-  /* Active-tools count pill (design: "Tools [2]"). */
+  /* Active-tools count pill (design: "Tools [2]") — a slim 14px pill. */
   .chip__count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 17px;
-    height: 17px;
+    min-width: 19px;
+    height: 14px;
     padding: 0 5px;
     margin-left: 2px;
-    border-radius: 9px;
+    border-radius: 100px;
     background: var(--gx-tools-badge);
     color: #fff;
-    font-family: var(--gx-font);
+    font-family: var(--gx-font-display);
     font-weight: 600;
-    font-size: 11px;
-    line-height: 1;
+    font-size: 10px;
+    line-height: 14px;
   }
 
   .chip:hover {
@@ -3857,57 +3824,35 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-danger);
   }
 
-  /* Empty state for a section with no connectors (design: centred icon, title
-     and a "Connect apps" button). */
-  .cx-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 12px;
-    text-align: center;
-  }
-  .cx-empty__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--gx-cx-tile-bg);
-    color: var(--gx-cx-sub);
-  }
-  .cx-empty__title {
-    font-family: var(--gx-font);
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--gx-cx-ink);
-  }
-  .cx-empty__btn {
+  /* Inline empty state: "No connectors yet. Connect apps" — the action reads
+     as an inline link (design: grengin-tools-picker, ".tp-empty"), matching
+     the skills empty state. */
+  .cx-state--empty {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 34px;
-    padding: 0 16px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .cx-link {
+    padding: 0;
     border: none;
-    border-radius: 9px;
-    background: var(--gx-tools-badge);
-    color: #fff;
-    font-family: var(--gx-font);
+    background: none;
+    font: inherit;
     font-weight: 600;
-    font-size: 13px;
+    color: var(--gx-cx-footer-link);
     cursor: pointer;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    transition: filter 120ms ease;
+    text-decoration: none;
   }
-  .cx-empty__btn:hover {
-    filter: brightness(1.05);
+  .cx-link:hover {
+    text-decoration: underline;
   }
-  .cx-empty__btn:focus-visible {
-    outline: 2px solid var(--gx-tools-badge);
+  .cx-link:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 2px;
+    border-radius: 3px;
   }
 
   /* ---- attach menu ---- */
@@ -4336,61 +4281,41 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /* ---- tools menu ---- */
-  /* Real orgs can have many skills and connectors, so each list scrolls inside
-     its own box: the head and the "Manage connectors" footer stay put instead
-     of scrolling out of the panel. */
+  /* Slim, flat layout (design: grengin-tools-picker): CONNECTORS and SKILLS
+     sit directly in the panel, parted by hairlines, with a single centred
+     "+ Manage Skills & Connectors" link. No header, no filled box. The panel
+     never scrolls as a whole — the connectors list takes the leftover height
+     and scrolls alone, keeping the skills rows and footer always reachable. */
   .tools-menu {
-    width: 356px;
+    width: 340px;
     max-height: min(560px, var(--dropdown-max-h, calc(100vh - 140px)));
-    /* The panel itself never scrolls: the connectors list takes whatever
-       height is left and scrolls alone, so the last row and the footer are
-       always reachable (two nested scrollers clipped the list before). */
+    gap: 0;
     overflow: hidden;
   }
 
-  .tools-menu__head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-bottom: 4px;
+  /* A single hairline divides the two sections and fences off the footer. */
+  .tp-divider {
+    height: 1px;
+    background: var(--gx-cx-panel-ring);
+    margin: 12px 0;
     flex-shrink: 0;
-  }
-
-  .tools-menu__title {
-    font-family: var(--gx-font);
-    font-weight: 700;
-    font-size: 14px;
-    color: var(--gx-cx-ink);
-  }
-
-  .tools-menu__sub {
-    font-family: var(--gx-font);
-    font-size: 12px;
-    color: var(--gx-cx-sub);
-  }
-
-  .tools-skills-box {
-    max-height: 200px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: 14px;
-    background: var(--gx-cx-box-bg);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 13px;
-    /* May shrink when space is tight, but always keeps one full skill row. */
-    flex: 0 1 auto;
-    min-height: 96px;
   }
 
   .tools-section-label {
     font-family: var(--gx-font);
     font-weight: 600;
     font-size: 11px;
-    letter-spacing: 0.8px;
+    letter-spacing: 1px;
+    line-height: 14px;
     color: var(--gx-cx-sub);
     text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .tools-skills {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     flex-shrink: 0;
   }
 
@@ -4398,9 +4323,8 @@ SPDX-License-Identifier: Apache-2.0
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 6px 4px 6px 0;
     flex: 1 1 auto;
-    min-height: 96px;
+    min-height: 60px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -4416,7 +4340,7 @@ SPDX-License-Identifier: Apache-2.0
   .connector-tile {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--gx-cx-tile-bg);
     color: var(--gx-cx-tile-icon);
     display: inline-flex;
@@ -4443,7 +4367,7 @@ SPDX-License-Identifier: Apache-2.0
   .connector-name {
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--gx-cx-ink);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4510,18 +4434,18 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  /* 44x26 track / 20px thumb (frame 2139:21082) — same switch the skills rows use. */
+  /* 36x20 track / 16px thumb — same compact switch the skills rows use. */
   .toggle {
-    width: 44px;
-    height: 26px;
-    min-width: 44px;
-    border-radius: 13px;
+    width: 36px;
+    height: 20px;
+    min-width: 36px;
+    border-radius: 10px;
     border: none;
     background: var(--gx-cx-toggle-off);
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 3px;
+    padding: 2px;
     box-sizing: border-box;
     flex-shrink: 0;
     cursor: pointer;
@@ -4531,8 +4455,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .toggle::after {
     content: "";
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: #fff;
   }

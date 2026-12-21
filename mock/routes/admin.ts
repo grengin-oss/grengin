@@ -823,12 +823,87 @@ router.delete('/admin/roles/:roleId', requireAuth, (req, res) => {
   res.status(204).send()
 })
 
-router.post('/admin/users/:userId/roles', requireAuth, (_req, res) => {
+// In-memory user → role-assignment store so the department scoping modal
+// (ENGG-564) can be exercised end to end: GET lists a user's assignments, the
+// single add/remove mutate them, and the batch endpoint (API 1.0.4, PR #172)
+// applies several changes atomically.
+interface UserRoleAssignment {
+  id: string
+  role_id: string
+  role_name: string
+  scope_department_id: string | null
+  assigned_by: string
+  created_at: string
+}
+const userRoleAssignments: Record<string, UserRoleAssignment[]> = {}
+
+function roleName(roleId: string): string {
+  return roles.find((r) => r.id === roleId)?.name ?? ''
+}
+
+function listAssignments(userId: string): UserRoleAssignment[] {
+  return (userRoleAssignments[userId] ??= [])
+}
+
+function addAssignment(
+  userId: string,
+  roleId: string,
+  scope: string | null,
+): UserRoleAssignment {
+  const list = listAssignments(userId)
+  // Same role + scope already present → no-op (mirrors the real batch).
+  const existing = list.find(
+    (a) => a.role_id === roleId && (a.scope_department_id ?? null) === (scope ?? null),
+  )
+  if (existing) return existing
+  const assignment: UserRoleAssignment = {
+    id: `ura-${crypto.randomUUID().slice(0, 8)}`,
+    role_id: roleId,
+    role_name: roleName(roleId),
+    scope_department_id: scope ?? null,
+    assigned_by: 'mock',
+    created_at: new Date().toISOString(),
+  }
+  list.push(assignment)
+  return assignment
+}
+
+router.get('/admin/users/:userId/roles', requireAuth, (req, res) => {
+  res.json({ assignments: listAssignments(req.params.userId) })
+})
+
+router.post('/admin/users/:userId/roles', requireAuth, (req, res) => {
+  const { role_id, scope_department_id } = req.body ?? {}
+  if (!role_id) return res.status(400).json({ detail: 'role_id required' })
+  addAssignment(req.params.userId, role_id, scope_department_id ?? null)
   res.status(204).send()
 })
 
-router.delete('/admin/users/:userId/roles/:roleId', requireAuth, (_req, res) => {
+router.delete('/admin/users/:userId/roles/:assignmentId', requireAuth, (req, res) => {
+  const list = listAssignments(req.params.userId)
+  const index = list.findIndex((a) => a.id === req.params.assignmentId)
+  if (index !== -1) list.splice(index, 1)
   res.status(204).send()
+})
+
+// Atomic batch: adds first, then removes, then returns the full list.
+router.post('/admin/users/:userId/roles/batch', requireAuth, (req, res) => {
+  const userId = req.params.userId
+  const add = Array.isArray(req.body?.add) ? req.body.add : []
+  const remove = Array.isArray(req.body?.remove) ? req.body.remove : []
+  const added = add.map((change: { role_id: string; scope_department_id?: string | null }) =>
+    addAssignment(userId, change.role_id, change.scope_department_id ?? null),
+  )
+  const list = listAssignments(userId)
+  const removed: string[] = []
+  for (const id of remove) {
+    const index = list.findIndex((a) => a.id === id)
+    if (index !== -1) {
+      list.splice(index, 1)
+      removed.push(id)
+    }
+  }
+  res.json({ assignments: list, added, removed })
 })
 
 router.get('/admin/organization', requireAuth, (req, res) => {
@@ -1283,7 +1358,70 @@ router.get('/admin/sso-providers', requireAuth, (req, res) => {
   res.json(ssoProviders)
 })
 
+// Catalog that drives the Browse providers modal (API 1.0.4, doc 01). Must be
+// declared before `/admin/sso-providers/:providerId` so "catalog" isn't read as
+// an id. `provider_id` is filled in from what's already saved.
+router.get('/admin/sso-providers/catalog', requireAuth, (_req, res) => {
+  const savedId = (provider: string, onProxy: boolean) =>
+    (ssoProviders.find(
+      (p) =>
+        String((p as Record<string, unknown>).provider) === provider &&
+        Boolean((p as Record<string, unknown>).use_grengin_proxy) === onProxy,
+    ) as Record<string, unknown> | undefined)?.id as string | undefined
+  const entry = (
+    provider: string,
+    name: string,
+    group: 'via_grengin' | 'direct',
+    description: string,
+    opts: { coming_soon?: boolean; required_fields?: string[] } = {},
+  ) => ({
+    provider,
+    name,
+    group,
+    description,
+    coming_soon: opts.coming_soon ?? false,
+    required_fields: opts.required_fields ?? ['client_id', 'client_secret', 'issuer_url'],
+    provider_id: savedId(provider, group === 'via_grengin'),
+  })
+  res.json({
+    deployment_type: 'cloud',
+    grengin_proxy_available: true,
+    providers: [
+      entry('google', 'Google', 'via_grengin', 'Google accounts', { required_fields: [] }),
+      entry('azure', 'Microsoft', 'via_grengin', 'Work or school accounts', { required_fields: [] }),
+      entry('google', 'Google', 'direct', 'Google Workspace OAuth app', { required_fields: ['client_id', 'client_secret'] }),
+      entry('azure', 'Microsoft Entra ID', 'direct', 'Your Azure app registration'),
+      entry('okta', 'Okta', 'direct', 'Okta OIDC app'),
+      entry('keycloak', 'Keycloak', 'direct', 'Self-hosted Keycloak realm'),
+      entry('oidc', 'OpenID Connect', 'direct', 'Any OIDC provider'),
+      entry('saml', 'SAML 2.0', 'direct', 'Any SAML identity provider', { coming_soon: true, required_fields: [] }),
+    ],
+  })
+})
+
+// The redirect/callback URL to register at the identity provider (doc 01).
+router.get('/admin/sso-providers/callback-url', requireAuth, (req, res) => {
+  const provider = String(req.query.provider ?? 'oidc')
+  const origin = String(req.query.frontend_hosted_url ?? 'https://chat.example.com')
+  res.json({ redirect_url: `${origin}/auth/${provider}/callback` })
+})
+
 router.post('/admin/sso-providers', requireAuth, (req, res) => {
+  // The real API's create deserializer has no `use_grengin_proxy` field and
+  // returns 422 when it's sent (doc 01). A via-Grengin provider is created as a
+  // draft, then switched onto the proxy with a follow-up PUT. Mirror that here
+  // so the webapp can't regress to sending the flag on create.
+  if ('use_grengin_proxy' in (req.body ?? {})) {
+    return res.status(422).json({
+      detail:
+        'Failed to deserialize the JSON body into the target type: ' +
+        'use_grengin_proxy: unknown field `use_grengin_proxy`, expected one of ' +
+        '`provider`, `name`, `client_id`, `client_secret`, `issuer_url`, ' +
+        '`redirect_url`, `frontend_hosted_url`, `tenant_id`, `allowed_domains`, ' +
+        '`jit_provisioning`, `configuration`, `save_as_draft`, `use_pkce`, ' +
+        '`link_by_verified_email`, `client_secret_expires_at`',
+    })
+  }
   const provider = {
     id: crypto.randomUUID(),
     ...req.body,

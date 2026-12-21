@@ -13,9 +13,12 @@ SPDX-License-Identifier: Apache-2.0
   import { permissionsStore } from "../../../features/auth/index.js";
   import {
     getSSOProviders,
+    getSSOProviderCatalog,
+    createSSOProvider,
     deleteSSOProvider,
     getSSOProvider,
     updateSSOProvider,
+    setGrenginProxy,
     validateSSOProvider,
     toggleSSOProviderStatus,
   } from "../../../api/admin/SSOProviders.js";
@@ -23,7 +26,39 @@ SPDX-License-Identifier: Apache-2.0
     UpdateSSOProviderPayload,
     ValidateSSOProviderPayload,
   } from "../../../api/admin/SSOProviders.js";
-  import type { SSOProvider, SSOProviderDetails } from "../../types.js";
+  import type {
+    SSOProvider,
+    SSOProviderDetails,
+    SSOProviderCatalog,
+    SSOCatalogEntry,
+    SSOProviderStatus,
+  } from "../../types.js";
+
+  /**
+   * Move an element into the shared #modal-portal (appended to the document
+   * body), out of #app. The Configure and Delete dialogs are the shared Modal,
+   * which marks #app `inert` while open (Modal.svelte) — that would freeze a
+   * lockout or switch dialog rendered inline in the page: it would paint but
+   * ignore every click. The portal keeps these dialogs interactive and, at the
+   * overlay's z-index, stacks them above the modal that raised them. The
+   * #modal-portal palette declared in the style block themes them there.
+   */
+  function modalPortal(node: HTMLElement) {
+    let target = document.getElementById("modal-portal");
+    if (!target) {
+      target = document.createElement("div");
+      target.id = "modal-portal";
+      target.style.position = "relative";
+      target.style.zIndex = "1000";
+      document.body.appendChild(target);
+    }
+    target.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
 
   /**
    * Brand marks, per the Figma "Authentication" page. Azure and Google ship as
@@ -92,6 +127,22 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   let providers = $state<SSOProvider[]>([]);
+  /**
+   * The provider catalog (doc 01) drives the Via Grengin / Direct grouping and
+   * the Browse modal. Optional: a pre-Control-Hub backend has no catalog
+   * endpoint, so this stays null and the page falls back to grouping saved
+   * providers by `use_grengin_proxy`.
+   */
+  let catalog = $state<SSOProviderCatalog | null>(null);
+  let browseOpen = $state(false);
+  // doc 01 — the lockout alertdialog (6403): shown when disabling/deleting the
+  // last sign-in method would lock every admin out.
+  let lockoutOpen = $state(false);
+  let lockoutName = $state("");
+  // doc 08 — the switch confirmation: moving a provider from the Grengin proxy
+  // to its own OAuth app turns the other mode off.
+  let switchOpen = $state(false);
+  let switchName = $state("");
   let isLoading = $state(false);
   let error = $state<string | null>(null);
   let pendingToggleId = $state<string | null>(null);
@@ -120,7 +171,20 @@ SPDX-License-Identifier: Apache-2.0
     // Draft proxy mode for the Configure dialog. Flipping it only shows/hides
     // the credential fields; it's persisted on Save (doc 08 / ENGG-556).
     use_grengin_proxy: false,
+    // doc 01 advanced options. PKCE is on by default (and the prototype keeps
+    // it locked on); email linking is opt-in; the secret expiry is a free date.
+    use_pkce: true,
+    link_by_verified_email: false,
+    client_secret_expires_at: "",
   });
+  /** The redirect/callback URL to register at the IdP (doc 01, setup step 2). */
+  let editRedirectUrl = $state("");
+  /** Brief "Copied" acknowledgement on the redirect-URL copy button. */
+  let callbackCopied = $state(false);
+  /** ".adv-card" — the Advanced options disclosure (PKCE, email, expiry, scopes). */
+  let advancedOpen = $state(false);
+  /** True while a Save-as-draft is in flight, so only that button shows "Saving". */
+  let isSavingDraft = $state(false);
   let clientSecretPreview = $state("");
   let isTenantFieldAvailable = $state(false);
   let showClientSecret = $state(false);
@@ -140,8 +204,6 @@ SPDX-License-Identifier: Apache-2.0
    * the provider off, and the banner must not claim otherwise.
    */
   let savedEnabled = $state(false);
-  /** ".scopes-card" — the required-scopes disclosure, collapsed by default. */
-  let scopesOpen = $state(false);
 
   /**
    * ".provider-card--editing" — allowed domains are edited in place on the
@@ -230,12 +292,263 @@ SPDX-License-Identifier: Apache-2.0
     error = null;
 
     try {
-      providers = await getSSOProviders();
+      // The catalog is additive (doc 01): load it alongside the providers, but
+      // never let its absence fail the page — an older backend has no catalog
+      // endpoint, and the grouping falls back to `use_grengin_proxy`.
+      const [list, cat] = await Promise.all([
+        getSSOProviders(),
+        getSSOProviderCatalog().catch(() => null),
+      ]);
+      providers = list;
+      // Fall back to the built-in catalog when the endpoint isn't there, so the
+      // Browse modal still works against a pre-Control-Hub backend.
+      catalog = cat ?? buildFallbackCatalog(list);
     } catch (err: any) {
       error =
         err?.message || $_("admin.settings.oauthProviders.messages.loadError");
     } finally {
       isLoading = false;
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     Control Hub layout (doc 01). Saved providers split into "Via Grengin"
+     (the proxy group) and "Direct". The catalog says which group a provider
+     belongs to; without it, `use_grengin_proxy` is the fallback signal.
+     --------------------------------------------------------------------- */
+
+  /** Whether the "Via Grengin" group is offered at all. */
+  const proxyAvailable = $derived(
+    catalog?.grengin_proxy_available ??
+      providers.some((p) => p.use_grengin_proxy),
+  );
+
+  function catalogEntryFor(provider: SSOProvider): SSOCatalogEntry | undefined {
+    return catalog?.providers.find(
+      (entry) => entry.provider_id === provider.id,
+    );
+  }
+
+  function isViaGrengin(provider: SSOProvider): boolean {
+    const entry = catalogEntryFor(provider);
+    if (entry) return entry.group === "via_grengin";
+    return provider.use_grengin_proxy;
+  }
+
+  const viaProviders = $derived(providers.filter(isViaGrengin));
+  const directProviders = $derived(providers.filter((p) => !isViaGrengin(p)));
+
+  /**
+   * The card's status chip. Prefers the backend `status` (doc 01) and falls
+   * back to deriving it: a provider with no credentials is a draft ("Not set
+   * up"), an enabled one is "Active", a configured-but-off one is "Disabled".
+   */
+  type CardStatus = "active" | "disabled" | "notset";
+  function cardStatus(provider: SSOProvider): CardStatus {
+    const status: SSOProviderStatus | undefined = provider.status;
+    if (status === "active") return "active";
+    if (status === "draft") return "notset";
+    if (status === "configured") return "disabled";
+    if (!isConfigured(provider)) return "notset";
+    return provider.is_enabled ? "active" : "disabled";
+  }
+
+  function cardStatusLabel(provider: SSOProvider): string {
+    const key = cardStatus(provider);
+    return $_(`admin.settings.oauthProviders.status.${key}`);
+  }
+
+  /**
+   * Health (doc 01) surfaces a provider that is set up but not signing people
+   * in — an expired secret, a rejected client, a redirect mismatch. Absent or
+   * "active" means nothing to show.
+   */
+  function providerAttention(provider: SSOProvider): string | null {
+    const health = provider.health;
+    if (!health || health.status === "active") return null;
+    const reason = health.reason;
+    if (reason) {
+      const key = `admin.settings.oauthProviders.health.${reason}`;
+      const copy = $_(key, {
+        values: {
+          redirect_url: provider.redirect_url ?? "",
+          date: provider.client_secret_expires_at ?? "",
+        },
+      });
+      // svelte-i18n returns the key itself when it's missing; fall back to the
+      // server's English message rather than showing a raw key.
+      if (copy !== key) return copy;
+    }
+    return health.message ?? null;
+  }
+
+  function providerAttentionTone(provider: SSOProvider): "error" | "warning" {
+    return provider.health?.status === "error" ? "error" : "warning";
+  }
+
+  /* ---------------------------------------------------------------------
+     Browse providers (doc 01). The catalog drives the modal. When the
+     endpoint is unavailable (older backend), a built-in default catalog
+     stands in so the modal still works — the same providers the product
+     ships, with `provider_id` filled in from what's already saved.
+     --------------------------------------------------------------------- */
+
+  /** Provider metadata used only to build the fallback catalog. */
+  const DEFAULT_CATALOG_PROVIDERS: Omit<SSOCatalogEntry, "provider_id">[] = [
+    { provider: "google", name: "Google", group: "via_grengin", description: "Google accounts", coming_soon: false, required_fields: [] },
+    { provider: "azure", name: "Microsoft", group: "via_grengin", description: "Work or school accounts", coming_soon: false, required_fields: [] },
+    { provider: "google", name: "Google", group: "direct", description: "Google Workspace OAuth app", coming_soon: false, required_fields: ["client_id", "client_secret"] },
+    { provider: "azure", name: "Microsoft Entra ID", group: "direct", description: "Your Azure app registration", coming_soon: false, required_fields: ["client_id", "client_secret", "issuer_url"] },
+    { provider: "okta", name: "Okta", group: "direct", description: "Okta OIDC app", coming_soon: false, required_fields: ["client_id", "client_secret", "issuer_url"] },
+    { provider: "keycloak", name: "Keycloak", group: "direct", description: "Self-hosted Keycloak realm", coming_soon: false, required_fields: ["client_id", "client_secret", "issuer_url"] },
+    { provider: "oidc", name: "OpenID Connect", group: "direct", description: "Any OIDC provider", coming_soon: false, required_fields: ["client_id", "client_secret", "issuer_url"] },
+    { provider: "saml", name: "SAML 2.0", group: "direct", description: "Any SAML identity provider", coming_soon: true, required_fields: [] },
+  ];
+
+  function buildFallbackCatalog(list: SSOProvider[]): SSOProviderCatalog {
+    const providers = DEFAULT_CATALOG_PROVIDERS.map((entry) => {
+      // A via_grengin entry pairs with a saved provider on the proxy; a direct
+      // entry with one that runs its own app. Treat a missing proxy flag as
+      // direct, so older provider records still match.
+      const wantProxy = entry.group === "via_grengin";
+      const saved = list.find(
+        (p) =>
+          p.provider === entry.provider &&
+          (p.use_grengin_proxy === true) === wantProxy,
+      );
+      return { ...entry, provider_id: saved?.id };
+    });
+    return {
+      deployment_type: "cloud",
+      grengin_proxy_available: true,
+      providers,
+    };
+  }
+
+  let browseSearch = $state("");
+  let browseFilter = $state<"all" | "via_grengin" | "direct">("all");
+  let browseBusy = $state<string | null>(null);
+
+  function openBrowse() {
+    browseSearch = "";
+    browseFilter = "all";
+    browseOpen = true;
+  }
+
+  function closeBrowse() {
+    browseOpen = false;
+  }
+
+  function handleBrowseKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape") return;
+    if (switchOpen) closeSwitch();
+    else if (lockoutOpen) closeLockout();
+    else if (browseOpen) closeBrowse();
+  }
+
+  /** Raise the lockout dialog (6403): this method is the last one admins use. */
+  function openLockout(name: string) {
+    lockoutName = name;
+    lockoutOpen = true;
+  }
+
+  function closeLockout() {
+    lockoutOpen = false;
+  }
+
+  /** From the lockout dialog, go straight to Browse to add another method. */
+  function lockoutBrowse() {
+    lockoutOpen = false;
+    openBrowse();
+  }
+
+  function closeSwitch() {
+    switchOpen = false;
+  }
+
+  function entryMatches(entry: SSOCatalogEntry): boolean {
+    if (browseFilter !== "all" && entry.group !== browseFilter) return false;
+    const q = browseSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      entry.name.toLowerCase().includes(q) ||
+      entry.provider.toLowerCase().includes(q) ||
+      entry.description.toLowerCase().includes(q)
+    );
+  }
+
+  const browseVia = $derived(
+    (catalog?.providers ?? []).filter(
+      (e) => e.group === "via_grengin" && entryMatches(e),
+    ),
+  );
+  const browseDirect = $derived(
+    (catalog?.providers ?? []).filter(
+      (e) => e.group === "direct" && entryMatches(e),
+    ),
+  );
+  const browseCount = $derived(browseVia.length + browseDirect.length);
+  const browseSearching = $derived(browseSearch.trim().length > 0);
+  const showViaGroup = $derived(
+    (catalog?.grengin_proxy_available ?? false) &&
+      browseVia.length > 0 &&
+      browseFilter !== "direct",
+  );
+  const showDirectGroup = $derived(
+    browseDirect.length > 0 && browseFilter !== "via_grengin",
+  );
+
+  function entryAdded(entry: SSOCatalogEntry): boolean {
+    return Boolean(entry.provider_id);
+  }
+
+  /**
+   * Add a provider from the catalog. One already saved opens its Configure
+   * dialog; a new one is created as a draft, then its dialog opens so the admin
+   * can finish setup.
+   */
+  async function addCatalogEntry(entry: SSOCatalogEntry) {
+    if (entry.coming_soon || browseBusy) return;
+
+    if (entry.provider_id) {
+      const existing = providers.find((p) => p.id === entry.provider_id);
+      closeBrowse();
+      if (existing) openEditModal(existing);
+      return;
+    }
+
+    browseBusy = entry.provider;
+    try {
+      const created = await createSSOProvider({
+        provider: entry.provider,
+        name: entry.name,
+        save_as_draft: true,
+        frontend_hosted_url: window.location.origin,
+      });
+      /* The create payload can't carry the proxy flag — the API's POST rejects
+         `use_grengin_proxy` (doc 01). A via-Grengin card is the managed mode of
+         the row, so flip the fresh draft onto the proxy with a follow-up PUT. */
+      if (entry.group === "via_grengin") {
+        await setGrenginProxy(created.id, true, { save_as_draft: true });
+      }
+      await loadProviders();
+      toast.success(
+        $_("admin.settings.oauthProviders.browse.addedToast", {
+          values: { name: entry.name },
+        }),
+      );
+      closeBrowse();
+      const fresh = providers.find((p) => p.id === created.id);
+      if (fresh) openEditModal(fresh);
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          $_("admin.settings.oauthProviders.browse.addError", {
+            values: { name: entry.name },
+          }),
+      );
+    } finally {
+      browseBusy = null;
     }
   }
 
@@ -258,17 +571,23 @@ SPDX-License-Identifier: Apache-2.0
         }),
       );
     } catch (err: any) {
-      toast.error(
-        err?.message ||
-          $_("admin.settings.oauthProviders.toasts.statusUpdateError", {
-            values: {
-              action: nextState
-                ? $_("admin.settings.oauthProviders.common.enableVerb")
-                : $_("admin.settings.oauthProviders.common.disableVerb"),
-              name: provider.name,
-            },
-          }),
-      );
+      // 6403 — turning this off would lock admins out: show the blocker, not a
+      // toast, and leave the switch as it was (loadProviders resets it).
+      if (err?.code === 6403) {
+        openLockout(provider.name);
+      } else {
+        toast.error(
+          err?.message ||
+            $_("admin.settings.oauthProviders.toasts.statusUpdateError", {
+              values: {
+                action: nextState
+                  ? $_("admin.settings.oauthProviders.common.enableVerb")
+                  : $_("admin.settings.oauthProviders.common.disableVerb"),
+                name: provider.name,
+              },
+            }),
+        );
+      }
     } finally {
       pendingToggleId = null;
       loadProviders();
@@ -306,11 +625,52 @@ SPDX-License-Identifier: Apache-2.0
       return;
     }
 
+    // doc 01 — 6405: the provider can't be enabled until required fields are
+    // filled. `params.fields` is a comma list; highlight each one we render and
+    // open Advanced if the gap is there, so the admin sees what's missing.
+    if (code === 6405) {
+      const raw = err?.params?.fields;
+      const fields: string[] = Array.isArray(raw)
+        ? raw.map(String)
+        : typeof raw === "string"
+          ? raw.split(",").map((f: string) => f.trim())
+          : [];
+      const known = [
+        "client_id",
+        "client_secret",
+        "tenant_id",
+        "client_secret_expires_at",
+      ];
+      const next: Record<string, string> = { ...editErrors };
+      let mapped = false;
+      for (const f of fields) {
+        if (known.includes(f)) {
+          next[f] = $_(
+            "admin.settings.oauthProviders.setup.errors.fieldRequired",
+          );
+          mapped = true;
+          if (f === "client_secret_expires_at") advancedOpen = true;
+        }
+      }
+      editErrors = next;
+      toast.error(
+        err?.message ||
+          $_("admin.settings.oauthProviders.setup.errors.setupIncomplete"),
+      );
+      if (mapped) return;
+      return;
+    }
+
     if (status === 503 || code === 6000) {
       toast.error($_("admin.settings.oauthProviders.proxy.errors.unreachable"));
       return;
     }
-    if (status === 409 || code === 6403) {
+    if (code === 6403) {
+      // Same blocker as the card toggle, raised from inside the Configure save.
+      openLockout(editTitle);
+      return;
+    }
+    if (status === 409) {
       toast.error(
         err?.message ||
           $_("admin.settings.oauthProviders.proxy.errors.lastAdmin"),
@@ -337,6 +697,19 @@ SPDX-License-Identifier: Apache-2.0
       }
       editErrors = {};
     }
+    // doc 08 — moving a provider off the Grengin proxy onto its own app is a
+    // mode switch: confirm it. Cancel puts the toggle back.
+    if (!editForm.use_grengin_proxy && savedProxyOn) {
+      switchName = editTitle;
+      switchOpen = true;
+    }
+  }
+
+  /** Undo the proxy→Direct switch: restore the managed mode and its fields. */
+  function cancelSwitch() {
+    switchOpen = false;
+    editForm.use_grengin_proxy = true;
+    editErrors = {};
   }
 
   function promptDelete(provider: SSOProvider) {
@@ -363,9 +736,17 @@ SPDX-License-Identifier: Apache-2.0
       closeModal();
       await loadProviders();
     } catch (err: any) {
-      toast.error(
-        err?.message || $_("admin.settings.oauthProviders.toasts.deleteError"),
-      );
+      // 6403 — deleting this would remove the last sign-in method: block it.
+      if (err?.code === 6403) {
+        const name = providerToDelete?.name ?? "";
+        closeModal();
+        openLockout(name);
+      } else {
+        toast.error(
+          err?.message ||
+            $_("admin.settings.oauthProviders.toasts.deleteError"),
+        );
+      }
     } finally {
       isDeleting = false;
     }
@@ -384,12 +765,17 @@ SPDX-License-Identifier: Apache-2.0
       allow_self_provisioning: false,
       allowed_domains: [],
       use_grengin_proxy: false,
+      use_pkce: true,
+      link_by_verified_email: false,
+      client_secret_expires_at: "",
     };
     editTitle = provider.name;
     editProviderKey = provider.provider;
     editSaved = false;
     savedEnabled = false;
-    scopesOpen = false;
+    advancedOpen = false;
+    editRedirectUrl = "";
+    callbackCopied = false;
     isEditOpen = true;
     isEditLoading = true;
 
@@ -411,7 +797,18 @@ SPDX-License-Identifier: Apache-2.0
         allow_self_provisioning: data.jit_provisioning ?? false,
         allowed_domains: data.allowed_domains || [],
         use_grengin_proxy: data.use_grengin_proxy ?? false,
+        // doc 01: fall back to the prototype defaults when the backend predates
+        // these fields (PKCE on, email linking off, no secret expiry).
+        use_pkce: data.use_pkce ?? true,
+        link_by_verified_email: data.link_by_verified_email ?? false,
+        client_secret_expires_at: data.client_secret_expires_at
+          ? data.client_secret_expires_at.slice(0, 10)
+          : "",
       };
+      editRedirectUrl =
+        typeof data.redirect_url === "string"
+          ? data.redirect_url
+          : (data.redirect_url?.value ?? "");
       tick().then(() => {
         editClientIdInputEl?.focus();
         editClientIdInputEl?.select();
@@ -433,8 +830,21 @@ SPDX-License-Identifier: Apache-2.0
     isTenantFieldAvailable = false;
     showClientSecret = false;
     editSaved = false;
-    scopesOpen = false;
+    advancedOpen = false;
+    callbackCopied = false;
     editErrors = {};
+  }
+
+  /** Copy the redirect URL to the clipboard, with a brief acknowledgement. */
+  async function copyRedirectUrl() {
+    if (!editRedirectUrl) return;
+    try {
+      await navigator.clipboard.writeText(editRedirectUrl);
+      callbackCopied = true;
+      setTimeout(() => (callbackCopied = false), 1600);
+    } catch {
+      toast.error($_("admin.settings.oauthProviders.setup.copyError"));
+    }
   }
 
   function validateEditForm(): boolean {
@@ -502,11 +912,14 @@ SPDX-License-Identifier: Apache-2.0
     return Object.keys(errors).length === 0;
   }
 
-  async function handleEditSubmit() {
+  async function handleEditSubmit(asDraft = false) {
     if (!editingProvider || isEditSaving || isValidating) {
       return;
     }
-    if (!validateEditForm()) {
+    // A draft can be incomplete (doc 01): save what's there without validating
+    // or calling the provider. A normal save still runs the full checks.
+    isSavingDraft = asDraft;
+    if (!asDraft && !validateEditForm()) {
       return;
     }
 
@@ -522,17 +935,20 @@ SPDX-License-Identifier: Apache-2.0
           allowed_domains: editForm.allowed_domains.map((domain) =>
             domain.trim(),
           ),
-          is_enabled: editForm.is_enabled,
+          is_enabled: asDraft ? false : editForm.is_enabled,
           jit_provisioning: editForm.allow_self_provisioning,
+          link_by_verified_email: editForm.link_by_verified_email,
         };
+        if (asDraft) payload.save_as_draft = true;
         await updateSSOProvider(editingProvider.id, payload);
         editSaved = true;
-        savedEnabled = editForm.is_enabled;
+        savedEnabled = asDraft ? false : editForm.is_enabled;
         await loadProviders();
       } catch (err: any) {
         handleUpdateError(err);
       } finally {
         isEditSaving = false;
+        isSavingDraft = false;
       }
       return;
     }
@@ -552,7 +968,8 @@ SPDX-License-Identifier: Apache-2.0
 
     let validationToken: string | undefined;
 
-    if (credentialsChanged) {
+    // A draft is saved as typed — no provider round-trip — so skip validation.
+    if (credentialsChanged && !asDraft) {
       isValidating = true;
       try {
         const validatePayload: ValidateSSOProviderPayload = {
@@ -561,6 +978,8 @@ SPDX-License-Identifier: Apache-2.0
           issuer_url: editingProvider.issuer_url.value,
           redirect_url: editingProvider.redirect_url.value,
           frontend_hosted_url: window.location.origin,
+          use_pkce: editForm.use_pkce,
+          link_by_verified_email: editForm.link_by_verified_email,
         };
 
         if (hasSecretChanged) {
@@ -604,9 +1023,15 @@ SPDX-License-Identifier: Apache-2.0
         allowed_domains: editForm.allowed_domains.map((domain) =>
           domain.trim(),
         ),
-        is_enabled: editForm.is_enabled,
+        is_enabled: asDraft ? false : editForm.is_enabled,
         jit_provisioning: editForm.allow_self_provisioning,
+        use_pkce: editForm.use_pkce,
+        link_by_verified_email: editForm.link_by_verified_email,
+        client_secret_expires_at: editForm.client_secret_expires_at
+          ? editForm.client_secret_expires_at
+          : null,
       };
+      if (asDraft) payload.save_as_draft = true;
 
       if (isTenantFieldAvailable) {
         payload.tenant_id = editForm.tenant_id.trim();
@@ -633,7 +1058,7 @@ SPDX-License-Identifier: Apache-2.0
          single Close. The list behind it is refreshed now so Close reveals the
          updated card rather than a stale one. */
       editSaved = true;
-      savedEnabled = editForm.is_enabled;
+      savedEnabled = asDraft ? false : editForm.is_enabled;
       await loadProviders();
     } catch (err: any) {
       /* Switching to the customer's own app can trip a 6307 field conflict
@@ -641,6 +1066,7 @@ SPDX-License-Identifier: Apache-2.0
       handleUpdateError(err);
     } finally {
       isEditSaving = false;
+      isSavingDraft = false;
     }
   }
 
@@ -917,11 +1343,31 @@ SPDX-License-Identifier: Apache-2.0
   </svg>
 {/snippet}
 
+<svelte:window onkeydown={handleBrowseKeydown} />
+
 <div class="authorisation-container">
   <PageHeader
     title={$_("admin.settings.oauthProviders.pageTitle")}
     subtitle={$_("admin.settings.oauthProviders.subtitle")}
-  />
+  >
+    {#if canManageSsoProviders}
+      <button class="browse-btn" type="button" onclick={openBrowse}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>{$_("admin.settings.oauthProviders.actions.browseProviders")}</span>
+      </button>
+    {/if}
+  </PageHeader>
 
   {#if isLoading}
     <!-- ".cards-list" — loading -->
@@ -960,275 +1406,245 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </div>
   {:else if providers.length === 0}
-    <!-- ".cards-list" — empty -->
-    <div class="cards-list">
-      <div class="empty-card" role="status">
-        <span class="warning-icon-bg" aria-hidden="true">
-          {@render alertGlyph()}
-        </span>
-        <div class="empty-text-group">
-          <span class="empty-title"
-            >{$_("admin.settings.oauthProviders.messages.emptyTitle")}</span
-          >
-          <span class="empty-body"
-            >{$_("admin.settings.oauthProviders.messages.empty")}</span
-          >
-        </div>
-      </div>
-    </div>
+    <!-- Empty state (doc 01): a dashed invitation to add the first method. -->
+    <section class="auth-empty" aria-labelledby="auth-empty-h" role="status">
+      <span class="auth-empty__tile" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+          <rect x="6" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M9 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <h2 id="auth-empty-h">
+        {$_("admin.settings.oauthProviders.messages.emptyTitle")}
+      </h2>
+      <p>{$_("admin.settings.oauthProviders.messages.empty")}</p>
+      {#if canManageSsoProviders}
+        <button class="auth-empty__cta" type="button" onclick={openBrowse}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+            <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+            <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+            <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+          </svg>
+          {$_("admin.settings.oauthProviders.actions.browseProviders")}
+        </button>
+      {/if}
+    </section>
   {:else}
-    <!-- ".cards-list" — default -->
-    <div class="cards-list" data-tour="sso-providers">
-      {#each providers as provider (provider.id)}
-        {@const configured = isConfigured(provider)}
-        {@const unrestricted = !provider.allowed_domains?.length}
-        {@const editingDomains = domainEditId === provider.id}
+    <!-- The saved providers, grouped into Via Grengin / Direct sections. -->
+    {#snippet providerCard(provider: SSOProvider)}
+      {@const configured = isConfigured(provider)}
+      {@const unrestricted = !provider.allowed_domains?.length}
+      {@const editingDomains = domainEditId === provider.id}
+      {@const status = cardStatus(provider)}
+      {@const attention = providerAttention(provider)}
         <article
-          class="provider-card"
-          class:provider-card--pending={pendingToggleId === provider.id}
-          class:provider-card--editing={editingDomains}
+          class="pcard"
+          class:pcard--dashed={!configured}
+          class:pcard--attention={attention}
+          class:pcard--pending={pendingToggleId === provider.id}
+          class:pcard--editing={editingDomains}
         >
-          <div class="top-info">
-            <div class="left-brand">
-              {@render brandTile(provider)}
-              <div class="details">
-                <div class="title-status">
-                  {#if editingDomains}
-                    <!-- The editing card leads with the dot and a larger name,
-                         so the row reads as a heading for the panel below. -->
-                    <span class="status-dot" data-on={provider.is_enabled}
-                    ></span>
-                  {/if}
-                  <span class="provider-title">{provider.name}</span>
-                  {#if !editingDomains}
-                    <span class="status-indicator">
-                      <span class="status-dot" data-on={provider.is_enabled}
-                      ></span>
-                      <span class="status-word" data-on={provider.is_enabled}>
-                        {provider.is_enabled
-                          ? $_("admin.settings.oauthProviders.common.active")
-                          : $_("admin.settings.oauthProviders.common.inactive")}
-                      </span>
-                    </span>
-                  {/if}
-                  {#if provider.use_grengin_proxy && !editingDomains}
+          <div class="pcard-top">
+            <span class="logo">{@render brandTile(provider)}</span>
+            <div class="pinfo">
+              <div class="pname-row">
+                <h3 class="pname">{provider.name}</h3>
+                {#if !editingDomains}
+                  <span class="status status--{status}">
+                    <span class="status__dot"></span>
+                    {cardStatusLabel(provider)}
+                  </span>
+                  {#if provider.use_grengin_proxy}
                     <!-- Read-only marker: the proxy is switched in the Configure
                          dialog, not here. -->
-                    <span class="proxy-badge">
-                      {@render powerGlyph()}
-                      <span
-                        >{$_("admin.settings.oauthProviders.proxy.badge")}</span
-                      >
+                    <span class="chip chip--managed">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                        <path d="M1.5 8.5l3-3 2 2 4-4M8 3.5h2.5V6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                      {$_("admin.settings.oauthProviders.proxy.badge")}
+                    </span>
+                  {:else if configured}
+                    <span class="chip chip--app">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                        <circle cx="3.8" cy="8.2" r="2.3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M5.5 6.5l5-5M8.5 3.5l1.3 1.3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                      {$_("admin.settings.oauthProviders.card.yourApp")}
                     </span>
                   {/if}
-                </div>
-                <span class="provider-desc">{describeProvider(provider)}</span>
-              </div>
-            </div>
-
-            <div class="right-controls">
-              {#if canManageSsoProviders && !configured}
-                <!-- ".cta-btn" — the provider has no credentials yet. -->
-                <button
-                  class="cta-btn"
-                  type="button"
-                  onclick={() => openEditModal(provider)}
-                  disabled={isEditLoading}
-                >
-                  {@render toolsGlyph(18)}
-                  <span
-                    >{$_(
-                      "admin.settings.oauthProviders.actions.configure",
-                    )}</span
-                  >
-                </button>
-              {:else if canManageSsoProviders}
-                <button
-                  class="gear-btn"
-                  type="button"
-                  aria-label={$_(
-                    "admin.settings.oauthProviders.aria.configureProvider",
-                    { values: { name: provider.name } },
-                  )}
-                  onclick={() => openEditModal(provider)}
-                  disabled={isEditLoading}
-                >
-                  {@render toolsGlyph()}
-                </button>
-              {/if}
-
-              {#if canManageSsoProviders}
-                <button
-                  class="gear-btn gear-btn--danger"
-                  type="button"
-                  aria-label={$_(
-                    "admin.settings.oauthProviders.aria.deleteProvider",
-                    { values: { name: provider.name } },
-                  )}
-                  onclick={() => promptDelete(provider)}
-                  disabled={isDeleting && providerToDelete?.id === provider.id}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 14 14"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M1.75 3.5h10.5M5.25 1.75h3.5M2.917 3.5v8.167a1.167 1.167 0 0 0 1.166 1.166h5.834a1.167 1.167 0 0 0 1.166-1.166V3.5"
-                      stroke="currentColor"
-                      stroke-width="1.2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </button>
-              {/if}
-
-              {#if configured && canManageSsoProviders}
-                <!-- ".col-status" -->
-                <label class="col-status status-switch">
-                  <input
-                    type="checkbox"
-                    checked={provider.is_enabled}
-                    disabled={pendingToggleId !== null}
-                    aria-label={$_(
-                      "admin.settings.oauthProviders.aria.toggleProviderStatus",
-                      { values: { name: provider.name } },
-                    )}
-                    onchange={() => toggleProvider(provider)}
-                  />
-                  <span class="toggle"><span class="toggle-thumb"></span></span>
-                  <span class="status-label">
-                    {provider.is_enabled
-                      ? $_("admin.settings.oauthProviders.common.enabled")
-                      : $_("admin.settings.oauthProviders.common.disabled")}
-                  </span>
-                </label>
-              {:else if !canManageSsoProviders}
-                <div class="col-status">
-                  <span class="toggle" data-on={provider.is_enabled}
-                    ><span class="toggle-thumb"></span></span
-                  >
-                  <span class="status-label" data-on={provider.is_enabled}>
-                    {provider.is_enabled
-                      ? $_("admin.settings.oauthProviders.common.enabled")
-                      : $_("admin.settings.oauthProviders.common.disabled")}
-                  </span>
-                </div>
-              {/if}
-            </div>
-          </div>
-
-          <!-- ".domains-row" — a live provider is the only one whose domain
-               rules are actually gating anyone. -->
-          {#if configured && provider.is_enabled}
-            <div class="domains-row">
-              <div class="domains-content">
-                <div class="pills-group">
-                  <span class="pills-label"
-                    >{$_(
-                      "admin.settings.oauthProviders.card.allowedDomains",
-                    )}</span
-                  >
-                  {#if editingDomains}
-                    <!-- The draft, not the saved list: every chip is removable
-                         until Save commits it. -->
-                    {#each domainDraft as domain (domain)}
-                      <span class="pill pill--draft">
-                        <span>{domain}</span>
-                        <button
-                          class="pill__remove"
-                          type="button"
-                          aria-label={$_(
-                            "admin.settings.oauthProviders.aria.removeDomain",
-                            { values: { domain } },
-                          )}
-                          onclick={() => removeDraftDomain(domain)}
-                          disabled={domainEditSaving}>&times;</button
-                        >
-                      </span>
-                    {/each}
-                    {#if domainDraft.length === 0}
-                      <span class="pill pill--warn"
-                        ><span
-                          >{$_(
-                            "admin.settings.oauthProviders.card.allDomains",
-                          )}</span
-                        ></span
-                      >
-                    {/if}
-                  {:else if provider.allowed_domains?.length}
-                    {#each visibleDomains(provider.allowed_domains) as domain (domain)}
-                      <span class="pill"><span>{domain}</span></span>
-                    {/each}
-                    {#if overflowDomains(provider.allowed_domains).length}
-                      {@const rest = overflowDomains(provider.allowed_domains)}
-                      <span
-                        class="pill"
-                        title={$_(
-                          "admin.settings.oauthProviders.aria.moreDomains",
-                          {
-                            values: {
-                              count: rest.length,
-                              domains: rest.join(", "),
-                            },
-                          },
-                        )}><span>+{rest.length}</span></span
-                      >
-                    {/if}
-                  {:else}
-                    <span class="pill pill--warn"
-                      ><span
-                        >{$_(
-                          "admin.settings.oauthProviders.card.allDomains",
-                        )}</span
-                      ></span
-                    >
-                  {/if}
-                  {#if canManageSsoProviders}
-                    <!-- AC4 — the pencil expands the card in place instead of
-                         opening the Configure dialog. -->
-                    <button
-                      class="gear-btn"
-                      class:gear-btn--active={editingDomains}
-                      type="button"
-                      aria-label={$_(
-                        "admin.settings.oauthProviders.aria.editDomains",
-                        { values: { name: provider.name } },
-                      )}
-                      aria-expanded={editingDomains}
-                      onclick={() =>
-                        editingDomains
-                          ? closeDomainEditor()
-                          : openDomainEditor(provider)}
-                      disabled={domainEditLoading || domainEditSaving}
-                    >
-                      {@render pencilGlyph()}
-                    </button>
-                  {/if}
-                </div>
-                {#if unrestricted && !editingDomains}
-                  <div class="warning-label">
-                    {@render alertGlyph(16)}
-                    <span
-                      >{$_(
-                        "admin.settings.oauthProviders.card.unrestricted",
-                      )}</span
-                    >
-                  </div>
-                {:else if editingDomains && domainDraft.length === 0}
-                  <div class="warning-label">
-                    {@render alertGlyph(16)}
-                    <span
-                      >{$_(
-                        "admin.settings.oauthProviders.card.unrestricted",
-                      )}</span
-                    >
-                  </div>
                 {/if}
               </div>
+              <p class="pdesc">{describeProvider(provider)}</p>
+            </div>
+
+            {#if canManageSsoProviders && !configured}
+              <!-- No credentials yet: a dashed card with a Finish-setup call. -->
+              <button
+                class="btn-soft"
+                type="button"
+                onclick={() => openEditModal(provider)}
+                disabled={isEditLoading}
+              >
+                {$_("admin.settings.oauthProviders.actions.finishSetup")}
+              </button>
+            {:else}
+              <div class="pactions">
+                {#if canManageSsoProviders}
+                  <button
+                    class="icon-sq"
+                    type="button"
+                    aria-label={$_(
+                      "admin.settings.oauthProviders.aria.configureProvider",
+                      { values: { name: provider.name } },
+                    )}
+                    onclick={() => openEditModal(provider)}
+                    disabled={isEditLoading}
+                  >
+                    {@render toolsGlyph()}
+                  </button>
+                  <button
+                    class="icon-sq icon-sq--danger"
+                    type="button"
+                    aria-label={$_(
+                      "admin.settings.oauthProviders.aria.deleteProvider",
+                      { values: { name: provider.name } },
+                    )}
+                    onclick={() => promptDelete(provider)}
+                    disabled={isDeleting && providerToDelete?.id === provider.id}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M3 4.5h10M6.3 4.5V3h3.4v1.5M4.3 4.5l.6 8.5h6.2l.6-8.5M6.8 7v4M9.2 7v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                {/if}
+
+                {#if canManageSsoProviders}
+                  <label class="sw">
+                    <input
+                      type="checkbox"
+                      checked={provider.is_enabled}
+                      disabled={pendingToggleId !== null}
+                      aria-label={$_(
+                        "admin.settings.oauthProviders.aria.toggleProviderStatus",
+                        { values: { name: provider.name } },
+                      )}
+                      onchange={() => toggleProvider(provider)}
+                    />
+                    <span class="sw__track"></span>
+                    <span class="sw__label">
+                      {provider.is_enabled
+                        ? $_("admin.settings.oauthProviders.common.enabled")
+                        : $_("admin.settings.oauthProviders.common.disabled")}
+                    </span>
+                  </label>
+                {:else}
+                  <span class="sw sw--readonly" data-on={provider.is_enabled}>
+                    <span class="sw__track"></span>
+                    <span class="sw__label">
+                      {provider.is_enabled
+                        ? $_("admin.settings.oauthProviders.common.enabled")
+                        : $_("admin.settings.oauthProviders.common.disabled")}
+                    </span>
+                  </span>
+                {/if}
+              </div>
+            {/if}
+          </div>
+
+          {#if attention}
+            <!-- Health (doc 01): the provider is set up but not signing people
+                 in. Tone follows health.status (error vs needs_attention). -->
+            <div
+              class="attention-strip attention-strip--{providerAttentionTone(
+                provider,
+              )}"
+              role="status"
+            >
+              {@render alertGlyph(16)}
+              <span>{attention}</span>
+            </div>
+          {/if}
+
+          <!-- ".pdomains" — a live provider is the only one whose domain
+               rules are actually gating anyone. -->
+          {#if configured && provider.is_enabled}
+            <div class="pdomains">
+              <span class="label-caps"
+                >{$_("admin.settings.oauthProviders.card.allowedDomains")}</span
+              >
+              {#if editingDomains}
+                <!-- The draft, not the saved list: every chip is removable
+                     until Save commits it. -->
+                {#each domainDraft as domain (domain)}
+                  <span class="dchip dchip--draft">
+                    <span>{domain}</span>
+                    <button
+                      class="dchip__remove"
+                      type="button"
+                      aria-label={$_(
+                        "admin.settings.oauthProviders.aria.removeDomain",
+                        { values: { domain } },
+                      )}
+                      onclick={() => removeDraftDomain(domain)}
+                      disabled={domainEditSaving}>&times;</button
+                    >
+                  </span>
+                {/each}
+                {#if domainDraft.length === 0}
+                  <span class="dchip dchip--all"
+                    >{$_("admin.settings.oauthProviders.card.allDomains")}</span
+                  >
+                {/if}
+              {:else if provider.allowed_domains?.length}
+                {#each visibleDomains(provider.allowed_domains) as domain (domain)}
+                  <span class="dchip">{domain}</span>
+                {/each}
+                {#if overflowDomains(provider.allowed_domains).length}
+                  {@const rest = overflowDomains(provider.allowed_domains)}
+                  <span
+                    class="dchip"
+                    title={$_("admin.settings.oauthProviders.aria.moreDomains", {
+                      values: { count: rest.length, domains: rest.join(", ") },
+                    })}>+{rest.length}</span
+                  >
+                {/if}
+              {:else}
+                <span class="dchip dchip--all"
+                  >{$_("admin.settings.oauthProviders.card.allDomains")}</span
+                >
+              {/if}
+              {#if canManageSsoProviders}
+                <!-- The link expands the editor in place instead of opening the
+                     Configure dialog. -->
+                <button
+                  class="link"
+                  type="button"
+                  aria-label={$_(
+                    "admin.settings.oauthProviders.aria.editDomains",
+                    { values: { name: provider.name } },
+                  )}
+                  aria-expanded={editingDomains}
+                  onclick={() =>
+                    editingDomains
+                      ? closeDomainEditor()
+                      : openDomainEditor(provider)}
+                  disabled={domainEditLoading || domainEditSaving}
+                >
+                  {$_("common.edit")}
+                </button>
+              {/if}
+              {#if unrestricted && !editingDomains}
+                <span class="warn-inline">
+                  {@render alertGlyph(16)}
+                  {$_("admin.settings.oauthProviders.card.unrestricted")}
+                </span>
+              {:else if editingDomains && domainDraft.length === 0}
+                <span class="warn-inline">
+                  {@render alertGlyph(16)}
+                  {$_("admin.settings.oauthProviders.card.unrestricted")}
+                </span>
+              {/if}
             </div>
 
             {#if editingDomains}
@@ -1273,9 +1689,374 @@ SPDX-License-Identifier: Apache-2.0
             {/if}
           {/if}
         </article>
-      {/each}
+    {/snippet}
+
+    <div class="auth-sections">
+      {#if proxyAvailable && viaProviders.length}
+        <section class="auth-section" aria-label={$_("admin.settings.oauthProviders.sections.viaGrengin")}>
+          <div class="auth-section__head">
+            <h2 class="auth-section__title">
+              <span class="auth-section__tile auth-section__tile--via" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                  <rect x="1" y="1" width="18" height="18" rx="1.5" stroke="currentColor" stroke-width="1.6" />
+                  <path d="M3.6 13.2l3.4-3 2.6 2.2 4.6-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M11.6 7.4h2.8v2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              {$_("admin.settings.oauthProviders.sections.viaGrengin")}
+            </h2>
+            <span class="auth-section__meta">{$_("admin.settings.oauthProviders.sections.viaGrenginMeta")}</span>
+          </div>
+          <p class="auth-section__desc">{$_("admin.settings.oauthProviders.sections.viaGrenginDesc")}</p>
+          <div class="cards-list">
+            {#each viaProviders as provider (provider.id)}
+              {@render providerCard(provider)}
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      {#if directProviders.length}
+        <section class="auth-section" aria-label={$_("admin.settings.oauthProviders.sections.direct")}>
+          <div class="auth-section__head">
+            <h2 class="auth-section__title">
+              <span class="auth-section__tile auth-section__tile--direct" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <rect x="3" y="6.3" width="8" height="5.7" rx="1.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M4.8 6.3V4.6a2.2 2.2 0 0 1 4.4 0v1.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              {$_("admin.settings.oauthProviders.sections.direct")}
+            </h2>
+          </div>
+          <p class="auth-section__desc">{$_("admin.settings.oauthProviders.sections.directDesc")}</p>
+          <div class="cards-list" data-tour="sso-providers">
+            {#each directProviders as provider (provider.id)}
+              {@render providerCard(provider)}
+            {/each}
+          </div>
+        </section>
+      {/if}
     </div>
   {/if}
+  <!-- Browse providers (doc 01): the catalog, grouped Via Grengin / Direct. -->
+  {#snippet addButton(entry: SSOCatalogEntry)}
+    {#if entryAdded(entry)}
+      <span class="act act--added">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2 6.4l2.6 2.6L10 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {$_("admin.settings.oauthProviders.browse.added")}
+      </span>
+    {:else}
+      <button
+        class="act act--add"
+        type="button"
+        onclick={() => addCatalogEntry(entry)}
+        disabled={browseBusy !== null}
+        aria-label={$_("admin.settings.oauthProviders.browse.addProvider", {
+          values: { name: entry.name },
+        })}
+      >
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {$_("admin.settings.oauthProviders.browse.add")}
+      </button>
+    {/if}
+  {/snippet}
+
+  {#if browseOpen}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="bp-overlay"
+      role="presentation"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) closeBrowse();
+      }}
+    >
+      <div
+        class="bp-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bp-title"
+      >
+        <div class="bp-modal__rule" aria-hidden="true"></div>
+        <div class="bp-head">
+          <div>
+            <h1 id="bp-title">
+              {$_("admin.settings.oauthProviders.browse.title")}
+            </h1>
+            <p>{$_("admin.settings.oauthProviders.browse.subtitle")}</p>
+          </div>
+          <button
+            class="bp-close"
+            type="button"
+            onclick={closeBrowse}
+            aria-label={$_("admin.settings.oauthProviders.actions.close")}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="bp-body">
+          <div class="bp-tools">
+            <label class="bp-search">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="7.2" cy="7.2" r="4.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M13.5 13.5 10.7 10.7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <input
+                type="search"
+                bind:value={browseSearch}
+                placeholder={$_(
+                  "admin.settings.oauthProviders.browse.searchPlaceholder",
+                )}
+                aria-label={$_(
+                  "admin.settings.oauthProviders.browse.searchPlaceholder",
+                )}
+              />
+            </label>
+            <div
+              class="seg"
+              role="group"
+              aria-label={$_("admin.settings.oauthProviders.browse.filterLabel")}
+            >
+              <button
+                type="button"
+                aria-pressed={browseFilter === "all"}
+                onclick={() => (browseFilter = "all")}
+              >
+                {$_("admin.settings.oauthProviders.browse.filterAll")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={browseFilter === "via_grengin"}
+                onclick={() => (browseFilter = "via_grengin")}
+              >
+                {$_("admin.settings.oauthProviders.sections.viaGrengin")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={browseFilter === "direct"}
+                onclick={() => (browseFilter = "direct")}
+              >
+                {$_("admin.settings.oauthProviders.sections.direct")}
+              </button>
+            </div>
+          </div>
+
+          {#if browseSearching}
+            <p class="bp-count">
+              {$_("admin.settings.oauthProviders.browse.resultCount", {
+                values: { count: browseCount },
+              })}
+            </p>
+          {/if}
+
+          {#if showViaGroup}
+            <section class="bp-group">
+              <div class="bp-group-head">
+                <h2>{$_("admin.settings.oauthProviders.sections.viaGrengin")}</h2>
+                <p>{$_("admin.settings.oauthProviders.browse.viaReady")}</p>
+              </div>
+              <div class="bp-grid2">
+                {#each browseVia as entry (entry.group + entry.provider)}
+                  <div class="vg-card">
+                    <span class="logo">{@render brandTile(entry)}</span>
+                    <div class="bp-card-text">
+                      <div class="nm">{entry.name}</div>
+                      <div class="ds">{entry.description}</div>
+                    </div>
+                    {@render addButton(entry)}
+                  </div>
+                {/each}
+              </div>
+            </section>
+          {/if}
+
+          {#if showDirectGroup}
+            <section class="bp-group">
+              <div class="bp-group-head">
+                <h2>{$_("admin.settings.oauthProviders.sections.direct")}</h2>
+                <p>{$_("admin.settings.oauthProviders.browse.directSetup")}</p>
+              </div>
+              <div class="bp-grid3" class:bp-grid3--searching={browseSearching}>
+                {#each browseDirect as entry (entry.group + entry.provider)}
+                  <div
+                    class="d-card"
+                    class:d-card--soon={entry.coming_soon}
+                    class:d-card--added={entryAdded(entry)}
+                  >
+                    <div class="d-card__row">
+                      <span class="logo">{@render brandTile(entry)}</span>
+                      <span class="nm">{entry.name}</span>
+                    </div>
+                    <p class="ds">{entry.description}</p>
+                    {#if entry.coming_soon}
+                      <span class="soon-chip"
+                        >{$_(
+                          "admin.settings.oauthProviders.browse.comingSoon",
+                        )}</span
+                      >
+                    {:else}
+                      {@render addButton(entry)}
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            </section>
+          {/if}
+
+          {#if browseCount === 0}
+            <p class="bp-empty">
+              {$_("admin.settings.oauthProviders.browse.noResults")}
+            </p>
+          {/if}
+
+          <p class="bp-foot">
+            {$_("admin.settings.oauthProviders.browse.cantFind")}
+          </p>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- doc 01 — lockout alertdialog (6403): the last way admins sign in. -->
+  {#if lockoutOpen}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="auth-dialog-overlay"
+      role="presentation"
+      use:modalPortal
+      onclick={(e) => {
+        if (e.target === e.currentTarget) closeLockout();
+      }}
+    >
+      <div
+        class="auth-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="lockout-title"
+        aria-describedby="lockout-desc"
+      >
+        <span class="auth-dialog__tile auth-dialog__tile--red" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <rect x="4.5" y="8.5" width="11" height="8" rx="1.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M7 8.5V6.6a3 3 0 0 1 6 0v1.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <h1 id="lockout-title">
+          {$_("admin.settings.oauthProviders.dialogs.lockout.title")}
+        </h1>
+        <p id="lockout-desc">
+          {$_("admin.settings.oauthProviders.dialogs.lockout.body", {
+            values: { name: lockoutName },
+          })}
+        </p>
+        <div class="auth-dialog__box auth-dialog__box--danger">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M8 2.2 14.3 13H1.7z" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 6.5v3M8 11.3v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>{$_("admin.settings.oauthProviders.dialogs.lockout.hint")}</span>
+        </div>
+        <div class="auth-dialog__actions">
+          <button
+            class="auth-dialog__ghost"
+            type="button"
+            onclick={closeLockout}
+          >
+            {$_("admin.settings.oauthProviders.actions.close")}
+          </button>
+          {#if canManageSsoProviders}
+            <button
+              class="auth-dialog__solid"
+              type="button"
+              onclick={lockoutBrowse}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+                <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+                <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+                <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" stroke-width="1.4" />
+              </svg>
+              {$_("admin.settings.oauthProviders.actions.browseProviders")}
+            </button>
+          {/if}
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  <!-- doc 08 — switch confirmation: proxy → own app turns the other mode off. -->
+  {#if switchOpen}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="auth-dialog-overlay"
+      role="presentation"
+      use:modalPortal
+      onclick={(e) => {
+        if (e.target === e.currentTarget) cancelSwitch();
+      }}
+    >
+      <div
+        class="auth-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="switch-title"
+        aria-describedby="switch-desc"
+      >
+        <span
+          class="auth-dialog__tile auth-dialog__tile--amber"
+          aria-hidden="true"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <path d="M4.5 7.2h11l-2.8-2.8M15.5 12.8h-11l2.8 2.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <h1 id="switch-title">
+          {$_("admin.settings.oauthProviders.dialogs.switch.title", {
+            values: { name: switchName },
+          })}
+        </h1>
+        <p id="switch-desc">
+          {$_("admin.settings.oauthProviders.dialogs.switch.body", {
+            values: { name: switchName },
+          })}
+        </p>
+        <div class="auth-dialog__box auth-dialog__box--info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M8 7.3v3.6M8 5.2v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>{$_("admin.settings.oauthProviders.dialogs.switch.hint")}</span>
+        </div>
+        <div class="auth-dialog__actions">
+          <button
+            class="auth-dialog__ghost"
+            type="button"
+            onclick={cancelSwitch}
+          >
+            {$_("common.cancel")}
+          </button>
+          <button
+            class="auth-dialog__solid"
+            type="button"
+            onclick={closeSwitch}
+          >
+            {$_("admin.settings.oauthProviders.dialogs.switch.confirm")}
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   <!-- Delete Confirmation Modal -->
   <Modal
     title={$_("admin.settings.oauthProviders.modals.confirmDeleteTitle")}
@@ -1412,7 +2193,7 @@ SPDX-License-Identifier: Apache-2.0
       >
         <!-- Grengin SSO proxy switch — Google and Azure only. It just chooses
              which fields show; the mode is persisted on Save (handleEditSubmit). -->
-        {#if supportsProxy(editProviderKey)}
+        {#if supportsProxy(editProviderKey) && proxyAvailable}
           <div class="switch-field">
             <span class="switch-label-row">
               {@render powerGlyph()}
@@ -1477,6 +2258,40 @@ SPDX-License-Identifier: Apache-2.0
         {/if}
 
         {#if !editForm.use_grengin_proxy}
+          {#if editRedirectUrl}
+            <div class="field-group">
+              <span class="field-label"
+                >{$_("admin.settings.oauthProviders.setup.redirectUrl")}</span
+              >
+              <div class="copy-field">
+                <code class="copy-field__url">{editRedirectUrl}</code>
+                <button
+                  class="copy-field__btn"
+                  type="button"
+                  onclick={copyRedirectUrl}
+                  aria-label={$_(
+                    "admin.settings.oauthProviders.setup.copyRedirectUrl",
+                  )}
+                >
+                  {#if callbackCopied}
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <path d="M2.5 7.3l2.7 2.7L11.5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {$_("admin.settings.oauthProviders.setup.copied")}
+                  {:else}
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                      <rect x="3.2" y="3.2" width="7" height="7" rx="1.4" stroke="currentColor" stroke-width="1.3" />
+                      <path d="M2 8.6V2.4A1 1 0 0 1 3 1.4h5.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    </svg>
+                    {$_("admin.settings.oauthProviders.setup.copy")}
+                  {/if}
+                </button>
+              </div>
+              <span class="field-hint"
+                >{$_("admin.settings.oauthProviders.setup.redirectUrlHint")}</span
+              >
+            </div>
+          {/if}
           <div class="field-group">
             <label class="field-label field-label--required" for="edit-client-id"
             >{$_("admin.settings.oauthProviders.form.clientId")}</label
@@ -1744,31 +2559,121 @@ SPDX-License-Identifier: Apache-2.0
           </a>
         {/if}
 
-        <!-- AC6 -->
+        <!-- doc 01 — Advanced options: PKCE, email linking, secret expiry, and
+             the required scopes, behind one disclosure (AC6 + setup). -->
         <div class="scopes">
           <button
             class="scopes__trigger"
             type="button"
-            aria-expanded={scopesOpen}
-            aria-controls="edit-scopes-panel"
-            onclick={() => (scopesOpen = !scopesOpen)}
+            aria-expanded={advancedOpen}
+            aria-controls="edit-adv-panel"
+            onclick={() => (advancedOpen = !advancedOpen)}
           >
-            <span>{$_("admin.settings.oauthProviders.scopes.trigger")}</span>
-            <span class="scopes__chevron" class:scopes__chevron--open={scopesOpen}
+            <span>{$_("admin.settings.oauthProviders.setup.advanced")}</span>
+            <span
+              class="scopes__chevron"
+              class:scopes__chevron--open={advancedOpen}
               >{@render chevronGlyph()}</span
             >
           </button>
-          {#if scopesOpen}
-            <div class="scopes-card" id="edit-scopes-panel">
-              {#each editScopes as scope (scope)}
-                <span class="scope-item">
-                  <span class="scope-check">{@render checkGlyph()}</span>
-                  <span class="scope-name">{scope}</span>
+          {#if advancedOpen}
+            <div class="scopes-card adv-card" id="edit-adv-panel">
+              <div class="adv-row">
+                <span class="adv-row__text">
+                  <span class="adv-row__title"
+                    >{$_("admin.settings.oauthProviders.setup.pkce")}</span
+                  >
+                  <span class="adv-row__desc"
+                    >{$_("admin.settings.oauthProviders.setup.pkceHint")}</span
+                  >
                 </span>
-              {/each}
-              <span class="scopes-note"
-                >{$_("admin.settings.oauthProviders.scopes.note")}</span
-              >
+                <label class="status-switch status-switch--lg">
+                  <input type="checkbox" bind:checked={editForm.use_pkce} />
+                  <span class="toggle"><span class="toggle-thumb"></span></span>
+                  <span class="switch-state">
+                    {editForm.use_pkce
+                      ? $_("admin.settings.oauthProviders.common.enabled")
+                      : $_("admin.settings.oauthProviders.common.disabled")}
+                  </span>
+                </label>
+              </div>
+
+              <div class="adv-row">
+                <span class="adv-row__text">
+                  <span class="adv-row__title"
+                    >{$_("admin.settings.oauthProviders.setup.linkEmail")}</span
+                  >
+                  <span class="adv-row__desc"
+                    >{$_(
+                      "admin.settings.oauthProviders.setup.linkEmailHint",
+                    )}</span
+                  >
+                </span>
+                <label class="status-switch status-switch--lg">
+                  <input
+                    type="checkbox"
+                    bind:checked={editForm.link_by_verified_email}
+                  />
+                  <span class="toggle"><span class="toggle-thumb"></span></span>
+                  <span class="switch-state">
+                    {editForm.link_by_verified_email
+                      ? $_("admin.settings.oauthProviders.common.enabled")
+                      : $_("admin.settings.oauthProviders.common.disabled")}
+                  </span>
+                </label>
+              </div>
+
+              {#if !editForm.use_grengin_proxy}
+                <div
+                  class="field-group adv-field"
+                  class:adv-field--error={editErrors.client_secret_expires_at}
+                >
+                  <label class="field-label" for="edit-secret-expiry"
+                    >{$_(
+                      "admin.settings.oauthProviders.setup.secretExpiry",
+                    )}</label
+                  >
+                  <div
+                    class="input-wrapper"
+                    class:input-wrapper--error={editErrors.client_secret_expires_at}
+                  >
+                    <input
+                      id="edit-secret-expiry"
+                      type="date"
+                      bind:value={editForm.client_secret_expires_at}
+                    />
+                  </div>
+                  {#if editErrors.client_secret_expires_at}
+                    <span class="field-error">
+                      {@render alertCircleGlyph()}
+                      <span>{editErrors.client_secret_expires_at}</span>
+                    </span>
+                  {:else}
+                    <span class="field-hint"
+                      >{$_(
+                        "admin.settings.oauthProviders.setup.secretExpiryHint",
+                      )}</span
+                    >
+                  {/if}
+                </div>
+              {/if}
+
+              <div class="adv-scopes">
+                <span class="label-caps"
+                  >{$_("admin.settings.oauthProviders.scopes.trigger")}</span
+                >
+                <div class="adv-scopes__list">
+                  {#each editScopes as scope (scope)}
+                    <span class="scope-item">
+                      <span class="scope-check">{@render checkGlyph()}</span>
+                      <span class="scope-name">{scope}</span>
+                    </span>
+                  {/each}
+                </div>
+                <span class="scopes-note"
+                  >{$_("admin.settings.oauthProviders.scopes.note")}</span
+                >
+              </div>
             </div>
           {/if}
         </div>
@@ -1792,6 +2697,16 @@ SPDX-License-Identifier: Apache-2.0
             {$_("common.cancel")}
           </button>
           <button
+            class="btn-draft"
+            type="button"
+            onclick={() => handleEditSubmit(true)}
+            disabled={isEditSaving || isEditLoading || isValidating}
+          >
+            {isSavingDraft
+              ? $_("admin.settings.oauthProviders.actions.saving")
+              : $_("admin.settings.oauthProviders.actions.saveDraft")}
+          </button>
+          <button
             class="btn-primary"
             type="submit"
             form="oauth-edit-form"
@@ -1799,7 +2714,7 @@ SPDX-License-Identifier: Apache-2.0
           >
             {isValidating
               ? $_("admin.settings.oauthProviders.actions.validating")
-              : isEditSaving
+              : isEditSaving && !isSavingDraft
                 ? $_("admin.settings.oauthProviders.actions.saving")
                 : editForm.is_enabled
                   ? $_("admin.settings.oauthProviders.actions.saveEnable")
@@ -1861,6 +2776,17 @@ SPDX-License-Identifier: Apache-2.0
     --oa-badge-fg: rgb(124, 58, 237);
     --oa-badge-bg: rgb(245, 243, 255);
     --oa-badge-ring: rgb(221, 214, 254);
+    /* Control Hub (doc 01): section tiles, the Browse button, and the amber
+       health strip. The Direct tile and button share the primary blue. */
+    --oa-primary: rgb(66, 122, 198);
+    --oa-primary-hover: rgb(53, 103, 176);
+    --oa-via-fg: rgb(30, 122, 77);
+    --oa-via-bg: rgb(230, 244, 237);
+    --oa-direct-fg: rgb(61, 102, 173);
+    --oa-direct-bg: rgb(232, 238, 250);
+    --oa-warn-fg: rgb(122, 83, 0);
+    --oa-warn-bg: rgb(253, 243, 220);
+    --oa-warn-ring: rgb(240, 213, 138);
   }
 
   @media (prefers-color-scheme: dark) {
@@ -1891,6 +2817,15 @@ SPDX-License-Identifier: Apache-2.0
       --oa-badge-fg: rgb(183, 160, 253);
       --oa-badge-bg: rgba(124, 58, 237, 0.2);
       --oa-badge-ring: rgba(139, 92, 246, 0.38);
+      --oa-primary: rgb(112, 155, 218);
+      --oa-primary-hover: rgb(132, 172, 228);
+      --oa-via-fg: rgb(72, 192, 136);
+      --oa-via-bg: rgba(30, 122, 77, 0.18);
+      --oa-direct-fg: rgb(122, 168, 237);
+      --oa-direct-bg: rgba(66, 122, 198, 0.18);
+      --oa-warn-fg: rgb(226, 183, 96);
+      --oa-warn-bg: rgba(122, 83, 0, 0.2);
+      --oa-warn-ring: rgba(240, 213, 138, 0.34);
     }
   }
 
@@ -2003,15 +2938,6 @@ SPDX-License-Identifier: Apache-2.0
       0 4px 6px rgba(0, 0, 0, 0.02);
   }
 
-  /* The editing header leads with the status dot and a larger name. */
-  .provider-card--editing .provider-title {
-    font-size: 18px;
-  }
-
-  .provider-card--editing .details {
-    gap: 2px;
-  }
-
   .top-info {
     display: flex;
     justify-content: space-between;
@@ -2113,19 +3039,11 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  .status-dot[data-on="true"] {
-    background: var(--oa-toggle-on);
-  }
-
   .status-word {
     font-weight: 600;
     font-size: 12px;
     line-height: 100%;
     color: var(--oa-chip-fg);
-  }
-
-  .status-word[data-on="true"] {
-    color: var(--oa-toggle-on);
   }
 
   /* "Managed by Grengin proxy" — a quiet tinted pill beside the status, shown
@@ -2295,7 +3213,6 @@ SPDX-License-Identifier: Apache-2.0
     background: #fff;
   }
 
-  .toggle[data-on="true"],
   .status-switch input:checked + .toggle {
     background: var(--oa-toggle-on);
     justify-content: flex-end;
@@ -2311,11 +3228,6 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 13px;
     line-height: 100%;
     color: var(--oa-toggle-off);
-  }
-
-  .status-label[data-on="true"],
-  .status-switch input:checked ~ .status-label {
-    color: var(--oa-toggle-on);
   }
 
   /* ---------------- ".domains-row" ---------------- */
@@ -2435,6 +3347,8 @@ SPDX-License-Identifier: Apache-2.0
     flex-direction: column;
     gap: 20px;
     align-self: stretch;
+    /* Keep the Cancel/Save row off the card's bottom edge. */
+    padding-bottom: 8px;
   }
 
   .domain-editor__input {
@@ -2988,7 +3902,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .btn-cancel,
   .btn-primary,
-  .btn-danger {
+  .btn-danger,
+  .btn-draft {
     height: 37px;
     border-radius: 10px;
     padding: 10px 16px;
@@ -2997,6 +3912,120 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 14px;
     line-height: 100%;
     transition: background-color 120ms ease;
+  }
+
+  /* doc 01 — "Save as draft" is a quieter sibling of the primary button. */
+  .btn-draft {
+    background: var(--oa-via-bg);
+    color: var(--oa-via-fg);
+    box-shadow: inset 0 0 0 1px var(--oa-icon-ring);
+  }
+
+  .btn-draft:hover:not(:disabled) {
+    background: var(--gx-org-track);
+  }
+
+  .btn-draft:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+  }
+
+  /* doc 01 — redirect-URL copy row (setup step 2). */
+  .copy-field {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .copy-field__url {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    height: 38px;
+    border-radius: 9px;
+    background: var(--oa-inert-bg);
+    box-shadow: inset 0 0 0 1px var(--oa-icon-ring);
+    font-family: var(--gx-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+    font-size: 13px;
+    color: var(--oa-name);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .copy-field__btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 13px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--oa-icon-ring);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--oa-link);
+  }
+
+  .copy-field__btn:hover {
+    background: var(--oa-inert-bg);
+  }
+
+  /* doc 01 — Advanced options panel rows. */
+  .adv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .adv-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .adv-row__text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .adv-row__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--oa-name);
+  }
+
+  .adv-row__desc {
+    font-size: 12.5px;
+    color: var(--oa-body);
+  }
+
+  .adv-field {
+    gap: 6px;
+  }
+
+  .adv-field .input-wrapper {
+    max-width: 220px;
+  }
+
+  .adv-scopes {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 2px;
+    border-top: 1px solid var(--oa-icon-ring);
+  }
+
+  .adv-scopes__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   .btn-cancel {
@@ -3048,5 +4077,931 @@ SPDX-License-Identifier: Apache-2.0
     .empty-card {
       padding: 40px 24px;
     }
+  }
+
+  /* ===== Control Hub redesign (doc 01): the Browse button, the Via Grengin /
+     Direct sections, the three-state status chip, and the health strip. ===== */
+
+  .browse-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: var(--oa-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .browse-btn:hover {
+    background: var(--oa-primary-hover);
+  }
+
+  .auth-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+  }
+
+  .auth-section__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .auth-section__title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--oa-name);
+  }
+
+  .auth-section__tile {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .auth-section__tile--via {
+    background: var(--oa-via-bg);
+    color: var(--oa-via-fg);
+  }
+
+  .auth-section__tile--direct {
+    background: var(--oa-direct-bg);
+    color: var(--oa-direct-fg);
+  }
+
+  .auth-section__meta {
+    font-size: 13px;
+    color: var(--oa-body);
+  }
+
+  .auth-section__desc {
+    margin: 12px 0 10px;
+    font-size: 14px;
+    color: var(--oa-body);
+  }
+
+  /* ===== Provider card (.pcard), transcribed from the prototype. ===== */
+  .pcard {
+    background: var(--gx-card, #fff);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 14px;
+    padding: 0 24px;
+  }
+
+  .pcard--dashed {
+    border-style: dashed;
+    background: var(--oa-inert-bg);
+  }
+
+  .pcard--attention {
+    border-color: var(--oa-err);
+  }
+
+  .pcard-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 0 16px;
+  }
+
+  .pcard--dashed .pcard-top {
+    padding-bottom: 20px;
+  }
+
+  .logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--gx-card, #fff);
+    border: 1px solid var(--oa-icon-ring);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* The brand mark fills the tile; drop its own tile chrome. */
+  .logo .logo-square {
+    width: 30px;
+    height: 30px;
+  }
+
+  .logo .logo-square--art {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .logo .logo-square--tile {
+    border-radius: 7px;
+  }
+
+  .logo .logo-square--initial {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: transparent;
+    font-size: 18px;
+  }
+
+  .pinfo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pname-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .pname {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--oa-name);
+  }
+
+  .pdesc {
+    margin: 3px 0 0;
+    font-size: 14px;
+    color: var(--oa-body);
+  }
+
+  /* Three-state status chip. */
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .status__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  .status--active {
+    color: var(--oa-via-fg);
+  }
+
+  .status--disabled {
+    color: var(--oa-body);
+  }
+
+  .status--disabled .status__dot {
+    background: var(--oa-muted);
+  }
+
+  .status--notset {
+    color: var(--oa-chip-fg);
+  }
+
+  .status--notset .status__dot {
+    background: transparent;
+    border: 1.6px solid var(--oa-chip-fg);
+  }
+
+  /* "Managed by Grengin" / "Your app" marker chips. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: var(--oa-direct-bg);
+    border: 1px solid var(--oa-icon-ring);
+    color: var(--oa-direct-fg);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .chip--app {
+    height: 22px;
+    border-radius: 5px;
+  }
+
+  /* Card actions: two icon squares + the enable switch. */
+  .pactions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+
+  .icon-sq {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    color: var(--oa-icon-fg);
+  }
+
+  .icon-sq:hover:not(:disabled) {
+    background: var(--gx-fill-soft, rgb(233, 238, 247));
+  }
+
+  .icon-sq--danger {
+    background: var(--oa-del-bg);
+    border-color: var(--oa-del-fg);
+    color: var(--oa-del-fg);
+  }
+
+  .btn-soft {
+    margin-left: auto;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 8px;
+    background: var(--oa-direct-bg);
+    color: var(--oa-direct-fg);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .btn-soft:hover:not(:disabled) {
+    filter: brightness(0.97);
+  }
+
+  .sw {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 104px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--oa-name);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .sw input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .sw__track {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--oa-toggle-off);
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+
+  .sw__track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 30, 63, 0.25);
+    transition: transform 0.15s;
+  }
+
+  .sw input:checked + .sw__track,
+  .sw--readonly[data-on="true"] .sw__track {
+    background: var(--oa-toggle-on);
+  }
+
+  .sw input:checked + .sw__track::after,
+  .sw--readonly[data-on="true"] .sw__track::after {
+    transform: translateX(18px);
+  }
+
+  .sw:has(input:disabled) {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  /* Allowed-domains row. */
+  .pdomains {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--oa-icon-ring);
+    padding: 16px 0;
+  }
+
+  .label-caps {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--oa-body);
+  }
+
+  .dchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 7px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--oa-name);
+  }
+
+  .dchip--all {
+    background: var(--oa-warn-bg);
+    border-color: var(--oa-warn-ring);
+    color: var(--oa-warn-fg);
+  }
+
+  .dchip--draft {
+    padding-inline-end: 6px;
+  }
+
+  .dchip__remove {
+    color: var(--oa-body);
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .link {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--oa-link);
+    background: none;
+  }
+
+  .link:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .warn-inline {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--oa-warn-fg);
+  }
+
+  /* Health strip (doc 01). */
+  .provider-card--attention {
+    border-color: var(--oa-err);
+  }
+
+  .attention-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 500;
+  }
+
+  .attention-strip--warning {
+    background: var(--oa-warn-bg);
+    border: 1px solid var(--oa-warn-ring);
+    color: var(--oa-warn-fg);
+  }
+
+  .attention-strip--error {
+    background: var(--oa-err-bg);
+    border: 1px solid var(--oa-del-fg);
+    color: var(--oa-del-fg);
+  }
+
+  .attention-strip :global(svg) {
+    flex-shrink: 0;
+  }
+
+  /* ===== Browse providers modal (doc 01), transcribed from the prototype. ===== */
+  .bp-overlay {
+    position: fixed;
+    inset: 0;
+    /* Above the fixed app sidebar (z-index 1000, 1001 on mobile) and the
+       #modal-portal layer, so the scrim covers the whole shell, not just the
+       content pane. */
+    z-index: 1100;
+    background: rgba(14, 24, 40, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 36px 20px;
+  }
+
+  .bp-modal {
+    position: relative;
+    width: 880px;
+    max-width: 100%;
+    background: var(--gx-card, #fff);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  }
+
+  .bp-modal__rule {
+    height: 4px;
+    background: linear-gradient(90deg, var(--oa-primary), var(--oa-via-fg));
+  }
+
+  .bp-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 26px 30px 22px;
+    border-bottom: 1px solid var(--oa-icon-ring);
+  }
+
+  .bp-head h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--oa-name);
+  }
+
+  .bp-head p {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: var(--oa-body);
+  }
+
+  .bp-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--oa-icon-ring);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gx-card, #fff);
+    color: var(--oa-icon-fg);
+    flex-shrink: 0;
+  }
+
+  .bp-close:hover {
+    background: var(--oa-inert-bg);
+  }
+
+  .bp-body {
+    padding: 22px 30px 28px;
+  }
+
+  .bp-tools {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .bp-search {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 45px;
+    padding: 0 15px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 10px;
+    color: var(--oa-icon-fg);
+  }
+
+  .bp-search:focus-within {
+    border-color: var(--oa-primary);
+  }
+
+  .bp-search input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 15px;
+    color: var(--oa-name);
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 10px;
+  }
+
+  .seg button {
+    height: 35px;
+    padding: 0 15px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--oa-body);
+  }
+
+  .seg button[aria-pressed="true"] {
+    background: var(--oa-direct-bg);
+    color: var(--oa-direct-fg);
+    font-weight: 600;
+  }
+
+  .bp-count {
+    font-size: 13px;
+    color: var(--oa-body);
+    margin: -8px 0 18px;
+  }
+
+  .bp-group {
+    margin-bottom: 22px;
+  }
+
+  .bp-group-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .bp-group-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--oa-name);
+  }
+
+  .bp-group-head p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--oa-body);
+  }
+
+  .bp-grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .bp-grid3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .bp-grid3--searching {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vg-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 78px;
+    padding: 12px 16px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 12px;
+  }
+
+  .vg-card .logo,
+  .d-card .logo {
+    width: 44px;
+    height: 44px;
+  }
+
+  .bp-card-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .vg-card .nm,
+  .d-card .nm {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--oa-name);
+  }
+
+  .vg-card .ds,
+  .d-card .ds {
+    font-size: 13px;
+    color: var(--oa-body);
+    margin: 2px 0 0;
+  }
+
+  .d-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    min-height: 142px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 12px;
+  }
+
+  .d-card__row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .d-card--added {
+    border-color: var(--oa-via-fg);
+  }
+
+  .d-card--soon {
+    background: var(--gx-card, #fff);
+    border-style: dashed;
+  }
+
+  .bp-grid3--searching .d-card {
+    flex-direction: row;
+    align-items: center;
+    min-height: 78px;
+  }
+
+  .bp-grid3--searching .d-card .ds {
+    display: none;
+  }
+
+  .bp-grid3--searching .d-card__row {
+    flex: 1;
+  }
+
+  .act {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    align-self: flex-start;
+  }
+
+  .act--add {
+    color: var(--oa-link);
+    background: none;
+  }
+
+  .act--add:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  .act--added {
+    color: var(--oa-via-fg);
+  }
+
+  .soon-chip {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    height: 23px;
+    padding: 0 10px;
+    border-radius: 5px;
+    background: var(--oa-inert-bg);
+    border: 1px solid var(--oa-icon-ring);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--oa-body);
+  }
+
+  .bp-empty {
+    font-size: 14px;
+    color: var(--oa-body);
+    padding: 8px 0 4px;
+  }
+
+  .bp-foot {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--oa-body);
+  }
+
+  @media (max-width: 720px) {
+    .bp-tools {
+      flex-wrap: wrap;
+    }
+
+    .bp-grid2,
+    .bp-grid3,
+    .bp-grid3--searching {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ===== Empty state (doc 01) ===== */
+  .auth-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 64px 24px 56px;
+    background: var(--gx-card, #fff);
+    border: 1px dashed var(--oa-icon-ring);
+    border-radius: 16px;
+  }
+
+  .auth-empty__tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    background: var(--oa-direct-bg);
+    color: var(--oa-primary);
+  }
+
+  .auth-empty h2 {
+    margin: 0 0 12px;
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--oa-name);
+  }
+
+  .auth-empty p {
+    margin: 0 0 20px;
+    max-width: 480px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--oa-body);
+  }
+
+  .auth-empty__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    background: var(--oa-primary);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .auth-empty__cta:hover {
+    background: var(--oa-primary-hover);
+  }
+
+  /* ===== Lockout / switch dialogs (doc 01 / doc 08) ===== */
+  .auth-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    /* Above the fixed app sidebar (z-index 1000, 1001 on mobile) and the Browse
+       scrim, so a lockout/switch dialog raised from the Browse modal stacks on
+       top of it. */
+    z-index: 1200;
+    background: rgba(14, 24, 40, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 80px 20px 40px;
+  }
+
+  .auth-dialog {
+    width: 520px;
+    max-width: 100%;
+    background: var(--gx-card, #fff);
+    border: 1px solid var(--oa-icon-ring);
+    border-radius: 18px;
+    padding: 26px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  }
+
+  .auth-dialog__tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+  }
+
+  .auth-dialog__tile--red {
+    background: var(--oa-err-bg);
+    color: var(--oa-del-fg);
+  }
+
+  .auth-dialog__tile--amber {
+    background: var(--oa-warn-bg);
+    color: var(--oa-warn-fg);
+  }
+
+  .auth-dialog h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--oa-name);
+  }
+
+  .auth-dialog > p {
+    margin: 0 0 18px;
+    font-size: 15px;
+    line-height: 21px;
+    color: var(--oa-body);
+  }
+
+  .auth-dialog__box {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 16px 13px;
+    border-radius: 10px;
+    font-size: 14.5px;
+    line-height: 21px;
+    margin-bottom: 22px;
+  }
+
+  .auth-dialog__box :global(svg) {
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+
+  .auth-dialog__box--info {
+    background: var(--oa-inert-bg);
+    color: var(--oa-name);
+  }
+
+  .auth-dialog__box--danger {
+    background: var(--oa-err-bg);
+    border: 1px solid var(--oa-del-fg);
+    color: var(--oa-del-fg);
+  }
+
+  .auth-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .auth-dialog__ghost,
+  .auth-dialog__solid {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .auth-dialog__ghost {
+    background: var(--gx-card, #fff);
+    box-shadow: inset 0 0 0 1px var(--oa-icon-ring);
+    color: var(--oa-name);
+  }
+
+  .auth-dialog__ghost:hover {
+    background: var(--oa-inert-bg);
+  }
+
+  .auth-dialog__solid {
+    background: var(--oa-primary);
+    color: #fff;
+  }
+
+  .auth-dialog__solid:hover {
+    background: var(--oa-primary-hover);
   }
 </style>

@@ -126,6 +126,7 @@
       "connectorReconnecting": "再接続中…",
       "manageConnectors": "+ コネクタを管理",
       "manageSkills": "+ スキルを管理",
+      "manageSkillsConnectors": "+ スキルとコネクタを管理",
       "imageGenTitle": "画像生成",
       "imageGenSubtitle": "画像の生成や編集に使うモデルを選択してください",
       "imageModeBanner": "画像モードが有効",

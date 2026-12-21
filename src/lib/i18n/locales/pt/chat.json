@@ -126,6 +126,7 @@
       "connectorReconnecting": "Reconectando…",
       "manageConnectors": "+ Gerenciar conectores",
       "manageSkills": "+ Gerenciar habilidades",
+      "manageSkillsConnectors": "+ Gerenciar habilidades e conectores",
       "imageGenTitle": "Geração de imagens",
       "imageGenSubtitle": "Escolha um modelo para gerar ou editar imagens",
       "imageModeBanner": "Modo de imagem ativo",
