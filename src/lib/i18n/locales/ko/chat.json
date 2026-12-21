@@ -150,7 +150,15 @@
       "connectorReconnect": "다시 연결",
       "connectorReconnected": "연결되었습니다",
       "connectorReconnectNoUrl": "인증 URL을 가져오지 못했습니다",
-      "connectorReconnectFailed": "{name}에 다시 연결하지 못했습니다"
+      "connectorReconnectFailed": "{name}에 다시 연결하지 못했습니다",
+      "connectorNeedsReconnect": "다시 연결 필요",
+      "connectorReconnectConflict": "잠시 후 다시 시도하거나 설정에서 다시 연결하세요.",
+      "connectorPreferenceFailed": "해당 커넥터를 업데이트하지 못했습니다. 다시 시도하세요.",
+      "connectorKeyTitle": "{name} 다시 연결",
+      "connectorKeyDescription": "이 커넥터를 다시 연결하려면 새 API 키를 입력하세요.",
+      "connectorKeyPlaceholder": "API 키",
+      "connectorKeySave": "저장",
+      "connectorKeySaving": "저장 중…"
     },
     "message": {
       "copy": "복사",
@@ -224,7 +232,10 @@
       "retry": "다시 시도",
       "notNow": "지금은 안 함",
       "requestedPermissions": "요청된 권한:",
-      "manageInSettings": "연결된 계정은 설정에서 관리할 수 있습니다."
+      "manageInSettings": "연결된 계정은 설정에서 관리할 수 있습니다.",
+      "reconnectTitle": "계속하려면 {name}을(를) 다시 연결하세요",
+      "reconnectDescription": "{name} 로그인이 작동을 멈췄습니다. 계속 사용하려면 다시 연결하세요.",
+      "reconnectAccount": "{name} 다시 연결"
     },
     "skills": {
       "label": "스킬",

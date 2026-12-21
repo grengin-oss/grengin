@@ -35,6 +35,60 @@ export interface McpServerListResponse {
   servers: McpServer[];
 }
 
+// GET /mcp-servers?chat_tools=true
+// The backend pre-filters this feed to the user's working connectors plus the
+// ones that stopped working without the user disconnecting them, and stamps the
+// per-user chat switch (`enabled_in_chat`) and `connection_state` on each. The
+// composer shows every entry as-is — no client-side filtering.
+export type ChatConnectionState = 'connected' | 'needs_reconnect';
+
+export interface ChatToolEntry {
+  id: string;
+  name: string;
+  icon: string | null;
+  description: string | null;
+  connection_state: ChatConnectionState;
+  /** The user's on/off switch; true unless they turned it off. */
+  enabled_in_chat: boolean;
+  /** true only for 'connected'; prefer connection_state. */
+  connected: boolean;
+  tools: McpServerTool[];
+  transport_type: string;
+  integration: McpServerIntegration;
+}
+
+export interface ChatToolsResponse {
+  servers: ChatToolEntry[];
+}
+
+// PUT /mcp-servers/{server_id}/chat-preference
+export interface ChatPreferenceResponse {
+  server_id: string;
+  enabled_in_chat: boolean;
+}
+
+// The connector shape the composer (MessageInput) renders. The chat Tools popup
+// feeds it full ChatToolEntry rows (with connection_state / enabled_in_chat);
+// the project workspace composer feeds it the older unfiltered /mcp-servers
+// rows, where those fields are absent and the composer falls back to `connected`
+// / `status` and the local selection. Keeping the chat-tools fields optional
+// lets one component serve both without widening either feed's own type.
+export interface ComposerConnector {
+  id: string;
+  name: string;
+  icon?: string | null;
+  description?: string | null;
+  tools?: { name: string; description?: string | null }[];
+  transport_type?: string;
+  integration?: McpServerIntegration;
+  /** Legacy /mcp-servers fields (project composer). */
+  connected?: boolean;
+  status?: string;
+  /** chat_tools=true feed fields (main chat composer). */
+  connection_state?: ChatConnectionState;
+  enabled_in_chat?: boolean;
+}
+
 // GET /mcp/connections
 export interface McpConnection {
   account_email: string | null;

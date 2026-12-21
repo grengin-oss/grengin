@@ -32,10 +32,11 @@ SPDX-License-Identifier: Apache-2.0
   import { uploadDocument, type UploadedFile } from "../../../api/chatApi";
   import { ApiError } from "../../../api/client.js";
   import { loadDraft, saveDraft, clearDraft } from "../../../utils/drafts";
-  import type { MCPServer } from "../../../admin/types.js";
+  import type { ComposerConnector } from "../../../types/integrations.js";
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
-  import { startMcpAuthorization } from "../../../api/mcpAuthorize.js";
+  import { startMcpAuthorization, ConnectedElsewhere } from "../../../api/mcpAuthorize.js";
+  import { saveMcpCredentials } from "../../../api/integrations.js";
   import { toast } from "../../../components/Toaster.svelte";
   import { permissionsStore } from "../../auth/index.js";
   import { onboarding } from "../../onboarding/onboardingState.svelte.js";
@@ -75,12 +76,17 @@ SPDX-License-Identifier: Apache-2.0
     /** True once the registry has loaded and a valid model is confirmed; gates send. */
     modelReady?: boolean;
     modelsError?: string | null;
-    /** Connectors from GET /mcp-servers. `connected` is the per-user OAuth state. */
-    mcpServers?: (MCPServer & { connected?: boolean })[];
+    /** The composer's Tools feed. The main chat passes the backend-filtered
+        GET /mcp-servers?chat_tools=true rows (with `enabled_in_chat` and
+        `connection_state`); the project workspace passes the older unfiltered
+        /mcp-servers rows. */
+    mcpServers?: ComposerConnector[];
     selectedMcpServers?: string[];
     loadingMcpServers?: boolean;
     mcpServersError?: string | null;
     onMcpToggle?: (serverId: string) => void;
+    /** Reload the Tools feed after a reconnect or key save changes a connector. */
+    onReloadConnectors?: () => void;
     webSearchEnabled?: boolean;
     onWebSearchToggle?: () => void;
     conversationId?: string | null;
@@ -114,6 +120,7 @@ SPDX-License-Identifier: Apache-2.0
     loadingMcpServers = false,
     mcpServersError = null,
     onMcpToggle,
+    onReloadConnectors,
     webSearchEnabled = false,
     onWebSearchToggle,
     conversationId = null,
@@ -503,12 +510,27 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ---- connectors ----
-  /** Per-user connection state from GET /mcp-servers (falls back to status). */
-  function isConnectorConnected(
-    server: MCPServer & { connected?: boolean },
-  ): boolean {
+  /** The connector's per-user connection currently works. Uses the chat_tools
+      `connection_state` when present, else the legacy `connected`/`status`. */
+  function isConnectorConnected(server: ComposerConnector): boolean {
+    if (server.connection_state !== undefined)
+      return server.connection_state === "connected";
     if (typeof server.connected === "boolean") return server.connected;
     return server.status === "connected";
+  }
+
+  /** The connector's sign-in or key stopped working; the user must reconnect. In
+      the chat_tools feed this is an explicit state; in the legacy feed it's any
+      connector that isn't connected. */
+  function needsReconnect(server: ComposerConnector): boolean {
+    if (server.connection_state !== undefined)
+      return server.connection_state === "needs_reconnect";
+    return !isConnectorConnected(server);
+  }
+
+  /** Whether this row comes from the chat_tools feed (has a chat on/off switch). */
+  function hasChatSwitch(server: ComposerConnector): boolean {
+    return server.connection_state !== undefined;
   }
 
   /** Which connector is mid-OAuth, so its Reconnect button shows a pending state. */
@@ -524,17 +546,25 @@ SPDX-License-Identifier: Apache-2.0
     return () => window.removeEventListener("pageshow", onPageShow);
   });
 
+  // An API-key connector whose key expired, awaiting a new key in the inline
+  // modal. OAuth connectors never set this (they reconnect via the broker).
+  let keyEntryServer = $state<ComposerConnector | null>(null);
+  let keyEntryValue = $state("");
+  let keyEntrySaving = $state(false);
+
   /**
-   * Resume the OAuth handshake for a disconnected connector, from the composer's
-   * Tools menu. Mirrors UserIntegrations' `handleConnect(..., reconnect)`: on
-   * success the page reloads back here; otherwise we redirect to the broker.
+   * Reconnect a connector whose sign-in or key stopped working, from the
+   * composer's Tools menu. OAuth connectors resume the existing installation via
+   * the broker (full-page redirect, as Settings does); API-key connectors — for
+   * which the authorize call 404s — collect a new key inline and POST it.
    */
-  async function handleReconnect(server: MCPServer & { connected?: boolean }) {
+  async function handleReconnect(server: ComposerConnector) {
     if (reconnectingId) return;
     reconnectingId = server.id;
     try {
       const authorization = await startMcpAuthorization(server.id, {
         reconnect: true,
+        connectorKey: server.integration?.plugin_id,
       });
       if (authorization?.connected) {
         toast.success(
@@ -543,6 +573,7 @@ SPDX-License-Identifier: Apache-2.0
           }),
         );
         reconnectingId = null;
+        onReloadConnectors?.();
       } else if (authorization) {
         sessionStorage.setItem("mcp_oauth_origin", "user");
         sessionStorage.setItem(
@@ -555,19 +586,80 @@ SPDX-License-Identifier: Apache-2.0
         reconnectingId = null;
       }
     } catch (error) {
-      const message =
+      reconnectingId = null;
+      // Already connected through another installation of the same connector.
+      if (error instanceof ConnectedElsewhere) {
+        toast.error(error.message);
+        return;
+      }
+      if (error instanceof ApiError) {
+        // 404 — not an OAuth connector. Collect a new API key inline instead.
+        if (error.status === 404) {
+          openKeyEntry(server);
+          return;
+        }
+        // 409 — the old connection's revocation is still finishing, or the
+        // connector was updated since the user connected. It stays listed as
+        // needs_reconnect; the user can retry shortly.
+        if (error.status === 409) {
+          toast.error($_("chat.messageInput.connectorReconnectConflict"));
+          return;
+        }
+        toast.error(
+          error.description ||
+            $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+        );
+        return;
+      }
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+      );
+    }
+  }
+
+  function openKeyEntry(server: ComposerConnector) {
+    keyEntryServer = server;
+    keyEntryValue = "";
+  }
+
+  function closeKeyEntry() {
+    keyEntryServer = null;
+    keyEntryValue = "";
+    keyEntrySaving = false;
+  }
+
+  async function submitKeyEntry() {
+    const server = keyEntryServer;
+    const key = keyEntryValue.trim();
+    if (!server || !key || keyEntrySaving) return;
+    keyEntrySaving = true;
+    try {
+      await saveMcpCredentials(server.id, key);
+      toast.success(
+        $_("chat.messageInput.connectorReconnected", {
+          values: { name: server.name },
+        }),
+      );
+      closeKeyEntry();
+      onReloadConnectors?.();
+    } catch (error) {
+      keyEntrySaving = false;
+      toast.error(
         error instanceof ApiError
           ? error.description ||
             $_("chat.messageInput.connectorReconnectFailed", {
               values: { name: server.name },
             })
-          : error instanceof Error
-            ? error.message
-            : $_("chat.messageInput.connectorReconnectFailed", {
-                values: { name: server.name },
-              });
-      toast.error(message);
-      reconnectingId = null;
+          : $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+      );
     }
   }
 
@@ -2583,8 +2675,12 @@ SPDX-License-Identifier: Apache-2.0
                   </span>
                 {:else}
                   {#each mcpServers as server (server.id)}
-                    {@const on = selectedMcpServers.includes(server.id)}
+                    {@const chatSwitch = hasChatSwitch(server)}
+                    {@const on = chatSwitch
+                      ? !!server.enabled_in_chat
+                      : selectedMcpServers.includes(server.id)}
                     {@const connected = isConnectorConnected(server)}
+                    {@const needs = needsReconnect(server)}
                     <div class="connector-row">
                       <span class="connector-tile">
                         {#if server.icon}
@@ -2617,7 +2713,7 @@ SPDX-License-Identifier: Apache-2.0
                         <span class="connector-name" title={server.name}
                           >{server.name}</span
                         >
-                        {#if !connected}
+                        {#if needs}
                           <span class="connector-status connector-status--off">
                             <span
                               class="connector-dot"
@@ -2625,23 +2721,13 @@ SPDX-License-Identifier: Apache-2.0
                             ></span>
                             {reconnectingId === server.id
                               ? $_("chat.messageInput.connectorReconnecting")
-                              : $_("chat.messageInput.connectorDisconnected")}
+                              : chatSwitch
+                                ? $_("chat.messageInput.connectorNeedsReconnect")
+                                : $_("chat.messageInput.connectorDisconnected")}
                           </span>
                         {/if}
                       </span>
-                      {#if connected}
-                        <button
-                          type="button"
-                          class="toggle"
-                          class:toggle--on={on}
-                          aria-pressed={on}
-                          aria-label={server.name}
-                          onclick={(e) => {
-                            e.stopPropagation();
-                            onMcpToggle?.(server.id);
-                          }}
-                        ></button>
-                      {:else}
+                      {#if needs}
                         <button
                           type="button"
                           class="connector-reconnect"
@@ -2659,6 +2745,23 @@ SPDX-License-Identifier: Apache-2.0
                           {/if}
                           {$_("chat.messageInput.connectorReconnect")}
                         </button>
+                      {/if}
+                      <!-- The switch shows the user's chat preference. In the
+                           chat_tools feed it stays visible for needs-reconnect
+                           connectors too; in the legacy project feed it shows
+                           only for connected connectors (reconnect replaces it). -->
+                      {#if chatSwitch || connected}
+                        <button
+                          type="button"
+                          class="toggle"
+                          class:toggle--on={on}
+                          aria-pressed={on}
+                          aria-label={server.name}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onMcpToggle?.(server.id);
+                          }}
+                        ></button>
                       {/if}
                     </div>
                   {/each}
@@ -2958,6 +3061,70 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   </div>
 </div>
+
+<!-- API-key reconnect: collect a new key for a connector whose key expired. -->
+{#if keyEntryServer}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div
+    class="key-entry-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-label={$_("chat.messageInput.connectorKeyTitle", {
+      values: { name: keyEntryServer.name },
+    })}
+    onclick={closeKeyEntry}
+    onkeydown={(e) => e.key === "Escape" && closeKeyEntry()}
+    tabindex="-1"
+  >
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="key-entry-dialog"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <h2 class="key-entry-title">
+        {$_("chat.messageInput.connectorKeyTitle", {
+          values: { name: keyEntryServer.name },
+        })}
+      </h2>
+      <p class="key-entry-desc">
+        {$_("chat.messageInput.connectorKeyDescription")}
+      </p>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        class="key-entry-input"
+        type="password"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        autofocus
+        placeholder={$_("chat.messageInput.connectorKeyPlaceholder")}
+        bind:value={keyEntryValue}
+        onkeydown={(e) => e.key === "Enter" && submitKeyEntry()}
+      />
+      <div class="key-entry-actions">
+        <button
+          type="button"
+          class="key-entry-cancel"
+          onclick={closeKeyEntry}
+          disabled={keyEntrySaving}
+        >
+          {$_("common.cancel")}
+        </button>
+        <button
+          type="button"
+          class="key-entry-save"
+          onclick={submitKeyEntry}
+          disabled={keyEntrySaving || keyEntryValue.trim().length === 0}
+        >
+          {keyEntrySaving
+            ? $_("chat.messageInput.connectorKeySaving")
+            : $_("chat.messageInput.connectorKeySave")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <!-- File Preview Modal -->
 {#if showFilePreview && currentPreviewFile}
@@ -5030,6 +5197,102 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     justify-content: center;
     z-index: 1000;
+  }
+
+  .key-entry-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1100;
+  }
+
+  .key-entry-dialog {
+    background: var(--bg-primary, var(--surface-elevated));
+    border: 1px solid var(--glass-stroke-dark, var(--glass-stroke-light));
+    border-radius: var(--radius-lg, 0.75rem);
+    box-shadow: var(--glass-shadow-emphasis);
+    width: min(90vw, 26rem);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .key-entry-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .key-entry-desc {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .key-entry-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--glass-stroke-light);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle, transparent);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+  }
+
+  .key-entry-input:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+
+  .key-entry-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .key-entry-cancel,
+  .key-entry-save {
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .key-entry-cancel {
+    background: transparent;
+    border-color: var(--glass-stroke-light);
+    color: var(--text-secondary);
+  }
+
+  .key-entry-cancel:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+
+  .key-entry-save {
+    background: var(--brand);
+    color: white;
+  }
+
+  .key-entry-save:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+
+  .key-entry-cancel:disabled,
+  .key-entry-save:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .preview-modal {

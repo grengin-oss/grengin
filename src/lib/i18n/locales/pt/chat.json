@@ -150,7 +150,15 @@
       "connectorReconnect": "Reconectar",
       "connectorReconnected": "Conectado com sucesso",
       "connectorReconnectNoUrl": "Falha ao obter a URL de autorização",
-      "connectorReconnectFailed": "Falha ao reconectar {name}"
+      "connectorReconnectFailed": "Falha ao reconectar {name}",
+      "connectorNeedsReconnect": "Precisa de reconexão",
+      "connectorReconnectConflict": "Tente novamente daqui a pouco ou reconecte em Definições.",
+      "connectorPreferenceFailed": "Não foi possível atualizar esse conector. Tente novamente.",
+      "connectorKeyTitle": "Reconectar {name}",
+      "connectorKeyDescription": "Introduza uma nova chave de API para reconectar este conector.",
+      "connectorKeyPlaceholder": "Chave de API",
+      "connectorKeySave": "Guardar",
+      "connectorKeySaving": "A guardar…"
     },
     "message": {
       "copy": "Copiar",
@@ -224,7 +232,10 @@
       "retry": "Tentar novamente",
       "notNow": "Agora não",
       "requestedPermissions": "Permissões solicitadas:",
-      "manageInSettings": "Pode gerir contas ligadas em Definições."
+      "manageInSettings": "Pode gerir contas ligadas em Definições.",
+      "reconnectTitle": "Reconecte {name} para continuar",
+      "reconnectDescription": "O seu início de sessão do {name} deixou de funcionar. Reconecte para continuar a usá-lo.",
+      "reconnectAccount": "Reconectar {name}"
     },
     "skills": {
       "label": "Habilidades",

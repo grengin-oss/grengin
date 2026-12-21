@@ -33,8 +33,13 @@ SPDX-License-Identifier: Apache-2.0
     onStatusChange(authRequest.server_id, 'connecting');
 
     try {
-      // Always ask again: the streamed URL carries no broker transaction, which the callback page requires.
-      const authorization = await startMcpAuthorization(authRequest.server_id);
+      // Always ask again: the streamed URL carries no broker transaction, which
+      // the callback page requires. For a reconnect (the user's sign-in stopped
+      // working) resume the existing installation rather than a fresh connect.
+      const authorization = await startMcpAuthorization(
+        authRequest.server_id,
+        authRequest.reconnect ? { reconnect: true } : {},
+      );
       if (authorization?.connected) {
         onConnected(authRequest.server_id);
         return;
@@ -166,7 +171,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   </div>
 {:else}
-  <div class="mcp-auth-prompt" role="region" aria-label={$_('chat.mcpAuth.connectTo', { values: { name: authRequest.server_name } })}>
+  <div class="mcp-auth-prompt" role="region" aria-label={authRequest.reconnect ? $_('chat.mcpAuth.reconnectTitle', { values: { name: authRequest.server_name } }) : $_('chat.mcpAuth.connectTo', { values: { name: authRequest.server_name } })}>
     <div class="mcp-auth-header">
       <div class="mcp-auth-icon">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -175,12 +180,16 @@ SPDX-License-Identifier: Apache-2.0
         </svg>
       </div>
       <span class="mcp-auth-title">
-        {$_('chat.mcpAuth.connectTo', { values: { name: authRequest.server_name } })}
+        {authRequest.reconnect
+          ? $_('chat.mcpAuth.reconnectTitle', { values: { name: authRequest.server_name } })
+          : $_('chat.mcpAuth.connectTo', { values: { name: authRequest.server_name } })}
       </span>
     </div>
     <div class="mcp-auth-body">
       <p class="mcp-auth-description">
-        {$_('chat.mcpAuth.description', { values: { tool: authRequest.tool_name, name: authRequest.server_name } })}
+        {authRequest.reconnect
+          ? $_('chat.mcpAuth.reconnectDescription', { values: { name: authRequest.server_name } })
+          : $_('chat.mcpAuth.description', { values: { tool: authRequest.tool_name, name: authRequest.server_name } })}
       </p>
       {#if authRequest.scopes && authRequest.scopes.length > 0}
         <div class="mcp-auth-scopes">
@@ -196,7 +205,7 @@ SPDX-License-Identifier: Apache-2.0
         class="mcp-auth-connect-btn"
         onclick={handleConnect}
         disabled={authRequest.status === 'connecting'}
-        aria-label={$_('chat.mcpAuth.connectAccount', { values: { name: authRequest.server_name } })}
+        aria-label={authRequest.reconnect ? $_('chat.mcpAuth.reconnectAccount', { values: { name: authRequest.server_name } }) : $_('chat.mcpAuth.connectAccount', { values: { name: authRequest.server_name } })}
       >
         {#if authRequest.status === 'connecting'}
           <span class="mcp-auth-spinner"></span>
@@ -206,7 +215,7 @@ SPDX-License-Identifier: Apache-2.0
             <path d="M13.828 10.172a4 4 0 0 0-5.656 0l-4 4a4 4 0 1 0 5.656 5.656l1.102-1.101"/>
             <path d="M10.172 13.828a4 4 0 0 0 5.656 0l4-4a4 4 0 0 0-5.656-5.656l-1.1 1.1"/>
           </svg>
-          <span>{$_('chat.mcpAuth.connectAccount', { values: { name: authRequest.server_name } })}</span>
+          <span>{authRequest.reconnect ? $_('chat.mcpAuth.reconnectAccount', { values: { name: authRequest.server_name } }) : $_('chat.mcpAuth.connectAccount', { values: { name: authRequest.server_name } })}</span>
         {/if}
       </button>
       <div class="mcp-auth-actions">

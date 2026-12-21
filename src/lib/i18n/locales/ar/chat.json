@@ -150,7 +150,15 @@
       "connectorReconnect": "إعادة الاتصال",
       "connectorReconnected": "تم الاتصال بنجاح",
       "connectorReconnectNoUrl": "فشل في الحصول على رابط التفويض",
-      "connectorReconnectFailed": "فشل في إعادة الاتصال بـ {name}"
+      "connectorReconnectFailed": "فشل في إعادة الاتصال بـ {name}",
+      "connectorNeedsReconnect": "بحاجة إلى إعادة الاتصال",
+      "connectorReconnectConflict": "حاول مرة أخرى بعد قليل، أو أعد الاتصال من الإعدادات.",
+      "connectorPreferenceFailed": "تعذّر تحديث هذا الموصّل. يرجى المحاولة مرة أخرى.",
+      "connectorKeyTitle": "إعادة الاتصال بـ {name}",
+      "connectorKeyDescription": "أدخل مفتاح API جديدًا لإعادة الاتصال بهذا الموصّل.",
+      "connectorKeyPlaceholder": "مفتاح API",
+      "connectorKeySave": "حفظ",
+      "connectorKeySaving": "جارٍ الحفظ…"
     },
     "message": {
       "copy": "نسخ",
@@ -224,7 +232,10 @@
       "retry": "حاول مرة أخرى",
       "notNow": "ليس الآن",
       "requestedPermissions": "الصلاحيات المطلوبة:",
-      "manageInSettings": "يمكنك إدارة الحسابات المتصلة في الإعدادات."
+      "manageInSettings": "يمكنك إدارة الحسابات المتصلة في الإعدادات.",
+      "reconnectTitle": "أعد الاتصال بـ {name} للمتابعة",
+      "reconnectDescription": "توقّف تسجيل الدخول إلى {name} عن العمل. أعد الاتصال لمواصلة استخدامه.",
+      "reconnectAccount": "إعادة الاتصال بـ {name}"
     },
     "skills": {
       "label": "المهارات",

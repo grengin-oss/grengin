@@ -968,8 +968,16 @@ SPDX-License-Identifier: Apache-2.0
 
     let validationToken: string | undefined;
 
-    // A draft is saved as typed — no provider round-trip — so skip validation.
-    if (credentialsChanged && !asDraft) {
+    /* Validation (doc 01): a draft is saved as typed, with no provider
+       round-trip, so it's skipped. Otherwise a direct provider is validated
+       whenever it's about to be enabled — the enabling PUT needs a fresh
+       validation token even when the admin didn't re-enter credentials this
+       time (e.g. enabling a draft that was already configured) — and also
+       whenever its credentials changed, so a disabled save with new secrets is
+       still checked before it's stored. */
+    const needsValidation =
+      !asDraft && (editForm.is_enabled || credentialsChanged);
+    if (needsValidation) {
       isValidating = true;
       try {
         const validatePayload: ValidateSSOProviderPayload = {

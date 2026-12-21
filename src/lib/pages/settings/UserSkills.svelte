@@ -429,6 +429,7 @@ SPDX-License-Identifier: Apache-2.0
 <SkillEditor
   open={editorOpen}
   scope="user"
+  variant="skills"
   skill={editingSkill}
   onclose={() => (editorOpen = false)}
   onsaved={handleSaved}
@@ -437,6 +438,7 @@ SPDX-License-Identifier: Apache-2.0
 <SkillImportModal
   open={importOpen}
   scope="user"
+  variant="skills"
   existingSkills={mySkills}
   onclose={() => (importOpen = false)}
   onimported={handleImported}

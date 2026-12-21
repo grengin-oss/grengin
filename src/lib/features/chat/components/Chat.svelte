@@ -31,7 +31,8 @@ SPDX-License-Identifier: Apache-2.0
     switchBranch,
     cancelMessageStream,
     getConversation,
-    getChatMcpServers,
+    getChatToolsServers,
+    setChatToolPreference,
     reconnectReplyStream,
     ReplayUnavailableError,
     type UploadedFile,
@@ -65,6 +66,7 @@ SPDX-License-Identifier: Apache-2.0
     makeDraftKey,
   } from "../chatStreams.svelte";
   import type { MCPServer } from "../../../admin/types.js";
+  import type { ChatToolEntry } from "../../../types/integrations.js";
   import { getMcpServers } from "../../../api/admin/mcpServers.js";
   import { setPageTitle } from "../../../utils/pageTitle";
   import {
@@ -469,58 +471,28 @@ SPDX-License-Identifier: Apache-2.0
       if (model && selectedModel) toast($_("chat.messageInput.retiredModel", { values: { old: model, model: selectedModel } }));
     }
   }
-  let mcpServers = $state<MCPServer[]>([]);
-  // The Tools dropdown selection is remembered per user in this browser, so it
-  // survives a reload. The backend does not store it on the conversation.
-  function mcpSelectionKey(): string {
+  let mcpServers = $state<ChatToolEntry[]>([]);
+
+  // Legacy per-browser Tools selection. The backend now stores the on/off choice
+  // per user (PUT /mcp-servers/{id}/chat-preference), so these keys are migrated
+  // once on first load (see migrateLegacyMcpDismissals) and then removed.
+  function legacyMcpSelectionKey(): string {
     return `grengin_selected_mcp_servers:${getUser()?.id ?? "anon"}`;
   }
-  function readSavedMcpSelection(): string[] {
-    try {
-      const saved = JSON.parse(localStorage.getItem(mcpSelectionKey()) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
-    } catch {
-      return [];
-    }
-  }
-  function saveMcpSelection(ids: string[]): void {
-    try {
-      localStorage.setItem(mcpSelectionKey(), JSON.stringify(ids));
-    } catch {
-      /* storage unavailable — selection just won't survive a reload */
-    }
-  }
-
-  // Connected connectors are enabled by default (connecting one should make it
-  // usable in chat without a second step). We remember the ones the user has
-  // explicitly turned off so that default never re-enables them on reload.
-  function mcpDismissedKey(): string {
+  function legacyMcpDismissedKey(): string {
     return `grengin_dismissed_mcp_servers:${getUser()?.id ?? "anon"}`;
   }
-  function readDismissedMcpSelection(): string[] {
-    try {
-      const saved = JSON.parse(localStorage.getItem(mcpDismissedKey()) ?? "[]");
-      return Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : [];
-    } catch {
-      return [];
-    }
-  }
-  function saveDismissedMcpSelection(ids: string[]): void {
-    try {
-      localStorage.setItem(mcpDismissedKey(), JSON.stringify(ids));
-    } catch {
-      /* storage unavailable — dismissals just won't survive a reload */
-    }
+
+  /** A connector whose per-user connection currently works. */
+  function isServerConnected(server: ChatToolEntry): boolean {
+    return server.connection_state === "connected";
   }
 
-  /** A connector the signed-in user has connected (per the /mcp-servers feed). */
-  function isServerConnected(server: MCPServer & { connected?: boolean }): boolean {
-    if (typeof server.connected === "boolean") return server.connected;
-    return server.status === "connected";
-  }
-
-  let selectedMcpServers = $state<string[]>(readSavedMcpSelection());
-  let dismissedMcpServers = $state<string[]>(readDismissedMcpSelection());
+  // The ids sent in `selected_mcp_servers` with each message: the user's own
+  // switched-on, working connectors (from the backend-stamped feed) plus any
+  // project connectors merged in. Never includes needs-reconnect connectors —
+  // they would only end the reply with a reconnect prompt.
+  let selectedMcpServers = $state<string[]>([]);
   let loadingMcpServers = $state(false);
   let mcpServersError = $state<string | null>(null);
   // Project to link once a new conversation is created (chat started from a project workspace).
@@ -831,33 +803,67 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  // One-time migration of the old per-browser "dismissed" (switched-off) choices
+  // to the server. For each still-listed connector the user had turned off,
+  // persist enabled_in_chat:false once; then delete both legacy keys so this
+  // never runs again. Best-effort — failures are ignored (the only cost is a
+  // connector starting switched on once). Returns the ids being turned off so
+  // the just-loaded list can reflect them immediately.
+  async function migrateLegacyMcpDismissals(available: Set<string>): Promise<Set<string>> {
+    const turnedOff = new Set<string>();
+    let hadLegacyKeys = false;
+    try {
+      hadLegacyKeys =
+        localStorage.getItem(legacyMcpSelectionKey()) !== null ||
+        localStorage.getItem(legacyMcpDismissedKey()) !== null;
+      const raw = JSON.parse(localStorage.getItem(legacyMcpDismissedKey()) ?? "[]");
+      const dismissed: string[] = Array.isArray(raw)
+        ? raw.filter((id) => typeof id === "string" && available.has(id))
+        : [];
+      await Promise.all(
+        dismissed.map((id) =>
+          setChatToolPreference(id, false)
+            .then(() => turnedOff.add(id))
+            .catch(() => {
+              /* a connector just starts switched on — acceptable */
+            }),
+        ),
+      );
+    } catch {
+      /* storage/parse unavailable — nothing to migrate */
+    }
+    if (hadLegacyKeys) {
+      try {
+        localStorage.removeItem(legacyMcpSelectionKey());
+        localStorage.removeItem(legacyMcpDismissedKey());
+      } catch {
+        /* ignore */
+      }
+    }
+    return turnedOff;
+  }
+
   async function loadMcpServers() {
     loadingMcpServers = true;
     mcpServersError = null;
     try {
-      const response = await getChatMcpServers();
-      mcpServers = response.servers;
-      // Drop remembered servers that were removed or are no longer accessible.
+      const response = await getChatToolsServers();
       const available = new Set(response.servers.map((s) => s.id));
-      const kept = selectedMcpServers.filter((id) => available.has(id));
-      // Likewise prune dismissals for connectors that are gone.
-      const prunedDismissed = dismissedMcpServers.filter((id) => available.has(id));
-      if (prunedDismissed.length !== dismissedMcpServers.length) {
-        dismissedMcpServers = prunedDismissed;
-        saveDismissedMcpSelection(prunedDismissed);
-      }
-      // Connected connectors default to ON, except ones the user turned off.
-      const autoEnabled = response.servers
-        .filter((s) => isServerConnected(s) && !prunedDismissed.includes(s.id))
+      // Migrate any legacy switched-off choices to the server before deriving
+      // the on/off state, so a migrated connector reads as off on this load too.
+      const migratedOff = await migrateLegacyMcpDismissals(available);
+      mcpServers = response.servers.map((s) =>
+        migratedOff.has(s.id) ? { ...s, enabled_in_chat: false } : s,
+      );
+      // The sent list: the user's own switched-on, working connectors. Preserve
+      // any ids that aren't in the user's feed (project / deep-link connectors);
+      // for ids that ARE in the feed, the backend's enabled_in_chat is the truth,
+      // so cross-device toggles stay consistent.
+      const enabledConnected = mcpServers
+        .filter((s) => s.enabled_in_chat && isServerConnected(s))
         .map((s) => s.id);
-      const nextSelection = Array.from(new Set([...kept, ...autoEnabled]));
-      if (
-        nextSelection.length !== selectedMcpServers.length ||
-        nextSelection.some((id) => !selectedMcpServers.includes(id))
-      ) {
-        selectedMcpServers = nextSelection;
-        saveMcpSelection(nextSelection);
-      }
+      const externals = selectedMcpServers.filter((id) => !available.has(id));
+      selectedMcpServers = Array.from(new Set([...enabledConnected, ...externals]));
     } catch (error) {
       console.error("Failed to load connectors:", error);
       mcpServersError = $_("chat.errors.failedToLoadConnectors");
@@ -925,23 +931,38 @@ SPDX-License-Identifier: Apache-2.0
     selectedProvider = "";
   }
 
-  function toggleMcpServer(serverId: string) {
-    if (selectedMcpServers.includes(serverId)) {
-      // Turning off: remember it so default-enable won't switch it back on.
-      selectedMcpServers = selectedMcpServers.filter((id) => id !== serverId);
-      if (!dismissedMcpServers.includes(serverId)) {
-        dismissedMcpServers = [...dismissedMcpServers, serverId];
-        saveDismissedMcpSelection(dismissedMcpServers);
+  // Flip one connector's chat switch. The choice is stored per user on the
+  // server, so it is the same on every device and in every new chat. Update
+  // optimistically and roll back if the PUT fails. A needs-reconnect connector
+  // keeps its switch, but is never added to the sent list (it would only end the
+  // reply with a reconnect prompt).
+  async function toggleMcpServer(serverId: string) {
+    const server = mcpServers.find((s) => s.id === serverId);
+    if (!server) return;
+    const next = !server.enabled_in_chat;
+
+    const applyEnabled = (value: boolean) => {
+      mcpServers = mcpServers.map((s) =>
+        s.id === serverId ? { ...s, enabled_in_chat: value } : s,
+      );
+      const connected = isServerConnected(server);
+      if (value && connected) {
+        if (!selectedMcpServers.includes(serverId)) {
+          selectedMcpServers = [...selectedMcpServers, serverId];
+        }
+      } else {
+        selectedMcpServers = selectedMcpServers.filter((id) => id !== serverId);
       }
-    } else {
-      // Turning on: it's an explicit choice, so clear any prior dismissal.
-      selectedMcpServers = [...selectedMcpServers, serverId];
-      if (dismissedMcpServers.includes(serverId)) {
-        dismissedMcpServers = dismissedMcpServers.filter((id) => id !== serverId);
-        saveDismissedMcpSelection(dismissedMcpServers);
-      }
+    };
+
+    applyEnabled(next);
+    try {
+      await setChatToolPreference(serverId, next);
+    } catch (error) {
+      applyEnabled(!next); // roll back
+      console.error("Failed to update connector preference:", error);
+      toast($_("chat.messageInput.connectorPreferenceFailed"));
     }
-    saveMcpSelection(selectedMcpServers);
   }
 
   function handleBudgetWarning(
@@ -1468,6 +1489,19 @@ SPDX-License-Identifier: Apache-2.0
         },
         onMcpAuthRequired: (authRequest: McpAuthRequest) => {
           gen.visible = true;
+          // A reconnect signal means the connector's sign-in stopped working:
+          // mark it needs-reconnect in the popup straight away, without waiting
+          // for a reload.
+          if (authRequest.reconnect) {
+            mcpServers = mcpServers.map((s) =>
+              s.id === authRequest.server_id
+                ? { ...s, connection_state: "needs_reconnect" as const, connected: false }
+                : s,
+            );
+            selectedMcpServers = selectedMcpServers.filter(
+              (id) => id !== authRequest.server_id,
+            );
+          }
           const existingRequests = pending.mcpAuthRequests || [];
           const alreadyExists = existingRequests.some(
             (r) => r.server_id === authRequest.server_id,
@@ -1948,6 +1982,10 @@ SPDX-License-Identifier: Apache-2.0
       };
     });
 
+    // The connector now works again — refresh the Tools popup so it drops the
+    // needs-reconnect state.
+    void loadMcpServers();
+
     // Check if all auth requests for this message are now connected
     const msg = messages.find((m) => m.id === messageId);
     if (msg?.mcpAuthRequests?.every((r) => r.status === "connected")) {
@@ -2314,10 +2352,12 @@ SPDX-License-Identifier: Apache-2.0
       }
       webSearchEnabled = urlParams.get("webSearch") === "true";
 
+      // A `?mcpServers=` deep link pre-seeds the sent list; loadMcpServers()
+      // then overlays the user's server-stored switches (and preserves these
+      // deep-link ids as externals). Without the param the list comes entirely
+      // from the backend feed.
       const mcpServersParam = urlParams.get("mcpServers");
-      selectedMcpServers = mcpServersParam
-        ? mcpServersParam.split(",")
-        : readSavedMcpSelection();
+      selectedMcpServers = mcpServersParam ? mcpServersParam.split(",") : [];
 
       // Chat started from a project workspace: remember it so the new conversation gets linked.
       // Keep projectId in the URL so the association survives a reload before the first message
@@ -2521,6 +2561,7 @@ SPDX-License-Identifier: Apache-2.0
           {webSearchEnabled}
           onWebSearchToggle={handleCommandToggleWebSearch}
           onMcpToggle={toggleMcpServer}
+          onReloadConnectors={loadMcpServers}
           onRemoveModel={handleRemoveModel}
           onModelSelect={selectModel}
           {providers}
@@ -2848,6 +2889,7 @@ SPDX-License-Identifier: Apache-2.0
           {webSearchEnabled}
           onWebSearchToggle={handleCommandToggleWebSearch}
           onMcpToggle={toggleMcpServer}
+          onReloadConnectors={loadMcpServers}
           onRemoveModel={handleRemoveModel}
           onModelSelect={selectModel}
           {providers}

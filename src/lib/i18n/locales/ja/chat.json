@@ -150,7 +150,15 @@
       "connectorReconnect": "再接続",
       "connectorReconnected": "接続しました",
       "connectorReconnectNoUrl": "認証URLを取得できませんでした",
-      "connectorReconnectFailed": "{name}に再接続できませんでした"
+      "connectorReconnectFailed": "{name}に再接続できませんでした",
+      "connectorNeedsReconnect": "再接続が必要",
+      "connectorReconnectConflict": "少し待ってから、または設定から再接続してください。",
+      "connectorPreferenceFailed": "このコネクタを更新できませんでした。もう一度お試しください。",
+      "connectorKeyTitle": "{name}を再接続",
+      "connectorKeyDescription": "このコネクタを再接続するには、新しいAPIキーを入力してください。",
+      "connectorKeyPlaceholder": "APIキー",
+      "connectorKeySave": "保存",
+      "connectorKeySaving": "保存中…"
     },
     "message": {
       "copy": "コピー",
@@ -224,7 +232,10 @@
       "retry": "再試行",
       "notNow": "今はしない",
       "requestedPermissions": "要求された権限:",
-      "manageInSettings": "接続済みアカウントは設定で管理できます。"
+      "manageInSettings": "接続済みアカウントは設定で管理できます。",
+      "reconnectTitle": "続けるには{name}を再接続してください",
+      "reconnectDescription": "{name}のサインインが機能しなくなりました。引き続き使用するには再接続してください。",
+      "reconnectAccount": "{name}を再接続"
     },
     "skills": {
       "label": "スキル",

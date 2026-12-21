@@ -1570,6 +1570,46 @@ router.delete('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   res.status(204).send()
 })
 
+// Validate a direct provider's configuration before it's enabled (doc 01). The
+// webapp calls this whenever a direct provider is about to be enabled and sends
+// the resulting `validation_token` in the enabling PUT. Returns the shape
+// ValidateSSOProviderResponse expects.
+router.post('/admin/sso-providers/:providerId/validate', requireAuth, (req, res) => {
+  const provider = ssoProviders.find((p) => p.id === req.params.providerId) as
+    | Record<string, unknown>
+    | undefined
+  if (!provider) {
+    return res.status(404).json({ detail: 'SSO provider not found' })
+  }
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const providerKey = String(
+    provider.provider ?? provider.provider_type ?? provider.type ?? 'google',
+  )
+  const redirect_url =
+    (body.redirect_url as string | undefined) ??
+    (provider.redirect_url as string | undefined) ??
+    `https://chat.example.com/auth/${providerKey}/callback`
+
+  // Test hook: a client_id of "invalid" (or empty) fails validation so the
+  // webapp's failure path can be exercised locally; no token is returned.
+  const clientId = String(body.client_id ?? provider.client_id ?? '')
+  if (!clientId || clientId === 'invalid') {
+    return res.json({
+      valid: false,
+      message: 'The provider rejected the client ID or secret.',
+      redirect_url,
+    })
+  }
+
+  res.json({
+    valid: true,
+    message: 'Connection verified.',
+    redirect_url,
+    validation_token: crypto.randomUUID(),
+    validation_token_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  })
+})
+
 router.post('/admin/sso-providers/:providerId/test', requireAuth, (req, res) => {
   res.json({
     success: true,
