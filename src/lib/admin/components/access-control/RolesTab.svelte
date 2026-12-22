@@ -24,6 +24,7 @@ SPDX-License-Identifier: Apache-2.0
   import * as rolesApi from "../../../api/admin/roles.js";
   import { formatAction, formatDomain } from "./permissionGroups";
   import { permissionsStore } from "../../../features/auth/index.js";
+  import { isRoleEditable } from "../../roleEditing.js";
 
   interface Props {
     roles: Role[];
@@ -259,12 +260,13 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /**
-   * Built-in (system) roles cannot be edited: the API refuses the change, so
-   * showing an Edit control that always fails is misleading. Only custom roles
-   * are editable. (Super Admin is itself a system role, so it stays excluded.)
+   * Custom roles are editable. The built-in User role is editable too, but only
+   * its member-feature toggles (doc 03); every other built-in role stays fixed
+   * (the API refuses the change, so an Edit control that always fails is
+   * misleading). Super Admin and the rest stay excluded.
    */
   function canEditRole(role: Role): boolean {
-    return !role.is_system;
+    return isRoleEditable(role);
   }
 
   /**

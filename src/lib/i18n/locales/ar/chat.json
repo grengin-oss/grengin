@@ -73,6 +73,7 @@
       "selectModel": "اختر نموذجًا",
       "selectModelFallback": "اختر نموذجًا",
       "loadingModels": "جارٍ تحميل النماذج...",
+      "retryModels": "إعادة المحاولة",
       "modelUnavailable": "النموذج الأخير لم يعد متاحًا. تم التبديل إلى {model}.",
       "selectConnectors": "اختر الموصلات",
       "noToolsConnected": "لا توجد أدوات متصلة — افتح للاتصال بواحدة",
@@ -369,6 +370,10 @@
         "downloadError": "تعذر تنزيل الملف."
       },
       "expiryRequired": "اختر تاريخ انتهاء الصلاحية أو ألغِ تحديد خيار انتهاء الصلاحية."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "تم حذف هذا الملف",
+      "fileDeletedBody": "لم يعد محتواه متاحًا."
     }
   }
 }

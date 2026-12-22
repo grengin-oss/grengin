@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "O provedor SSO `{provider}` está desabilitado por um administrador {app}",
           "solution": "Por favor, entre em contato com seu administrador {app} para habilitar SSO para `{provider}` ou use um método de autenticação diferente"
+        },
+        "setup_incomplete": {
+          "description": "Este provedor de login não pode ser ativado até que sua configuração seja concluída.",
+          "solution": "Preencha {fields}, depois valide o provedor e ative-o."
         }
       },
       "no_token": {
         "description": "Nenhum token de autenticação disponível",
         "solution": "Por favor, faça login para continuar"
+      },
+      "move_reopens_budget": {
+        "description": "Um orçamento acima deste departamento está esgotado, e mover os gastos do departamento para outro lugar permitiria gastá-los novamente.",
+        "solution": "Aumente esse orçamento primeiro, ou mova o departamento após o fim do seu período orçamentário."
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "Algo deu errado",
       "solution": "Ocorreu um erro inesperado. Por favor, tente novamente"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "Este espaço de trabalho atingiu seu orçamento, então o modelo não pode ser executado agora.",
+        "solution": "Peça a um administrador para aumentar o orçamento e tente novamente."
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "Sua equipe não tem permissão para usar {model} da {provider}.",
+      "solution": "Escolha outro modelo ou peça a um administrador para permitir este para a sua equipe."
     }
   }
 }

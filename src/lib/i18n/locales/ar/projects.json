@@ -153,6 +153,7 @@
     "sourceStatusProcessing": "قيد المعالجة",
     "sourceStatusNoFile": "لا يوجد ملف",
     "sourceProcessingFailed": "تعذّرت معالجة {name}: {reason}",
-    "chatsPrivateHint": "تظل المحادثات المرتبطة بهذا المشروع خاصة بمن بدأها. لا يمكن للأعضاء الآخرين رؤيتها."
+    "chatsPrivateHint": "تظل المحادثات المرتبطة بهذا المشروع خاصة بمن بدأها. لا يمكن للأعضاء الآخرين رؤيتها.",
+    "addMemberInactive": "تعذّر إضافة {name}؛ فحسابه غير نشط أو لم يعد موجودًا."
   }
 }

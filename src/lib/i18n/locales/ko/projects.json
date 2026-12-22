@@ -153,6 +153,7 @@
     "sourceStatusProcessing": "처리 중",
     "sourceStatusNoFile": "파일 없음",
     "sourceProcessingFailed": "{name}을(를) 처리할 수 없습니다: {reason}",
-    "chatsPrivateHint": "이 프로젝트에 연결된 채팅은 시작한 사람만 볼 수 있습니다. 다른 멤버에게는 표시되지 않습니다."
+    "chatsPrivateHint": "이 프로젝트에 연결된 채팅은 시작한 사람만 볼 수 있습니다. 다른 멤버에게는 표시되지 않습니다.",
+    "addMemberInactive": "{name}을(를) 추가할 수 없습니다. 계정이 비활성 상태이거나 더 이상 존재하지 않습니다."
   }
 }

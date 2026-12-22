@@ -110,8 +110,12 @@ export interface UpdateSSOProviderPayload {
   // The API treats every update field as optional and applies only what it
   // receives, so the proxy toggle can send just the field it changes (doc 08).
   allowed_domains?: string[];
+  /** Display name; defaults to the catalog name on create (doc 01). */
+  name?: string;
   client_id?: string;
   client_secret?: string;
+  /** Issuer or discovery URL — editable for direct Keycloak/Okta/OIDC (doc 01). */
+  issuer_url?: string;
   is_enabled?: boolean;
   jit_provisioning?: boolean;
   tenant_id?: string;

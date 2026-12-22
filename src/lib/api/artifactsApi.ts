@@ -5,7 +5,12 @@ import { request } from './client.js';
 
 /** Full persisted artifact as returned by `GET /artifacts/{id}`. */
 export interface ArtifactResponse {
-  content: string;
+  /**
+   * The artifact's content. Absent when the artifact's backing file was deleted
+   * (grengin-api 1.0.4): the viewer shows "This file was deleted" rather than an
+   * empty document.
+   */
+  content?: string;
   content_type: string;
   conversation_id: string;
   created_at: string;

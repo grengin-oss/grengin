@@ -889,12 +889,60 @@ router.delete('/admin/users/:userId/roles/:assignmentId', requireAuth, (req, res
 // Atomic batch: adds first, then removes, then returns the full list.
 router.post('/admin/users/:userId/roles/batch', requireAuth, (req, res) => {
   const userId = req.params.userId
-  const add = Array.isArray(req.body?.add) ? req.body.add : []
-  const remove = Array.isArray(req.body?.remove) ? req.body.remove : []
-  const added = add.map((change: { role_id: string; scope_department_id?: string | null }) =>
+  const add: { role_id: string; scope_department_id?: string | null }[] = Array.isArray(
+    req.body?.add,
+  )
+    ? req.body.add
+    : []
+  const remove: string[] = Array.isArray(req.body?.remove) ? req.body.remove : []
+  const list = listAssignments(userId)
+
+  // Enforce the "All departments vs specific departments" rule the real batch
+  // checks, so the editor's failure path (marked change + reason) is exercisable.
+  // Simulate the post-change state (removes + adds) and reject if a role the
+  // batch adds would be held for both at once.
+  const simulated = list
+    .filter((a) => !remove.includes(a.id))
+    .map((a) => ({ role_id: a.role_id, scope_department_id: a.scope_department_id ?? null }))
+  for (const change of add) {
+    const scope = change.scope_department_id ?? null
+    if (
+      !simulated.some(
+        (a) => a.role_id === change.role_id && a.scope_department_id === scope,
+      )
+    ) {
+      simulated.push({ role_id: change.role_id, scope_department_id: scope })
+    }
+  }
+  for (const change of add) {
+    const forRole = simulated.filter((a) => a.role_id === change.role_id)
+    const hasAll = forRole.some((a) => a.scope_department_id === null)
+    const hasSpecific = forRole.some((a) => a.scope_department_id !== null)
+    if (hasAll && hasSpecific) {
+      return res.status(409).json({
+        detail: {
+          type: 'rich',
+          code: 5002,
+          description: 'This role would be held for All departments and specific departments at once.',
+          solution: 'Choose either All departments or specific departments.',
+          description_key: 'error.db.conflict.description',
+          solution_key: 'error.db.conflict.solution',
+          params: {},
+          external_code: null,
+        },
+        failed_operation: {
+          type: 'add',
+          role_id: change.role_id,
+          scope_department_id: change.scope_department_id ?? null,
+          reason: 'scope_conflict',
+        },
+      })
+    }
+  }
+
+  const added = add.map((change) =>
     addAssignment(userId, change.role_id, change.scope_department_id ?? null),
   )
-  const list = listAssignments(userId)
   const removed: string[] = []
   for (const id of remove) {
     const index = list.findIndex((a) => a.id === id)
@@ -1354,8 +1402,36 @@ import ssoProvidersExample from '../examples/admin/sso-providers-list.response.j
 // life of the server session (the fixture itself stays untouched).
 const ssoProviders: Record<string, unknown>[] = JSON.parse(JSON.stringify(ssoProvidersExample))
 
+// doc 01 status + missing_fields, derived from a stored provider's config so the
+// list cards and the detail dialog agree on draft / "Ready to enable" / active.
+function ssoStatusFields(p: Record<string, unknown>): {
+  status: 'draft' | 'configured' | 'active'
+  missing_fields: string[]
+} {
+  const onProxy = Boolean(p.use_grengin_proxy)
+  const providerKey = String(p.provider ?? p.provider_type ?? p.type ?? 'google')
+  const issuerManaged = onProxy || providerKey === 'google' || providerKey === 'azure'
+  const clientId = String(p.client_id ?? '')
+  const hasClientId = Boolean(clientId) && clientId !== '<empty>'
+  const missing_fields = [
+    ...(hasClientId || onProxy ? [] : ['client_id']),
+    ...(Boolean(p.client_secret) || onProxy ? [] : ['client_secret']),
+    ...(!issuerManaged && !p.issuer_url ? ['issuer_url'] : []),
+  ]
+  const complete = missing_fields.length === 0
+  return {
+    status: p.is_enabled ? 'active' : complete ? 'configured' : 'draft',
+    missing_fields,
+  }
+}
+
 router.get('/admin/sso-providers', requireAuth, (req, res) => {
-  res.json(ssoProviders)
+  // Attach computed status/missing_fields unless the fixture already carries them.
+  const list = ssoProviders.map((p) => {
+    if (p.status !== undefined) return p
+    return { ...p, ...ssoStatusFields(p) }
+  })
+  res.json(list)
 })
 
 // Catalog that drives the Browse providers modal (API 1.0.4, doc 01). Must be
@@ -1445,13 +1521,19 @@ router.get('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   const providerKey = String(p.provider ?? p.provider_type ?? p.type ?? 'google')
   const onProxy = (p.use_grengin_proxy as boolean | undefined) ?? false
   const isAzure = providerKey === 'azure'
+  // The issuer is the admin's to enter for direct Keycloak/Okta/OIDC, but fixed
+  // (non-editable) for Google/Microsoft and while on the proxy (doc 01).
+  const issuerManaged = onProxy || providerKey === 'google' || providerKey === 'azure'
+  // doc 01 status + missing_fields, derived from the stored config so the draft
+  // badge and "Ready to enable" state can be exercised locally.
+  const { status, missing_fields } = ssoStatusFields(p)
   res.json({
     id: p.id,
     provider: field(providerKey, false),
-    name: field(p.name),
+    name: field(p.name, !onProxy),
     client_id: field(p.client_id),
     client_secret_preview: field('••••••••', false),
-    issuer_url: field(p.issuer_url ?? 'https://accounts.google.com'),
+    issuer_url: field(p.issuer_url ?? (issuerManaged ? 'https://accounts.google.com' : ''), !issuerManaged),
     redirect_url: field(p.redirect_url ?? 'https://chat.example.com/auth/google/callback', false),
     // Azure carries a tenant. While on the proxy it's Microsoft's `common`
     // endpoint and the API marks it non-editable (doc 08 / ENGG-556).
@@ -1462,6 +1544,8 @@ router.get('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
     is_enabled: p.is_enabled ?? true,
     jit_provisioning: (p.jit_provisioning as boolean | undefined) ?? true,
     use_grengin_proxy: onProxy,
+    status,
+    missing_fields,
     created_at: p.created_at ?? new Date().toISOString(),
     updated_at: p.updated_at ?? new Date().toISOString(),
   })

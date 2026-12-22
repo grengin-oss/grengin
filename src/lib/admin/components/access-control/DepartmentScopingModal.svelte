@@ -20,6 +20,7 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../../api/admin/departments.js";
   import * as rolesApi from "../../../api/admin/roles.js";
   import type { BatchFailedOperation } from "../../../api/admin/roles.js";
+  import { batchFailureMessage } from "../../roleBatchErrors.js";
 
   interface Props {
     role: Role | null;
@@ -305,9 +306,25 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ----- save (Done) -----
-  function isBatchUnavailable(status: number): boolean {
-    // No batch route deployed yet: fall back to the single endpoints.
-    return status === 404 || status === 405 || status === 501;
+  /**
+   * A structured batch rejection — a stale department or assignment, a lost
+   * permission, a reason-coded conflict — carries `failed_operation` in its
+   * body: the endpoint is deployed and deliberately refused the change. Reading
+   * it is how we tell a real rejection apart from a genuinely missing route.
+   */
+  function readFailedOperation(err: ApiError): BatchFailedOperation | null {
+    const op = (err.body as { failed_operation?: BatchFailedOperation })
+      ?.failed_operation;
+    return op ?? null;
+  }
+
+  function isBatchUnavailable(err: ApiError): boolean {
+    // Only a bare 404/405/501 with no structured failure means the batch route
+    // isn't deployed. A structured rejection (even a 404 for a stale scope) must
+    // surface as-is and never be retried as non-atomic single writes (doc 02),
+    // or some assignments could change even though the batch was rejected.
+    if (readFailedOperation(err)) return false;
+    return err.status === 404 || err.status === 405 || err.status === 501;
   }
 
   async function applySequential(
@@ -346,7 +363,7 @@ SPDX-License-Identifier: Apache-2.0
         });
         assignments = res.assignments;
       } catch (err) {
-        if (err instanceof ApiError && isBatchUnavailable(err.status)) {
+        if (err instanceof ApiError && isBatchUnavailable(err)) {
           await applySequential(add, remove);
           assignments = (await rolesApi.getUserRoleAssignments(user.id))
             .assignments;
@@ -368,8 +385,10 @@ SPDX-License-Identifier: Apache-2.0
         const op = (err.body as { failed_operation?: BatchFailedOperation })
           ?.failed_operation;
         failedOp = op ?? null;
+        // Prefer a reason-specific message (doc 02); fall back to the server's.
         toast.error(
-          getLocalizedError(err, "description", $_) ||
+          batchFailureMessage(op, $_) ||
+            getLocalizedError(err, "description", $_) ||
             $_("admin.accessControl.scopeSaveFailed"),
         );
       } else {

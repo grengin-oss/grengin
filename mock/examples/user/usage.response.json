@@ -1,9 +1,38 @@
 {
-  "total_cost": 45.50,
+  "start_date": "2024-01-01",
+  "end_date": "2024-01-30",
   "total_requests": 250,
   "total_tokens": 125000,
-  "input_tokens": 87500,
-  "output_tokens": 37500,
-  "period_start": "2024-01-01T00:00:00Z",
-  "period_end": "2024-01-15T10:30:00Z"
+  "total_cost": 45.5,
+  "by_model": [
+    {
+      "model_provider": "anthropic",
+      "model_name": "claude-opus-4-8",
+      "total_requests": 120,
+      "total_tokens": 70000,
+      "total_cost": 28.0
+    },
+    {
+      "model_provider": "anthropic",
+      "model_name": "claude-sonnet-4-8",
+      "total_requests": 90,
+      "total_tokens": 40000,
+      "total_cost": 12.5
+    },
+    {
+      "model_provider": "openai",
+      "model_name": "gpt-5",
+      "total_requests": 40,
+      "total_tokens": 15000,
+      "total_cost": 5.0
+    }
+  ],
+  "by_day": [
+    {
+      "date": "2024-01-01",
+      "total_requests": 10,
+      "total_tokens": 5000,
+      "total_cost": 1.8
+    }
+  ]
 }

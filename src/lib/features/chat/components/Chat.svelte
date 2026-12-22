@@ -2571,6 +2571,7 @@ SPDX-License-Identifier: Apache-2.0
           {loadingModels}
           {modelReady}
           {modelsError}
+          onReloadModels={loadModels}
           {conversationId}
           bind:pendingSkillIds
         />
@@ -2899,6 +2900,7 @@ SPDX-License-Identifier: Apache-2.0
           {loadingModels}
           {modelReady}
           {modelsError}
+          onReloadModels={loadModels}
           {conversationId}
           bind:pendingSkillIds
         />

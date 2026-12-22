@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "إضافة الدور {role} عالميًا",
       "addRoleScopedAria": "إضافة الدور {role} مع نطاق القسم",
       "departmentResultsLabel": "نتائج بحث القسم",
-      "roleOptionsLabel": "الأدوار المراد إضافتها"
+      "roleOptionsLabel": "الأدوار المراد إضافتها",
+      "pendingAddTag": "ستتم الإضافة",
+      "pendingRemoveTag": "ستتم الإزالة",
+      "tooManyRoleChanges": "يمكنك تغيير 100 دور كحد أقصى في المرة الواحدة. احفظ على دفعات أصغر.",
+      "undoRemoveRoleAria": "التراجع عن إزالة {role}",
+      "undoAddRoleAria": "التراجع عن إضافة {role}"
     },
     "departments": {
       "title": "الأقسام",
@@ -304,7 +309,10 @@
       "failedToSearchUsers": "تعذر البحث عن المستخدمين",
       "removeAdminConfirmTitle": "إزالة صلاحية المسؤول",
       "removeAdminConfirmMessage": "هل أنت متأكد من أنك تريد إزالة صلاحية المسؤول لـ {name}؟",
-      "removeAdminConfirmWarning": "لن يتمكنوا بعد ذلك من إدارة هذا القسم."
+      "removeAdminConfirmWarning": "لن يتمكنوا بعد ذلك من إدارة هذا القسم.",
+      "membersMoveToParent": "سيتم نقلهم إلى الفريق الأصل.",
+      "membersMoveToParentNamed": "سيتم نقلهم إلى {parent}.",
+      "budgetAvailableTooltip": "يشمل الإنفاق في الفرق الفرعية."
     },
     "settings": {
       "title": "المصادقة",
@@ -335,7 +343,9 @@
           "close": "إغلاق",
           "browseProviders": "تصفّح الموفّرين",
           "finishSetup": "أكمل الإعداد",
-          "saveDraft": "حفظ كمسودة"
+          "saveDraft": "حفظ كمسودة",
+          "testConnection": "اختبار الاتصال",
+          "testing": "جارٍ الاختبار…"
         },
         "messages": {
           "loading": "جارٍ تحميل مزودي OAuth...",
@@ -378,8 +388,14 @@
             "clientId": "معرّف التطبيق (العميل) الصادر عن موفّر الهوية لديك.",
             "clientSecretAzure": "تجده في Azure Portal ← تسجيلات التطبيقات ← تطبيقك ← الشهادات والأسرار ← أنشئ سرّ عميل جديدًا.",
             "clientSecret": "سرّ العميل الذي أنشأه موفّر الهوية لهذا التطبيق.",
-            "tenantId": "معرّف الدليل (المستأجر) الخاص بمستأجر Microsoft Entra ID لديك."
-          }
+            "tenantId": "معرّف الدليل (المستأجر) الخاص بمستأجر Microsoft Entra ID لديك.",
+            "name": "يظهر للمستخدمين في شاشة تسجيل الدخول.",
+            "issuerUrl": "عنوان URL للنطاق (https://id.example.com/realms/acme) أو عنوان URL للاكتشاف."
+          },
+          "name": "الاسم المعروض",
+          "namePlaceholder": "مثال: الدخول الموحّد للشركة",
+          "issuerUrl": "عنوان URL للمُصدِر",
+          "issuerUrlPlaceholder": "أدخل عنوان URL للمُصدِر أو الاكتشاف"
         },
         "validation": {
           "clientIdRequired": "معرف العميل مطلوب",
@@ -387,7 +403,8 @@
           "clientSecretRequired": "سر العميل مطلوب",
           "clientSecretInvalid": "سر العميل يحتوي على أحرف غير صالحة",
           "tenantIdRequired": "معرف المستأجر مطلوب",
-          "tenantIdInvalid": "معرف المستأجر يحتوي على أحرف غير صالحة"
+          "tenantIdInvalid": "معرف المستأجر يحتوي على أحرف غير صالحة",
+          "issuerUrlRequired": "عنوان URL للمُصدِر مطلوب"
         },
         "aria": {
           "toggleProviderStatus": "تبديل حالة المزود {name}",
@@ -459,7 +476,10 @@
         "status": {
           "active": "نشط",
           "disabled": "معطّل",
-          "notset": "لم يُعدّ بعد"
+          "notset": "لم يُعدّ بعد",
+          "draft": "مسودة",
+          "ready": "جاهز للتفعيل",
+          "missingFields": "ناقص: {fields}"
         },
         "sections": {
           "viaGrengin": "عبر Grengin",
@@ -515,7 +535,10 @@
           "errors": {
             "fieldRequired": "مطلوب لتفعيل هذا.",
             "setupIncomplete": "أكمل الحقول المطلوبة قبل تفعيل هذا الموفّر."
-          }
+          },
+          "testConnectionHint": "تحقّق من الإعداد لدى مزوّدك قبل التفعيل.",
+          "testPassed": "تم التحقق من الاتصال.",
+          "pkceLocked": "مفعّل (مطلوب)"
         },
         "dialogs": {
           "lockout": {
@@ -529,6 +552,13 @@
             "hint": "لا يفقد أحد حسابه. يواصل الأشخاص تسجيل الدخول بالزر نفسه.",
             "confirm": "التبديل إلى المباشر"
           }
+        },
+        "fields": {
+          "name": "الاسم",
+          "client_id": "معرّف العميل",
+          "client_secret": "سر العميل",
+          "issuer_url": "عنوان URL للمُصدِر",
+          "redirect_url": "عنوان URL لإعادة التوجيه"
         }
       }
     },
@@ -682,7 +712,19 @@
       "usersStatLabel": "المستخدمون",
       "showLess": "عرض أقل",
       "footerSummary": "{count} أذونات محددة في {categories} فئات",
-      "viewMatrix": "مصفوفة"
+      "viewMatrix": "مصفوفة",
+      "userRoleMemberNote": "في دور المستخدم المدمج، يمكن تفعيل أو تعطيل ميزات الأعضاء فقط (مثل مشاركة المحادثات).",
+      "batchReasons": {
+        "not_allowed": "لا يمكنك تغيير هذا الدور لهذا الشخص.",
+        "role_not_found": "لم يعد هذا الدور موجودًا. قم بالتحديث وحاول مرة أخرى.",
+        "department_not_found": "لم يعد هذا القسم موجودًا. قم بالتحديث وحاول مرة أخرى.",
+        "assignment_not_found": "تمت إزالة هذا التعيين بالفعل. قم بالتحديث وحاول مرة أخرى.",
+        "department_required": "يتطلب هذا الدور قسمًا. اختر قسمًا وحاول مرة أخرى.",
+        "scope_conflict": "اختر إما جميع الأقسام أو أقسامًا محددة.",
+        "added_and_removed": "تمت إضافة التغيير نفسه وإزالته معًا. راجع تغييراتك وحاول مرة أخرى.",
+        "last_super_admin": "لا يمكنك إزالة آخر مسؤول عام.",
+        "changed_meanwhile": "تغيّرت هذه الأدوار منذ أن فتحت هذا. قم بالتحديث وحاول مرة أخرى."
+      }
     },
     "mcpServers": {
       "title": "خوادم MCP",
@@ -1393,6 +1435,17 @@
         "chat_share_updated": "تم تحديث مشاركة المحادثة",
         "chat_share_revoked": "تم إلغاء مشاركة المحادثة",
         "chat_share_forked": "تم تفريع مشاركة المحادثة"
+      },
+      "reasons": {
+        "own_roles": "لا يمكنه تغيير أدواره الخاصة",
+        "role_not_assignable": "غير مسموح بتعيين هذا الدور",
+        "connector_admin_only": "مسؤولو الموصّلات فقط",
+        "system_role_fixed": "لا يمكن تغيير الدور المدمج",
+        "system_role_name_fixed": "لا يمكن تغيير اسم الدور المدمج",
+        "member_features_only": "يمكن تغيير ميزات الأعضاء فقط",
+        "missing_role_permissions": "أذونات مفقودة لهذا الدور",
+        "own_membership": "لا يمكنه تغيير عضويته الخاصة",
+        "leaves_top_level_team": "سيترك الفريق الأعلى مستوى بدون مسؤول"
       }
     },
     "maintenance": {

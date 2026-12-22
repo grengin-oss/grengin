@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
     createSSOProvider,
     deleteSSOProvider,
     getSSOProvider,
+    getSSOProviderCallbackUrl,
     updateSSOProvider,
     setGrenginProxy,
     validateSSOProvider,
@@ -126,6 +127,14 @@ SPDX-License-Identifier: Apache-2.0
     return Boolean(id) && id !== "<empty>" && id !== PROXY_CLIENT_ID;
   }
 
+  /** Read an EditableField (or a plain string) down to its string value. */
+  function fieldValue(
+    field: string | { value?: string } | undefined | null,
+  ): string {
+    if (typeof field === "string") return field;
+    return field?.value ?? "";
+  }
+
   let providers = $state<SSOProvider[]>([]);
   /**
    * The provider catalog (doc 01) drives the Via Grengin / Direct grouping and
@@ -162,8 +171,12 @@ SPDX-License-Identifier: Apache-2.0
   let editProviderKey = $state("");
 
   let editForm = $state({
+    name: "",
     client_id: "",
     client_secret: "",
+    // Issuer / discovery URL for direct Keycloak/Okta/OIDC providers (doc 01).
+    // Google/Microsoft carry a fixed issuer the API marks non-editable.
+    issuer_url: "",
     tenant_id: "",
     is_enabled: false,
     allow_self_provisioning: false,
@@ -171,12 +184,18 @@ SPDX-License-Identifier: Apache-2.0
     // Draft proxy mode for the Configure dialog. Flipping it only shows/hides
     // the credential fields; it's persisted on Save (doc 08 / ENGG-556).
     use_grengin_proxy: false,
-    // doc 01 advanced options. PKCE is on by default (and the prototype keeps
-    // it locked on); email linking is opt-in; the secret expiry is a free date.
+    // doc 01 advanced options. PKCE is on and locked (the API refuses to turn
+    // it off); email linking is on by default; the secret expiry is a free date.
     use_pkce: true,
-    link_by_verified_email: false,
+    link_by_verified_email: true,
     client_secret_expires_at: "",
   });
+  /** `required_fields` for the provider open in the dialog (catalog, doc 01). */
+  let editRequiredFields = $state<string[]>([]);
+  /** Whether the "Test connection" validate call is in flight. */
+  let isTesting = $state(false);
+  /** The last "Test connection" result, shown inline under the button. */
+  let testResult = $state<{ valid: boolean; message: string } | null>(null);
   /** The redirect/callback URL to register at the IdP (doc 01, setup step 2). */
   let editRedirectUrl = $state("");
   /** Brief "Copied" acknowledgement on the redirect-URL copy button. */
@@ -258,6 +277,16 @@ SPDX-License-Identifier: Apache-2.0
   /** The saved proxy state of the provider open in the dialog (server truth). */
   const savedProxyOn = $derived(editingProvider?.use_grengin_proxy ?? false);
   /**
+   * Whether the issuer URL is the admin's to enter — true for direct
+   * Keycloak/Okta/OIDC, false for Google/Microsoft (fixed issuer) and on the
+   * proxy. The detail endpoint marks it with `issuer_url.editable` (doc 01).
+   */
+  const issuerEditable = $derived(
+    !editForm.use_grengin_proxy && (editingProvider?.issuer_url?.editable ?? false),
+  );
+  /** Whether the display name is editable (direct providers; doc 01). */
+  const nameEditable = $derived(editingProvider?.name?.editable ?? false);
+  /**
    * Warn before Save when the admin has switched a provider onto the proxy and
    * it still carries its own client — turning the proxy on replaces that client
    * and it can't be restored (doc 08).
@@ -323,15 +352,26 @@ SPDX-License-Identifier: Apache-2.0
       providers.some((p) => p.use_grengin_proxy),
   );
 
+  /** The catalog group a saved provider belongs to, from its own mode flag. */
+  function providerGroup(provider: SSOProvider): "via_grengin" | "direct" {
+    return provider.use_grengin_proxy ? "via_grengin" : "direct";
+  }
+
+  /**
+   * The catalog card for a saved provider. The backend returns the *same*
+   * `provider_id` on both the Direct and Via Grengin cards, so match on the
+   * group too — otherwise a Direct provider picks up the proxy card (and its
+   * required fields), and `.find` would group it under Via Grengin (doc 01).
+   */
   function catalogEntryFor(provider: SSOProvider): SSOCatalogEntry | undefined {
+    const group = providerGroup(provider);
     return catalog?.providers.find(
-      (entry) => entry.provider_id === provider.id,
+      (entry) => entry.provider_id === provider.id && entry.group === group,
     );
   }
 
+  /** Grouping follows the saved provider's own proxy flag, not the catalog. */
   function isViaGrengin(provider: SSOProvider): boolean {
-    const entry = catalogEntryFor(provider);
-    if (entry) return entry.group === "via_grengin";
     return provider.use_grengin_proxy;
   }
 
@@ -339,23 +379,43 @@ SPDX-License-Identifier: Apache-2.0
   const directProviders = $derived(providers.filter((p) => !isViaGrengin(p)));
 
   /**
-   * The card's status chip. Prefers the backend `status` (doc 01) and falls
-   * back to deriving it: a provider with no credentials is a draft ("Not set
-   * up"), an enabled one is "Active", a configured-but-off one is "Disabled".
+   * The card's status chip. Prefers the backend `status` (doc 01): draft,
+   * configured ("Ready to enable") or active. Falls back to deriving it when an
+   * older backend omits `status` — no credentials is a draft, an enabled one is
+   * "Active", a configured-but-off one is "Disabled".
    */
-  type CardStatus = "active" | "disabled" | "notset";
+  type CardStatus = "active" | "ready" | "disabled" | "draft";
   function cardStatus(provider: SSOProvider): CardStatus {
     const status: SSOProviderStatus | undefined = provider.status;
+    // doc 01 status badge: draft → "Draft", configured → "Ready to enable",
+    // active → "Active". Fall back to deriving from credentials + is_enabled
+    // when an older backend sends no `status`.
     if (status === "active") return "active";
-    if (status === "draft") return "notset";
-    if (status === "configured") return "disabled";
-    if (!isConfigured(provider)) return "notset";
+    if (status === "draft") return "draft";
+    if (status === "configured") return "ready";
+    if (!isConfigured(provider)) return "draft";
     return provider.is_enabled ? "active" : "disabled";
   }
 
   function cardStatusLabel(provider: SSOProvider): string {
     const key = cardStatus(provider);
     return $_(`admin.settings.oauthProviders.status.${key}`);
+  }
+
+  /**
+   * doc 01: a draft badge names the fields still to fill. Maps the API's
+   * `missing_fields` to localized labels; empty when none (or not a draft).
+   */
+  function missingFieldsLabel(provider: SSOProvider): string {
+    if (cardStatus(provider) !== "draft") return "";
+    const fields = provider.missing_fields ?? [];
+    if (!fields.length) return "";
+    const names = fields.map((f) =>
+      $_(`admin.settings.oauthProviders.fields.${f}`),
+    );
+    return $_("admin.settings.oauthProviders.status.missingFields", {
+      values: { fields: names.join(", ") },
+    });
   }
 
   /**
@@ -499,7 +559,14 @@ SPDX-License-Identifier: Apache-2.0
   );
 
   function entryAdded(entry: SSOCatalogEntry): boolean {
-    return Boolean(entry.provider_id);
+    // Both catalog cards for a saved provider carry its id, so only the card
+    // whose mode matches how the provider is actually configured counts as
+    // installed. The alternate card stays an "Add" that switches modes — it
+    // reuses the same id (see addCatalogEntry), so it never creates a second
+    // row and is never shown as a second installed provider (doc 01).
+    if (!entry.provider_id) return false;
+    const saved = providers.find((p) => p.id === entry.provider_id);
+    return !!saved && providerGroup(saved) === entry.group;
   }
 
   /**
@@ -527,9 +594,12 @@ SPDX-License-Identifier: Apache-2.0
       });
       /* The create payload can't carry the proxy flag — the API's POST rejects
          `use_grengin_proxy` (doc 01). A via-Grengin card is the managed mode of
-         the row, so flip the fresh draft onto the proxy with a follow-up PUT. */
+         the row, so flip the fresh draft onto the proxy with a follow-up PUT.
+         That PUT must not carry `save_as_draft`: the API rejects it once the
+         Direct draft exists (doc 08). Send the plain proxy toggle with the row
+         left disabled instead. */
       if (entry.group === "via_grengin") {
-        await setGrenginProxy(created.id, true, { save_as_draft: true });
+        await setGrenginProxy(created.id, true, { is_enabled: false });
       }
       await loadProviders();
       toast.success(
@@ -547,9 +617,48 @@ SPDX-License-Identifier: Apache-2.0
             values: { name: entry.name },
           }),
       );
+      // The Direct draft may already exist when the proxy switch fails. Reload
+      // so it surfaces as a resumable row rather than an invisible draft, and a
+      // retry resumes it instead of creating a second one.
+      await loadProviders();
     } finally {
       browseBusy = null;
     }
+  }
+
+  /**
+   * Enable a Direct provider the way the Configure dialog does. The backend now
+   * refuses a bare enable for a Direct provider and wants a fresh validation
+   * token proving the stored config still signs people in (doc 01). Validate
+   * with no secret — the API keeps the stored one, so the admin doesn't retype
+   * it — then enable with the returned token. A successful `/validate` is not a
+   * sign-in, so a failed one must never flip the switch on.
+   */
+  async function enableDirectProvider(provider: SSOProvider): Promise<void> {
+    const details = await getSSOProvider(provider.id);
+    const payload: ValidateSSOProviderPayload = {
+      client_id: fieldValue(details.client_id),
+      provider: fieldValue(details.provider),
+      issuer_url: fieldValue(details.issuer_url),
+      redirect_url: fieldValue(details.redirect_url),
+      frontend_hosted_url: window.location.origin,
+      use_pkce: details.use_pkce ?? true,
+      link_by_verified_email: details.link_by_verified_email ?? true,
+    };
+    const tenantId = fieldValue(details.tenant_id);
+    if (tenantId) payload.tenant_id = tenantId;
+
+    const result = await validateSSOProvider(provider.id, payload);
+    if (!result.valid) {
+      throw new Error(
+        result.message ||
+          $_("admin.settings.oauthProviders.toasts.validationFailed"),
+      );
+    }
+    await updateSSOProvider(provider.id, {
+      is_enabled: true,
+      validation_token: result.validation_token,
+    });
   }
 
   async function toggleProvider(provider: SSOProvider): Promise<void> {
@@ -559,7 +668,14 @@ SPDX-License-Identifier: Apache-2.0
     pendingToggleId = provider.id;
 
     try {
-      await toggleSSOProviderStatus(provider.id, nextState);
+      // Enabling a Direct provider runs the same validate → enable path as the
+      // Configure dialog (doc 01). The proxy (Grengin manages its client) and
+      // every disable path keep the plain toggle.
+      if (nextState && !provider.use_grengin_proxy && isConfigured(provider)) {
+        await enableDirectProvider(provider);
+      } else {
+        await toggleSSOProviderStatus(provider.id, nextState);
+      }
       toast.success(
         $_("admin.settings.oauthProviders.toasts.statusUpdated", {
           values: {
@@ -758,15 +874,17 @@ SPDX-License-Identifier: Apache-2.0
     editingProvider = null;
     editErrors = {};
     editForm = {
+      name: "",
       client_id: "",
       client_secret: "",
+      issuer_url: "",
       tenant_id: "",
       is_enabled: false,
       allow_self_provisioning: false,
       allowed_domains: [],
       use_grengin_proxy: false,
       use_pkce: true,
-      link_by_verified_email: false,
+      link_by_verified_email: true,
       client_secret_expires_at: "",
     };
     editTitle = provider.name;
@@ -776,6 +894,10 @@ SPDX-License-Identifier: Apache-2.0
     advancedOpen = false;
     editRedirectUrl = "";
     callbackCopied = false;
+    testResult = null;
+    // The provider's required fields from the catalog drive which inputs are
+    // marked required (doc 01). Empty when the catalog isn't loaded.
+    editRequiredFields = catalogEntryFor(provider)?.required_fields ?? [];
     isEditOpen = true;
     isEditLoading = true;
 
@@ -787,8 +909,15 @@ SPDX-License-Identifier: Apache-2.0
       showClientSecret = false;
 
       editForm = {
+        name:
+          (typeof data.name === "string" ? data.name : data.name?.value) ||
+          provider.name,
         client_id: data.client_id.value,
         client_secret: data.client_secret_preview?.value ?? "",
+        issuer_url:
+          typeof data.issuer_url === "string"
+            ? data.issuer_url
+            : (data.issuer_url?.value ?? ""),
         tenant_id:
           typeof data.tenant_id === "string"
             ? data.tenant_id
@@ -798,9 +927,9 @@ SPDX-License-Identifier: Apache-2.0
         allowed_domains: data.allowed_domains || [],
         use_grengin_proxy: data.use_grengin_proxy ?? false,
         // doc 01: fall back to the prototype defaults when the backend predates
-        // these fields (PKCE on, email linking off, no secret expiry).
+        // these fields (PKCE on, email linking on, no secret expiry).
         use_pkce: data.use_pkce ?? true,
-        link_by_verified_email: data.link_by_verified_email ?? false,
+        link_by_verified_email: data.link_by_verified_email ?? true,
         client_secret_expires_at: data.client_secret_expires_at
           ? data.client_secret_expires_at.slice(0, 10)
           : "",
@@ -809,6 +938,20 @@ SPDX-License-Identifier: Apache-2.0
         typeof data.redirect_url === "string"
           ? data.redirect_url
           : (data.redirect_url?.value ?? "");
+      // doc 01 setup step 2: a direct provider that hasn't derived its redirect
+      // URL yet still needs one to copy into the IdP. Ask the callback-url
+      // endpoint for it, keyed off the slug and origin. Best-effort.
+      if (!editRedirectUrl && !editForm.use_grengin_proxy) {
+        try {
+          const { redirect_url } = await getSSOProviderCallbackUrl(
+            provider.provider,
+            window.location.origin,
+          );
+          editRedirectUrl = redirect_url;
+        } catch {
+          /* no redirect URL to preview; the field just stays hidden */
+        }
+      }
       tick().then(() => {
         editClientIdInputEl?.focus();
         editClientIdInputEl?.select();
@@ -908,8 +1051,85 @@ SPDX-License-Identifier: Apache-2.0
       }
     }
 
+    /* The issuer is the admin's to enter only for direct Keycloak/Okta/OIDC
+       (doc 01). When the field is shown it's required; a realm or discovery URL
+       is free-form, so only emptiness is checked here (the API validates it). */
+    if (issuerEditable) {
+      const issuer = editForm.issuer_url.trim();
+      if (!issuer.length || issuer === "<empty>") {
+        errors.issuer_url = $_(
+          "admin.settings.oauthProviders.validation.issuerUrlRequired",
+        );
+      }
+    }
+
     editErrors = errors;
     return Object.keys(errors).length === 0;
+  }
+
+  /**
+   * The validate/enable payload for the direct provider open in the dialog
+   * (doc 01). The validation token covers the whole config, so the same fields
+   * go to `validate` and to the enabling PUT. `secret` is sent only when the
+   * admin re-entered it; otherwise the API keeps the stored secret.
+   */
+  function buildValidatePayload(secret?: string): ValidateSSOProviderPayload {
+    const payload: ValidateSSOProviderPayload = {
+      client_id: editForm.client_id.trim(),
+      provider: editingProvider?.provider.value,
+      issuer_url: issuerEditable
+        ? editForm.issuer_url.trim()
+        : (editingProvider?.issuer_url.value ?? ""),
+      redirect_url: editingProvider?.redirect_url.value ?? editRedirectUrl,
+      frontend_hosted_url: window.location.origin,
+      use_pkce: editForm.use_pkce,
+      link_by_verified_email: editForm.link_by_verified_email,
+    };
+    if (secret) payload.client_secret = secret;
+    if (isTenantFieldAvailable) payload.tenant_id = editForm.tenant_id.trim();
+    return payload;
+  }
+
+  /**
+   * doc 01 "Test connection": validate the current config without enabling.
+   * Runs the client-side checks first, then the validate call, and shows the
+   * result inline. Only offered for a saved direct provider.
+   */
+  async function testConnection() {
+    if (!editingProvider || isTesting || isEditSaving || isValidating) return;
+    if (!validateEditForm()) return;
+
+    const clientSecret = editForm.client_secret.trim();
+    const secretChanged =
+      clientSecret.length > 0 && clientSecret !== clientSecretPreview;
+
+    isTesting = true;
+    testResult = null;
+    try {
+      const result = await validateSSOProvider(
+        editingProvider.id,
+        buildValidatePayload(secretChanged ? clientSecret : undefined),
+      );
+      testResult = {
+        valid: result.valid,
+        message:
+          result.message ||
+          $_(
+            result.valid
+              ? "admin.settings.oauthProviders.setup.testPassed"
+              : "admin.settings.oauthProviders.toasts.validationFailed",
+          ),
+      };
+    } catch (err: any) {
+      testResult = {
+        valid: false,
+        message:
+          err?.message ||
+          $_("admin.settings.oauthProviders.toasts.validationFailed"),
+      };
+    } finally {
+      isTesting = false;
+    }
   }
 
   async function handleEditSubmit(asDraft = false) {
@@ -980,27 +1200,9 @@ SPDX-License-Identifier: Apache-2.0
     if (needsValidation) {
       isValidating = true;
       try {
-        const validatePayload: ValidateSSOProviderPayload = {
-          client_id: editForm.client_id.trim(),
-          provider: editingProvider.provider.value,
-          issuer_url: editingProvider.issuer_url.value,
-          redirect_url: editingProvider.redirect_url.value,
-          frontend_hosted_url: window.location.origin,
-          use_pkce: editForm.use_pkce,
-          link_by_verified_email: editForm.link_by_verified_email,
-        };
-
-        if (hasSecretChanged) {
-          validatePayload.client_secret = clientSecret;
-        }
-
-        if (isTenantFieldAvailable) {
-          validatePayload.tenant_id = editForm.tenant_id.trim();
-        }
-
         const result = await validateSSOProvider(
           editingProvider.id,
-          validatePayload,
+          buildValidatePayload(hasSecretChanged ? clientSecret : undefined),
         );
 
         if (!result.valid) {
@@ -1040,6 +1242,16 @@ SPDX-License-Identifier: Apache-2.0
           : null,
       };
       if (asDraft) payload.save_as_draft = true;
+
+      // Send the display name and issuer only when the admin can edit them, so
+      // a managed (proxy / Google / Microsoft) provider's fixed values are left
+      // untouched (doc 01).
+      if (nameEditable && editForm.name.trim()) {
+        payload.name = editForm.name.trim();
+      }
+      if (issuerEditable) {
+        payload.issuer_url = editForm.issuer_url.trim();
+      }
 
       if (isTenantFieldAvailable) {
         payload.tenant_id = editForm.tenant_id.trim();
@@ -1463,6 +1675,9 @@ SPDX-License-Identifier: Apache-2.0
                     <span class="status__dot"></span>
                     {cardStatusLabel(provider)}
                   </span>
+                  {#if missingFieldsLabel(provider)}
+                    <span class="status-missing">{missingFieldsLabel(provider)}</span>
+                  {/if}
                   {#if provider.use_grengin_proxy}
                     <!-- Read-only marker: the proxy is switched in the Configure
                          dialog, not here. -->
@@ -2266,6 +2481,26 @@ SPDX-License-Identifier: Apache-2.0
         {/if}
 
         {#if !editForm.use_grengin_proxy}
+          {#if nameEditable}
+            <div class="field-group">
+              <label class="field-label" for="edit-name"
+                >{$_("admin.settings.oauthProviders.form.name")}</label
+              >
+              <div class="input-wrapper">
+                <input
+                  id="edit-name"
+                  type="text"
+                  bind:value={editForm.name}
+                  placeholder={$_(
+                    "admin.settings.oauthProviders.form.namePlaceholder",
+                  )}
+                />
+              </div>
+              <span class="field-hint"
+                >{$_("admin.settings.oauthProviders.form.hints.name")}</span
+              >
+            </div>
+          {/if}
           {#if editRedirectUrl}
             <div class="field-group">
               <span class="field-label"
@@ -2418,6 +2653,46 @@ SPDX-License-Identifier: Apache-2.0
             >
           {/if}
         </div>
+
+        <!-- doc 01 — issuer / discovery URL. The admin's to enter for direct
+             Keycloak/Okta/OIDC; hidden for Google/Microsoft (fixed issuer,
+             marked non-editable by the detail endpoint) and on the proxy. -->
+        {#if issuerEditable}
+          <div class="field-group">
+            <label
+              class="field-label field-label--required"
+              for="edit-issuer-url"
+              >{$_("admin.settings.oauthProviders.form.issuerUrl")}</label
+            >
+            <div
+              class="input-wrapper"
+              class:input-wrapper--error={editErrors.issuer_url}
+            >
+              <input
+                id="edit-issuer-url"
+                type="text"
+                bind:value={editForm.issuer_url}
+                placeholder={$_(
+                  "admin.settings.oauthProviders.form.issuerUrlPlaceholder",
+                )}
+                aria-invalid={Boolean(editErrors.issuer_url)}
+                aria-describedby={editErrors.issuer_url
+                  ? "edit-issuer-url-error"
+                  : "edit-issuer-url-hint"}
+              />
+            </div>
+            {#if editErrors.issuer_url}
+              <span class="field-error" id="edit-issuer-url-error">
+                {@render alertCircleGlyph()}
+                <span>{editErrors.issuer_url}</span>
+              </span>
+            {:else}
+              <span class="field-hint" id="edit-issuer-url-hint"
+                >{$_("admin.settings.oauthProviders.form.hints.issuerUrl")}</span
+              >
+            {/if}
+          </div>
+        {/if}
         {/if}
 
         <!-- AC11 — the provider-specific required field sits directly under the
@@ -2476,6 +2751,37 @@ SPDX-License-Identifier: Apache-2.0
               {/if}
             </div>
           {/if}
+        {/if}
+
+        <!-- doc 01 "Test connection": validate the config without enabling.
+             Direct providers only — the proxy has no client to test. -->
+        {#if !editForm.use_grengin_proxy}
+          <div class="test-conn">
+            <button
+              class="btn-test"
+              type="button"
+              onclick={testConnection}
+              disabled={isTesting || isEditSaving || isValidating || isEditLoading}
+            >
+              {isTesting
+                ? $_("admin.settings.oauthProviders.actions.testing")
+                : $_("admin.settings.oauthProviders.actions.testConnection")}
+            </button>
+            <span class="field-hint"
+              >{$_("admin.settings.oauthProviders.setup.testConnectionHint")}</span
+            >
+            {#if testResult}
+              <div
+                class="test-result"
+                class:test-result--ok={testResult.valid}
+                class:test-result--fail={!testResult.valid}
+                role="status"
+              >
+                {@render alertCircleGlyph()}
+                <span>{testResult.message}</span>
+              </div>
+            {/if}
+          </div>
         {/if}
 
         <!-- AC10 — both switches are retained, restyled to the new dialog's
@@ -2595,13 +2901,18 @@ SPDX-License-Identifier: Apache-2.0
                     >{$_("admin.settings.oauthProviders.setup.pkceHint")}</span
                   >
                 </span>
-                <label class="status-switch status-switch--lg">
-                  <input type="checkbox" bind:checked={editForm.use_pkce} />
+                <!-- doc 01: PKCE is on and locked — the API refuses to turn it
+                     off. The switch is shown disabled so the state is clear. -->
+                <label class="status-switch status-switch--lg status-switch--locked">
+                  <input
+                    type="checkbox"
+                    checked={editForm.use_pkce}
+                    disabled
+                    aria-readonly="true"
+                  />
                   <span class="toggle"><span class="toggle-thumb"></span></span>
                   <span class="switch-state">
-                    {editForm.use_pkce
-                      ? $_("admin.settings.oauthProviders.common.enabled")
-                      : $_("admin.settings.oauthProviders.common.disabled")}
+                    {$_("admin.settings.oauthProviders.setup.pkceLocked")}
                   </span>
                 </label>
               </div>
@@ -4280,13 +4591,101 @@ SPDX-License-Identifier: Apache-2.0
     background: var(--oa-muted);
   }
 
-  .status--notset {
+  .status--notset,
+  .status--draft {
     color: var(--oa-chip-fg);
   }
 
-  .status--notset .status__dot {
+  .status--notset .status__dot,
+  .status--draft .status__dot {
     background: transparent;
     border: 1.6px solid var(--oa-chip-fg);
+  }
+
+  /* "Ready to enable" — set up but off, waiting on a test + enable (doc 01). */
+  .status--ready {
+    color: var(--oa-warn-fg);
+  }
+
+  .status--ready .status__dot {
+    background: var(--oa-warn-fg);
+  }
+
+  /* The fields a draft still needs, listed beside its badge (doc 01). */
+  .status-missing {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--oa-muted);
+  }
+
+  /* "Test connection" block in the Configure dialog (doc 01). */
+  .test-conn {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .btn-test {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--oa-card, transparent);
+    box-shadow: inset 0 0 0 1px var(--oa-icon-ring);
+    color: var(--oa-name);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      box-shadow 120ms ease,
+      background 120ms ease;
+  }
+
+  .btn-test:hover:not(:disabled) {
+    background: var(--oa-inert-bg);
+  }
+
+  .btn-test:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .test-result {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .test-result svg {
+    flex-shrink: 0;
+  }
+
+  .test-result--ok {
+    background: var(--oa-ok-bg);
+    color: var(--oa-via-fg);
+  }
+
+  .test-result--fail {
+    background: var(--oa-err-bg);
+    color: var(--oa-err);
+  }
+
+  /* A locked switch (PKCE): shown on, but not operable (doc 01). */
+  .status-switch--locked {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  .status-switch--locked input {
+    cursor: not-allowed;
   }
 
   /* "Managed by Grengin" / "Your app" marker chips. */

@@ -73,6 +73,7 @@
       "selectModel": "Seleccionar modelo",
       "selectModelFallback": "Seleccionar Modelo",
       "loadingModels": "Cargando modelos...",
+      "retryModels": "Reintentar",
       "modelUnavailable": "Tu último modelo ya no está disponible. Se cambió a {model}.",
       "selectConnectors": "Seleccionar conectores",
       "noToolsConnected": "No hay herramientas conectadas: abre para conectar una",
@@ -369,6 +370,10 @@
         "downloadError": "No se pudo descargar el archivo."
       },
       "expiryRequired": "Elige una fecha de caducidad o desmarca la opción de caducidad."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "Este archivo fue eliminado",
+      "fileDeletedBody": "Su contenido ya no está disponible."
     }
   }
 }

@@ -44,8 +44,12 @@ SPDX-License-Identifier: Apache-2.0
   // reads it out of the message text (ENGG-387, server-driven).
   let contentById = $state<Record<string, string>>({});
   let isLoadingContent = $state(false);
+  // Ids whose backing file was deleted (artifact fetched with content absent).
+  let deletedById = $state<Record<string, boolean>>({});
   // Effective content: in-memory (streaming) if present, else the fetched copy.
   let code = $derived(current.code || (current.id ? contentById[current.id] ?? "" : ""));
+  // The artifact's file was deleted server-side — show a notice, not an empty viewer.
+  let isDeleted = $derived(!!(current.id && deletedById[current.id]));
   // What the preview iframe runs: the artifact behind a CSP and storage shim (ENGG-462).
   let sandboxedDocument = $derived(type === "html" ? buildArtifactDocument(code) : "");
 
@@ -58,7 +62,15 @@ SPDX-License-Identifier: Apache-2.0
     if (id && current.code.length === 0 && contentById[id] === undefined && !isLoadingContent && !isStreaming) {
       isLoadingContent = true;
       getArtifact(id)
-        .then((a) => { contentById = { ...contentById, [id]: a.content ?? "" }; })
+        .then((a) => {
+          // Content absent → the backing file was deleted (grengin-api 1.0.4).
+          if (a.content == null) {
+            deletedById = { ...deletedById, [id]: true };
+            contentById = { ...contentById, [id]: "" };
+          } else {
+            contentById = { ...contentById, [id]: a.content };
+          }
+        })
         .catch(() => { contentById = { ...contentById, [id]: "" }; })
         .finally(() => { isLoadingContent = false; });
     }
@@ -216,6 +228,12 @@ SPDX-License-Identifier: Apache-2.0
       if (artifactId) {
         try {
           const artifact = await getArtifact(artifactId);
+          // Content absent → the backing file was deleted: nothing to download.
+          if (artifact.content == null) {
+            deletedById = { ...deletedById, [artifactId]: true };
+            triggerToast($_("chat.artifactPanel.fileDeletedTitle"));
+            return;
+          }
           downloadContent = artifact.content;
           downloadTitle = artifact.title || title;
           const kind = classifyArtifact(artifact.content_type, downloadTitle);
@@ -551,7 +569,28 @@ SPDX-License-Identifier: Apache-2.0
   {/if}
 
   <div class="artifact-body">
-    {#if isLoadingContent && code.length === 0}
+    {#if isDeleted}
+      <div class="artifact-deleted">
+        <svg
+          width="32"
+          height="32"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 6h18" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <line x1="10" y1="11" x2="10" y2="17" />
+          <line x1="14" y1="11" x2="14" y2="17" />
+        </svg>
+        <span class="artifact-deleted__title">{$_("chat.artifactPanel.fileDeletedTitle")}</span>
+        <span class="artifact-deleted__body">{$_("chat.artifactPanel.fileDeletedBody")}</span>
+      </div>
+    {:else if isLoadingContent && code.length === 0}
       <div class="artifact-loading">
         <span class="artifact-spinner"></span>
         <span>Loading artifact…</span>
@@ -648,6 +687,30 @@ SPDX-License-Identifier: Apache-2.0
 
   @keyframes artifactSpin {
     to { transform: rotate(360deg); }
+  }
+
+  /* Deleted-file notice — stands in for the viewer when the backing file is gone. */
+  .artifact-deleted {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary, #888);
+  }
+
+  .artifact-deleted__title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary, #ddd);
+  }
+
+  .artifact-deleted__body {
+    font-size: 13px;
+    color: var(--text-secondary, #888);
   }
 
   /* ── Multi-artifact tabs ── */

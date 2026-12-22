@@ -19,11 +19,12 @@ SPDX-License-Identifier: Apache-2.0
   import { formatNumber } from "$lib/utils/format.js";
   import { getAuthState, permissionsStore } from "$lib/features/auth/index.js";
   import {
-    addRoleToUser,
+    batchUpdateUserRoles,
     getUserRoleAssignments,
-    removeRoleFromUser,
+    type BatchFailedOperation,
     type Role,
   } from "$lib/api/admin/roles.js";
+  import { batchFailureMessage } from "../../roleBatchErrors.js";
   import { getDepartment } from "$lib/api/admin/departments.js";
 
   interface Props {
@@ -50,6 +51,14 @@ SPDX-License-Identifier: Apache-2.0
   let addRoleOpen = $state(false);
   let roleSearchQuery = $state("");
   let departmentCache = $state<Record<string, Department>>({});
+
+  // doc 02 — role changes in the editor are STAGED and sent as one
+  // all-or-nothing batch on Save. `pendingAddRoles` are global ("All
+  // departments") adds; `pendingRemoveIds` are assignment ids to remove.
+  // `roleFailedOp` is the one change the server refused on the last Save.
+  let pendingAddRoles = $state<Role[]>([]);
+  let pendingRemoveIds = $state<string[]>([]);
+  let roleFailedOp = $state<BatchFailedOperation | null>(null);
 
   // Form state
   let formData = $state({
@@ -105,7 +114,20 @@ SPDX-License-Identifier: Apache-2.0
     rolesOpen = true;
     addRoleOpen = false;
     roleSearchQuery = "";
+    resetRoleStaging();
     await loadUserRoles(user.id);
+  }
+
+  function closeEditModal() {
+    isEditModalOpen = false;
+    selectedUser = null;
+    resetRoleStaging();
+  }
+
+  function resetRoleStaging() {
+    pendingAddRoles = [];
+    pendingRemoveIds = [];
+    roleFailedOp = null;
   }
 
   function validateForm(): boolean {
@@ -167,6 +189,13 @@ SPDX-License-Identifier: Apache-2.0
 
     isSubmitting = true;
     try {
+      // Apply staged role changes first, as one all-or-nothing batch. If the
+      // server refuses one, keep the modal open with that change marked and
+      // leave the profile untouched so Save can be retried after a fix.
+      if (pendingAddRoles.length || pendingRemoveIds.length) {
+        const ok = await applyRoleBatch(selectedUser.id);
+        if (!ok) return;
+      }
       await usersStore.update(selectedUser.id, {
         email: formData.email,
         name: formData.name,
@@ -177,6 +206,7 @@ SPDX-License-Identifier: Apache-2.0
       await refreshDepartmentCounts();
       isEditModalOpen = false;
       selectedUser = null;
+      resetRoleStaging();
       toast.success($_('admin.users.userUpdatedSuccessfully'));
     } catch (err: any) {
       const errorMessage = err instanceof ApiError ? getLocalizedError(err, 'description', $_) : err.message;
@@ -213,6 +243,11 @@ SPDX-License-Identifier: Apache-2.0
       roleAssignmentsLoading = true;
       const { assignments } = await getUserRoleAssignments(userId);
       roleAssignments = assignments;
+      // Drop any staged removal whose assignment no longer exists (e.g. after a
+      // scope change committed in the scoping modal).
+      pendingRemoveIds = pendingRemoveIds.filter((id) =>
+        assignments.some((a) => a.id === id),
+      );
       const departmentIds = [
         ...new Set(
           assignments
@@ -260,25 +295,73 @@ SPDX-License-Identifier: Apache-2.0
     await loadUserRoles(userId);
   }
 
-  async function handleAddRoleGlobal(roleId: string) {
-    if (!selectedUser) return;
-    try {
-      await addRoleToUser(selectedUser.id, { role_id: roleId });
-      await loadUserRoles(selectedUser.id);
-    } catch (err: any) {
-      const errorMessage = err instanceof ApiError ? getLocalizedError(err, 'description', $_) : err.message;
-      toast.error(errorMessage || $_("admin.users.failedToAssignRoles"));
-    }
+  // ----- staged role changes (applied on Save, see applyRoleBatch) -----
+  function stageAddRole(role: Role) {
+    if (pendingAddRoles.some((r) => r.id === role.id)) return;
+    pendingAddRoles = [...pendingAddRoles, role];
+    roleFailedOp = null;
   }
 
-  async function handleRemoveAssignment(assignmentId: string) {
-    if (!selectedUser) return;
+  function unstageAddRole(roleId: string) {
+    pendingAddRoles = pendingAddRoles.filter((r) => r.id !== roleId);
+    roleFailedOp = null;
+  }
+
+  function stageRemoveAssignment(assignmentId: string) {
+    if (!pendingRemoveIds.includes(assignmentId)) {
+      pendingRemoveIds = [...pendingRemoveIds, assignmentId];
+    }
+    roleFailedOp = null;
+  }
+
+  function unstageRemoveAssignment(assignmentId: string) {
+    pendingRemoveIds = pendingRemoveIds.filter((id) => id !== assignmentId);
+    roleFailedOp = null;
+  }
+
+  /**
+   * Send the staged adds/removes as one batch. On success replace the editor's
+   * assignment list with the server's. On failure mark the refused change and
+   * show the message for its reason, leaving the modal open. Returns success.
+   */
+  async function applyRoleBatch(userId: string): Promise<boolean> {
+    const add = pendingAddRoles.map((r) => ({
+      role_id: r.id,
+      scope_department_id: null,
+    }));
+    const remove = [...pendingRemoveIds];
+    if (add.length + remove.length > 100) {
+      toast.error($_("admin.users.tooManyRoleChanges"));
+      return false;
+    }
     try {
-      await removeRoleFromUser(selectedUser.id, assignmentId);
-      await loadUserRoles(selectedUser.id);
+      const res = await batchUpdateUserRoles(userId, { add, remove });
+      roleAssignments = res.assignments;
+      await ensureDepartments(
+        res.assignments
+          .map((a) => a.scope_department_id)
+          .filter(Boolean) as string[],
+      );
+      pendingAddRoles = [];
+      pendingRemoveIds = [];
+      roleFailedOp = null;
+      return true;
     } catch (err: any) {
-      const errorMessage = err instanceof ApiError ? getLocalizedError(err, 'description', $_) : err.message;
-      toast.error(errorMessage || $_("admin.accessControl.failedToRemoveUser"));
+      if (err instanceof ApiError) {
+        const op = (err.body as { failed_operation?: BatchFailedOperation })
+          ?.failed_operation;
+        roleFailedOp = op ?? null;
+        toast.error(
+          batchFailureMessage(op, $_) ||
+            getLocalizedError(err, "description", $_) ||
+            $_("admin.users.failedToAssignRoles"),
+        );
+      } else {
+        toast.error(
+          (err as Error).message || $_("admin.users.failedToAssignRoles"),
+        );
+      }
+      return false;
     }
   }
 
@@ -417,11 +500,16 @@ SPDX-License-Identifier: Apache-2.0
     bind:rolesOpen
     bind:addRoleOpen
     bind:roleSearchQuery
-    onClose={() => (isEditModalOpen = false)}
+    {pendingAddRoles}
+    {pendingRemoveIds}
+    {roleFailedOp}
+    onClose={closeEditModal}
     onSubmit={handleUpdate}
-    {handleAddRoleGlobal}
+    {stageAddRole}
+    {unstageAddRole}
     {openRoleScoping}
-    {handleRemoveAssignment}
+    {stageRemoveAssignment}
+    {unstageRemoveAssignment}
     {closeRoleSearch}
   />
 

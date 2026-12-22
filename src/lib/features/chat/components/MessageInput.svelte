@@ -76,6 +76,8 @@ SPDX-License-Identifier: Apache-2.0
     /** True once the registry has loaded and a valid model is confirmed; gates send. */
     modelReady?: boolean;
     modelsError?: string | null;
+    /** Retry loading the model registry after a failure (e.g. GET /models 503). */
+    onReloadModels?: () => void;
     /** The composer's Tools feed. The main chat passes the backend-filtered
         GET /mcp-servers?chat_tools=true rows (with `enabled_in_chat` and
         `connection_state`); the project workspace passes the older unfiltered
@@ -115,6 +117,7 @@ SPDX-License-Identifier: Apache-2.0
     loadingModels = false,
     modelReady = true,
     modelsError = null,
+    onReloadModels,
     mcpServers = [],
     selectedMcpServers = [],
     loadingMcpServers = false,
@@ -2453,7 +2456,21 @@ SPDX-License-Identifier: Apache-2.0
                       <span>{$_("chat.messageInput.loadingModels")}</span>
                     </div>
                   {:else if modelsError}
-                    <div class="dropdown-error">{modelsError}</div>
+                    <div class="dropdown-error">
+                      <span>{modelsError}</span>
+                      {#if onReloadModels}
+                        <button
+                          class="dropdown-retry"
+                          type="button"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onReloadModels?.();
+                          }}
+                        >
+                          {$_("chat.messageInput.retryModels")}
+                        </button>
+                      {/if}
+                    </div>
                   {:else if textBrands.length === 0}
                     <div class="dropdown-empty">
                       {$_("chat.messageInput.noModels")}
@@ -4836,6 +4853,23 @@ SPDX-License-Identifier: Apache-2.0
 
   .dropdown-error {
     color: var(--brand-red);
+    flex-direction: column;
+  }
+
+  .dropdown-retry {
+    appearance: none;
+    border: 1px solid var(--glass-stroke-dark);
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--gx-font);
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .dropdown-retry:hover {
+    background: var(--glass-stroke-dark);
   }
 
   .loading-spinner {

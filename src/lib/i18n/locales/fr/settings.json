@@ -8,7 +8,37 @@
       "promptSettings": "Paramètres des Instructions",
       "promptSettingsAria": "Gérer vos préférences d'instructions",
       "skills": "Compétences",
-      "skillsAria": "Gérer vos compétences"
+      "skillsAria": "Gérer vos compétences",
+      "usage": "Utilisation",
+      "usageAria": "Voir votre utilisation"
+    },
+    "usage": {
+      "title": "Votre utilisation",
+      "subtitle": "Vos propres requêtes, tokens et coût. Ces chiffres ne concernent que vous et peuvent différer des analyses d'administration.",
+      "rangeLabel": "Plage de dates",
+      "startDate": "Du",
+      "endDate": "Au",
+      "loading": "Chargement de votre utilisation…",
+      "retry": "Réessayer",
+      "totalRequests": "Requêtes",
+      "totalTokens": "Tokens",
+      "totalCost": "Coût",
+      "dailyTrend": "Utilisation quotidienne",
+      "byModel": "Par modèle",
+      "model": "Modèle",
+      "requests": "Requêtes",
+      "tokens": "Tokens",
+      "cost": "Coût",
+      "costUsd": "Coût (USD)",
+      "emptyTitle": "Aucune utilisation sur cette période",
+      "emptyBody": "Vous n'avez aucune requête facturée pour les dates choisies.",
+      "errors": {
+        "invalidDate": "Saisissez une date valide.",
+        "endInFuture": "La date de fin ne peut pas être dans le futur.",
+        "startAfterEnd": "La date de début doit être antérieure ou égale à la date de fin.",
+        "rangeTooLong": "Choisissez une plage de 365 jours ou moins.",
+        "loadFailed": "Impossible de charger votre utilisation. Réessayez."
+      }
     }
   },
   "userIntegrations": {

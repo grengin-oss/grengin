@@ -8,7 +8,37 @@
       "integrations": "Connectors",
       "integrationsAria": "Manage your connectors",
       "promptSettings": "Prompt Settings",
-      "promptSettingsAria": "Manage your prompt preferences"
+      "promptSettingsAria": "Manage your prompt preferences",
+      "usage": "Usage",
+      "usageAria": "View your usage"
+    },
+    "usage": {
+      "title": "Your usage",
+      "subtitle": "Your own requests, tokens and cost. These figures are just for you and may differ from the admin analytics.",
+      "rangeLabel": "Date range",
+      "startDate": "From",
+      "endDate": "To",
+      "loading": "Loading your usage…",
+      "retry": "Try again",
+      "totalRequests": "Requests",
+      "totalTokens": "Tokens",
+      "totalCost": "Cost",
+      "dailyTrend": "Daily usage",
+      "byModel": "By model",
+      "model": "Model",
+      "requests": "Requests",
+      "tokens": "Tokens",
+      "cost": "Cost",
+      "costUsd": "Cost (USD)",
+      "emptyTitle": "No usage in this range",
+      "emptyBody": "You have no charged requests for the dates you picked.",
+      "errors": {
+        "invalidDate": "Enter a valid date.",
+        "endInFuture": "The end date can't be in the future.",
+        "startAfterEnd": "The start date must be on or before the end date.",
+        "rangeTooLong": "Pick a range of 365 days or fewer.",
+        "loadFailed": "We couldn't load your usage. Try again."
+      }
     }
   },
   "userSkills": {

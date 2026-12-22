@@ -85,6 +85,7 @@
       "selectModel": "Select model",
       "selectModelFallback": "Select Model",
       "loadingModels": "Loading models...",
+      "retryModels": "Retry",
       "modelUnavailable": "Your last model is no longer available. Switched to {model}.",
       "selectConnectors": "Select connectors",
       "noToolsConnected": "No tools connected — open to connect one",
@@ -369,6 +370,10 @@
         "downloadError": "Couldn't download the file."
       },
       "expiryRequired": "Choose an expiry date, or uncheck the expiry option."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "This file was deleted",
+      "fileDeletedBody": "Its contents are no longer available."
     }
   }
 }

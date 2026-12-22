@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "Ajouter le rôle {role} globalement",
       "addRoleScopedAria": "Ajouter le rôle {role} avec portée départementale",
       "departmentResultsLabel": "Résultats de recherche des départements",
-      "roleOptionsLabel": "Rôles à ajouter"
+      "roleOptionsLabel": "Rôles à ajouter",
+      "pendingAddTag": "Sera ajouté",
+      "pendingRemoveTag": "Sera supprimé",
+      "tooManyRoleChanges": "Vous pouvez modifier au maximum 100 rôles à la fois. Enregistrez par lots plus petits.",
+      "undoRemoveRoleAria": "Annuler la suppression de {role}",
+      "undoAddRoleAria": "Annuler l'ajout de {role}"
     },
     "departments": {
       "title": "Départements",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "Retirer l'accès administrateur",
       "removeAdminConfirmMessage": "Êtes-vous sûr de vouloir retirer l'accès administrateur à {name} ?",
       "removeAdminConfirmWarning": "Cette personne ne pourra plus gérer ce département.",
-      "prompts": "Instructions"
+      "prompts": "Instructions",
+      "membersMoveToParent": "Ils seront déplacés vers l'équipe parente.",
+      "membersMoveToParentNamed": "Ils seront déplacés vers {parent}.",
+      "budgetAvailableTooltip": "Inclut les dépenses des sous-équipes."
     },
     "settings": {
       "title": "Authentification",
@@ -335,7 +343,9 @@
           "close": "Fermer",
           "browseProviders": "Parcourir les fournisseurs",
           "finishSetup": "Terminer la configuration",
-          "saveDraft": "Enregistrer comme brouillon"
+          "saveDraft": "Enregistrer comme brouillon",
+          "testConnection": "Tester la connexion",
+          "testing": "Test en cours…"
         },
         "messages": {
           "loading": "Chargement des fournisseurs OAuth...",
@@ -378,8 +388,14 @@
             "clientId": "L'ID d'application (client) fourni par votre fournisseur d'identité.",
             "clientSecretAzure": "Disponible dans le portail Azure → Inscriptions d'applications → votre application → Certificats et secrets → générez un nouveau secret client.",
             "clientSecret": "Le secret client généré pour cette application par votre fournisseur d'identité.",
-            "tenantId": "L'ID d'annuaire (locataire) de votre locataire Microsoft Entra ID."
-          }
+            "tenantId": "L'ID d'annuaire (locataire) de votre locataire Microsoft Entra ID.",
+            "name": "Affiché aux utilisateurs sur l'écran de connexion.",
+            "issuerUrl": "Une URL de realm (https://id.example.com/realms/acme) ou l'URL de découverte."
+          },
+          "name": "Nom affiché",
+          "namePlaceholder": "p. ex. SSO de l'entreprise",
+          "issuerUrl": "URL de l'émetteur",
+          "issuerUrlPlaceholder": "Saisissez l'URL de l'émetteur ou de découverte"
         },
         "validation": {
           "clientIdRequired": "L'ID client est requis",
@@ -387,7 +403,8 @@
           "clientSecretRequired": "Le secret client est requis",
           "clientSecretInvalid": "Le secret client contient des caractères invalides",
           "tenantIdRequired": "L'ID du locataire est requis",
-          "tenantIdInvalid": "L'ID du locataire contient des caractères invalides"
+          "tenantIdInvalid": "L'ID du locataire contient des caractères invalides",
+          "issuerUrlRequired": "L'URL de l'émetteur est requise"
         },
         "aria": {
           "toggleProviderStatus": "Basculer le statut du fournisseur {name}",
@@ -459,7 +476,10 @@
         "status": {
           "active": "Actif",
           "disabled": "Désactivé",
-          "notset": "Non configuré"
+          "notset": "Non configuré",
+          "draft": "Brouillon",
+          "ready": "Prêt à activer",
+          "missingFields": "Manquant : {fields}"
         },
         "sections": {
           "viaGrengin": "Via Grengin",
@@ -515,7 +535,10 @@
           "errors": {
             "fieldRequired": "Requis pour l'activer.",
             "setupIncomplete": "Renseignez les champs obligatoires avant d'activer ce fournisseur."
-          }
+          },
+          "testConnectionHint": "Vérifiez la configuration auprès de votre fournisseur avant d'activer.",
+          "testPassed": "Connexion vérifiée.",
+          "pkceLocked": "Activé (requis)"
         },
         "dialogs": {
           "lockout": {
@@ -529,6 +552,13 @@
             "hint": "Personne ne perd son compte. Les gens se connectent avec le même bouton.",
             "confirm": "Basculer vers Direct"
           }
+        },
+        "fields": {
+          "name": "nom",
+          "client_id": "ID client",
+          "client_secret": "Secret client",
+          "issuer_url": "URL de l'émetteur",
+          "redirect_url": "URL de redirection"
         }
       }
     },
@@ -682,7 +712,19 @@
       "usersStatLabel": "Utilisateurs",
       "showLess": "Afficher moins",
       "footerSummary": "{count} autorisations sélectionnées dans {categories} catégories",
-      "viewMatrix": "Matrice"
+      "viewMatrix": "Matrice",
+      "userRoleMemberNote": "Sur le rôle Utilisateur intégré, seules les fonctionnalités membre (comme le partage de conversations) peuvent être activées ou désactivées.",
+      "batchReasons": {
+        "not_allowed": "Vous ne pouvez pas modifier ce rôle pour cette personne.",
+        "role_not_found": "Ce rôle n'existe plus. Actualisez et réessayez.",
+        "department_not_found": "Ce département n'existe plus. Actualisez et réessayez.",
+        "assignment_not_found": "Cette attribution a déjà été supprimée. Actualisez et réessayez.",
+        "department_required": "Ce rôle nécessite un département. Choisissez-en un et réessayez.",
+        "scope_conflict": "Choisissez soit Tous les départements, soit des départements spécifiques.",
+        "added_and_removed": "La même modification a été à la fois ajoutée et supprimée. Vérifiez vos modifications et réessayez.",
+        "last_super_admin": "Vous ne pouvez pas supprimer le dernier super administrateur.",
+        "changed_meanwhile": "Ces rôles ont changé depuis que vous avez ouvert cette fenêtre. Actualisez et réessayez."
+      }
     },
     "mcpServers": {
       "title": "Serveurs MCP",
@@ -1393,6 +1435,17 @@
         "chat_share_updated": "Partage de conversation mis à jour",
         "chat_share_revoked": "Partage de conversation révoqué",
         "chat_share_forked": "Partage de conversation dupliqué"
+      },
+      "reasons": {
+        "own_roles": "Ne peut pas modifier ses propres rôles",
+        "role_not_assignable": "Non autorisé à attribuer ce rôle",
+        "connector_admin_only": "Réservé aux administrateurs de connecteurs",
+        "system_role_fixed": "Le rôle intégré ne peut pas être modifié",
+        "system_role_name_fixed": "Le nom du rôle intégré ne peut pas être modifié",
+        "member_features_only": "Seules les fonctionnalités membre peuvent être modifiées",
+        "missing_role_permissions": "Autorisations manquantes pour ce rôle",
+        "own_membership": "Ne peut pas modifier sa propre appartenance",
+        "leaves_top_level_team": "Laisserait l'équipe de premier niveau sans administrateur"
       }
     },
     "maintenance": {

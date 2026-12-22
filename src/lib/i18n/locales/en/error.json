@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "SSO provider `{provider}` is disabled by an {app} administrator",
           "solution": "Please contact your {app} administrator to enable SSO for `{provider}` or use a different authentication method"
+        },
+        "setup_incomplete": {
+          "description": "This sign-in provider can't be enabled until its setup is finished.",
+          "solution": "Fill in {fields}, then validate the provider and enable it."
         }
       },
       "no_token": {
         "description": "No authentication token available",
         "solution": "Please log in to continue"
+      },
+      "move_reopens_budget": {
+        "description": "A budget above this department is used up, and moving the department's spending away would let it be spent again.",
+        "solution": "Raise that budget first, or move the department after its budget period ends."
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "Something went wrong",
       "solution": "An unexpected error occurred. Please try again"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "This workspace has reached its budget, so the model can't run right now.",
+        "solution": "Ask an administrator to raise the budget, then try again."
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "Your team isn't allowed to use {model} from {provider}.",
+      "solution": "Pick another model, or ask an administrator to allow this one for your team."
     }
   }
 }

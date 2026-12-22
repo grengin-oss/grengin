@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "El proveedor SSO `{provider}` está deshabilitado por un administrador {app}",
           "solution": "Por favor, contacte a su administrador {app} para habilitar SSO para `{provider}` o use un método de autenticación diferente"
+        },
+        "setup_incomplete": {
+          "description": "Este proveedor de inicio de sesión no se puede activar hasta que se complete su configuración.",
+          "solution": "Completa {fields}, luego valida el proveedor y actívalo."
         }
       },
       "no_token": {
         "description": "No hay token de autenticación disponible",
         "solution": "Por favor, inicie sesión para continuar"
+      },
+      "move_reopens_budget": {
+        "description": "Un presupuesto por encima de este departamento está agotado, y mover el gasto del departamento a otro lugar permitiría volver a gastarlo.",
+        "solution": "Aumenta primero ese presupuesto, o mueve el departamento después de que termine su período presupuestario."
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "Algo salió mal",
       "solution": "Ocurrió un error inesperado. Por favor, intente de nuevo"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "Este espacio de trabajo alcanzó su presupuesto, por lo que el modelo no puede ejecutarse ahora.",
+        "solution": "Pide a un administrador que aumente el presupuesto y vuelve a intentarlo."
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "Tu equipo no tiene permiso para usar {model} de {provider}.",
+      "solution": "Elige otro modelo o pide a un administrador que permita este para tu equipo."
     }
   }
 }

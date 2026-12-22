@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "ロール {role} をグローバルに追加",
       "addRoleScopedAria": "ロール {role} を部門スコープ付きで追加",
       "departmentResultsLabel": "部門検索結果",
-      "roleOptionsLabel": "追加するロール"
+      "roleOptionsLabel": "追加するロール",
+      "pendingAddTag": "追加されます",
+      "pendingRemoveTag": "削除されます",
+      "tooManyRoleChanges": "一度に変更できるロールは最大100件です。小分けにして保存してください。",
+      "undoRemoveRoleAria": "{role} の削除を元に戻す",
+      "undoAddRoleAria": "{role} の追加を元に戻す"
     },
     "departments": {
       "title": "部門",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "管理者アクセスを削除",
       "removeAdminConfirmMessage": "{name}の管理者アクセスを削除してもよろしいですか？",
       "removeAdminConfirmWarning": "このユーザーはこの部門を管理できなくなります。",
-      "prompts": "プロンプト"
+      "prompts": "プロンプト",
+      "membersMoveToParent": "上位チームに移動します。",
+      "membersMoveToParentNamed": "{parent} に移動します。",
+      "budgetAvailableTooltip": "サブチームの支出を含みます。"
     },
     "settings": {
       "title": "認証",
@@ -335,7 +343,9 @@
           "close": "閉じる",
           "browseProviders": "プロバイダーを参照",
           "finishSetup": "設定を完了",
-          "saveDraft": "下書きとして保存"
+          "saveDraft": "下書きとして保存",
+          "testConnection": "接続をテスト",
+          "testing": "テスト中…"
         },
         "messages": {
           "loading": "OAuthプロバイダーを読み込み中...",
@@ -378,8 +388,14 @@
             "clientId": "ID プロバイダーが発行したアプリケーション (クライアント) ID です。",
             "clientSecretAzure": "Azure Portal → アプリの登録 → 対象アプリ → 証明書とシークレット で新しいクライアント シークレットを生成してください。",
             "clientSecret": "ID プロバイダーがこのアプリケーション用に生成したクライアント シークレットです。",
-            "tenantId": "Microsoft Entra ID テナントのディレクトリ (テナント) ID です。"
-          }
+            "tenantId": "Microsoft Entra ID テナントのディレクトリ (テナント) ID です。",
+            "name": "サインイン画面でユーザーに表示されます。",
+            "issuerUrl": "realm URL（https://id.example.com/realms/acme）またはディスカバリURL。"
+          },
+          "name": "表示名",
+          "namePlaceholder": "例: 会社のSSO",
+          "issuerUrl": "発行者URL",
+          "issuerUrlPlaceholder": "発行者URLまたはディスカバリURLを入力"
         },
         "validation": {
           "clientIdRequired": "クライアントIDは必須です",
@@ -387,7 +403,8 @@
           "clientSecretRequired": "クライアントシークレットは必須です",
           "clientSecretInvalid": "クライアントシークレットに無効な文字が含まれています",
           "tenantIdRequired": "テナントIDは必須です",
-          "tenantIdInvalid": "テナントIDに無効な文字が含まれています"
+          "tenantIdInvalid": "テナントIDに無効な文字が含まれています",
+          "issuerUrlRequired": "発行者URLは必須です"
         },
         "aria": {
           "toggleProviderStatus": "{name}プロバイダーの状態を切り替え",
@@ -459,7 +476,10 @@
         "status": {
           "active": "有効",
           "disabled": "無効",
-          "notset": "未設定"
+          "notset": "未設定",
+          "draft": "下書き",
+          "ready": "有効化の準備完了",
+          "missingFields": "未入力: {fields}"
         },
         "sections": {
           "viaGrengin": "Grengin 経由",
@@ -515,7 +535,10 @@
           "errors": {
             "fieldRequired": "有効にするには必須です。",
             "setupIncomplete": "このプロバイダーを有効にする前に必須項目を入力してください。"
-          }
+          },
+          "testConnectionHint": "有効化する前にプロバイダーで構成を確認します。",
+          "testPassed": "接続を確認しました。",
+          "pkceLocked": "オン（必須）"
         },
         "dialogs": {
           "lockout": {
@@ -529,6 +552,13 @@
             "hint": "誰もアカウントを失いません。利用者は同じボタンでサインインを続けられます。",
             "confirm": "直接接続に切り替え"
           }
+        },
+        "fields": {
+          "name": "名前",
+          "client_id": "クライアントID",
+          "client_secret": "クライアントシークレット",
+          "issuer_url": "発行者URL",
+          "redirect_url": "リダイレクトURL"
         }
       }
     },
@@ -682,7 +712,19 @@
       "usersStatLabel": "ユーザー",
       "showLess": "表示を減らす",
       "footerSummary": "{categories} 個のカテゴリで {count} 件の権限を選択",
-      "viewMatrix": "マトリックス"
+      "viewMatrix": "マトリックス",
+      "userRoleMemberNote": "組み込みのユーザーロールでは、メンバー機能（チャットの共有など）のみをオン/オフできます。",
+      "batchReasons": {
+        "not_allowed": "この人物のこのロールは変更できません。",
+        "role_not_found": "そのロールは存在しません。更新してもう一度お試しください。",
+        "department_not_found": "その部門は存在しません。更新してもう一度お試しください。",
+        "assignment_not_found": "その割り当ては既に削除されています。更新してもう一度お試しください。",
+        "department_required": "このロールには部門が必要です。部門を選択してもう一度お試しください。",
+        "scope_conflict": "「すべての部門」か特定の部門のどちらかを選択してください。",
+        "added_and_removed": "同じ変更が追加と削除の両方で指定されています。変更を確認してもう一度お試しください。",
+        "last_super_admin": "最後のスーパー管理者は削除できません。",
+        "changed_meanwhile": "開いてからこれらのロールが変更されました。更新してもう一度お試しください。"
+      }
     },
     "mcpServers": {
       "title": "MCPサーバー",
@@ -1393,6 +1435,17 @@
         "chat_share_updated": "チャット共有を更新しました",
         "chat_share_revoked": "チャット共有を取り消しました",
         "chat_share_forked": "チャット共有をフォークしました"
+      },
+      "reasons": {
+        "own_roles": "自分自身のロールは変更できません",
+        "role_not_assignable": "このロールを割り当てる権限がありません",
+        "connector_admin_only": "コネクタ管理者のみ",
+        "system_role_fixed": "組み込みロールは変更できません",
+        "system_role_name_fixed": "組み込みロールの名前は変更できません",
+        "member_features_only": "メンバー機能のみ変更できます",
+        "missing_role_permissions": "このロールに必要な権限がありません",
+        "own_membership": "自分自身のメンバーシップは変更できません",
+        "leaves_top_level_team": "最上位チームが管理者不在になります"
       }
     },
     "maintenance": {

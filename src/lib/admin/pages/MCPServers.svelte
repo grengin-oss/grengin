@@ -48,6 +48,8 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../api/admin/connectors.js";
   import { isRetiredSqlxServer } from "../mcpServerPolicy";
   import { setPageTitle } from "../../utils/pageTitle";
+  import { permissionsStore } from "../../features/auth/index.js";
+  import { PERMISSIONS } from "../../features/auth/permissions.js";
 
   $effect(() => {
     setPageTitle($_("sidebar.connectors"));
@@ -55,6 +57,14 @@ SPDX-License-Identifier: Apache-2.0
 
   let servers = $state<MCPServer[]>([]);
   let isLoading = $state(false);
+
+  // doc 06 — for anyone without org-wide `mcp_servers:admin` (Observer,
+  // Department Admin, custom view-only roles) the server's `connection_config`
+  // is reduced, and the edit form reads `oauth_broker` from it. So only a full
+  // org-wide admin may open the edit form.
+  const canAdminConnectors = $derived(
+    permissionsStore.isPermissionGlobal(PERMISSIONS.mcpServers.admin),
+  );
 
   // ----- Browse connectors (ENGG-511) -----
   // The catalog picker lives here too now; it reuses connectorsStore so the
@@ -595,6 +605,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function openEditModal(server: MCPServer) {
+    // Guard: view-only users get a reduced connection_config that would break
+    // the form (missing oauth_broker). The Edit buttons are hidden for them too.
+    if (!canAdminConnectors) return;
     formData = {
       name: server.name ?? "",
       description: server.description ?? "",
@@ -1096,7 +1109,7 @@ SPDX-License-Identifier: Apache-2.0
       <span>{$_("admin.mcpServers.connect")}</span>
     </button>
   {/if}
-  {#if isCustomConnector(server)}
+  {#if isCustomConnector(server) && canAdminConnectors}
     <button
       class="icon-btn icon-btn--plain"
       type="button"
@@ -1176,7 +1189,7 @@ SPDX-License-Identifier: Apache-2.0
             ? $_("admin.mcpServers.testing")
             : $_("admin.mcpServers.retry")}
         </button>
-        {#if isCustomConnector(server)}
+        {#if isCustomConnector(server) && canAdminConnectors}
           <button
             class="icon-btn icon-btn--plain"
             type="button"

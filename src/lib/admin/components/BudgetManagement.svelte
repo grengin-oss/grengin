@@ -193,7 +193,10 @@ SPDX-License-Identifier: Apache-2.0
         <span class="kpi-budget__unit">{distributedPercent.toFixed(1)}%</span>
       </div>
       <div class="kpi-budget">
-        <span class="kpi-budget__label">{$_('admin.departments.budgetAvailable')}</span>
+        <span
+          class="kpi-budget__label"
+          title={$_('admin.departments.budgetAvailableTooltip')}
+        >{$_('admin.departments.budgetAvailable')}</span>
         <span class="kpi-budget__value positive">{formatCurrency(budgetOverview.budget_available)}</span>
         <span class="kpi-budget__unit">{availablePercent.toFixed(1)}%</span>
       </div>

@@ -58,6 +58,9 @@ SPDX-License-Identifier: Apache-2.0
       for (const { r, user } of failures) {
         if (r.reason instanceof ApiError && r.reason.status === 409) {
           toast.error($_('projects.alreadyMember', { values: { name: user.name || user.email } }));
+        } else if (r.reason instanceof ApiError && r.reason.status === 404) {
+          // 6302 — the person is deleted, suspended, pending or unknown.
+          toast.error($_('projects.addMemberInactive', { values: { name: user.name || user.email } }));
         } else {
           toast.error($_('projects.addMemberError'));
           break;

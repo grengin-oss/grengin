@@ -224,7 +224,12 @@
       "addRoleGlobalAria": "Add role {role} globally",
       "addRoleScopedAria": "Add role {role} with department scoping",
       "departmentResultsLabel": "Department search results",
-      "roleOptionsLabel": "Roles to add"
+      "roleOptionsLabel": "Roles to add",
+      "pendingAddTag": "Will be added",
+      "pendingRemoveTag": "Will be removed",
+      "tooManyRoleChanges": "You can change at most 100 roles at once. Save in smaller batches.",
+      "undoRemoveRoleAria": "Undo removing {role}",
+      "undoAddRoleAria": "Undo adding {role}"
     },
     "departments": {
       "title": "Departments",
@@ -396,7 +401,10 @@
       "failedToSearchUsers": "Failed to search users",
       "removeAdminConfirmTitle": "Remove Admin Access",
       "removeAdminConfirmMessage": "Are you sure you want to remove admin access for {name}?",
-      "removeAdminConfirmWarning": "They will no longer be able to manage this department."
+      "removeAdminConfirmWarning": "They will no longer be able to manage this department.",
+      "membersMoveToParent": "They'll move up to the parent team.",
+      "membersMoveToParentNamed": "They'll move to {parent}.",
+      "budgetAvailableTooltip": "Includes spending in sub-teams."
     },
     "settings": {
       "title": "Authentication",
@@ -427,7 +435,9 @@
           "close": "Close",
           "browseProviders": "Browse Providers",
           "finishSetup": "Finish setup",
-          "saveDraft": "Save as draft"
+          "saveDraft": "Save as draft",
+          "testConnection": "Test connection",
+          "testing": "Testing…"
         },
         "messages": {
           "loading": "Loading OAuth providers...",
@@ -470,8 +480,14 @@
             "clientId": "The application (client) ID issued by your identity provider.",
             "clientSecretAzure": "Found in Azure Portal → App registrations → your app → Certificates & secrets → generate a new client secret.",
             "clientSecret": "The client secret generated for this application by your identity provider.",
-            "tenantId": "The directory (tenant) ID of your Microsoft Entra ID tenant."
-          }
+            "tenantId": "The directory (tenant) ID of your Microsoft Entra ID tenant.",
+            "name": "Shown to people on the sign-in screen.",
+            "issuerUrl": "A realm URL (https://id.example.com/realms/acme) or the discovery URL."
+          },
+          "name": "Display name",
+          "namePlaceholder": "e.g. Company SSO",
+          "issuerUrl": "Issuer URL",
+          "issuerUrlPlaceholder": "Enter the issuer or discovery URL"
         },
         "validation": {
           "clientIdRequired": "Client ID is required",
@@ -479,7 +495,8 @@
           "clientSecretRequired": "Client secret is required",
           "clientSecretInvalid": "Client secret contains invalid characters",
           "tenantIdRequired": "Tenant ID is required",
-          "tenantIdInvalid": "Tenant ID contains invalid characters"
+          "tenantIdInvalid": "Tenant ID contains invalid characters",
+          "issuerUrlRequired": "Issuer URL is required"
         },
         "aria": {
           "toggleProviderStatus": "Toggle {name} provider status",
@@ -551,7 +568,10 @@
         "status": {
           "active": "Active",
           "disabled": "Disabled",
-          "notset": "Not set up"
+          "notset": "Not set up",
+          "draft": "Draft",
+          "ready": "Ready to enable",
+          "missingFields": "Missing: {fields}"
         },
         "sections": {
           "viaGrengin": "Via Grengin",
@@ -607,7 +627,10 @@
           "errors": {
             "fieldRequired": "Required to turn this on.",
             "setupIncomplete": "Finish the required fields before enabling this provider."
-          }
+          },
+          "testConnectionHint": "Check the configuration with your provider before enabling.",
+          "testPassed": "Connection verified.",
+          "pkceLocked": "On (required)"
         },
         "dialogs": {
           "lockout": {
@@ -621,6 +644,13 @@
             "hint": "Nobody loses their account. People keep signing in with the same button.",
             "confirm": "Switch to Direct"
           }
+        },
+        "fields": {
+          "name": "name",
+          "client_id": "Client ID",
+          "client_secret": "Client secret",
+          "issuer_url": "Issuer URL",
+          "redirect_url": "Redirect URL"
         }
       }
     },
@@ -774,7 +804,19 @@
       "usersStatLabel": "Users",
       "showLess": "Show less",
       "footerSummary": "{count} permissions selected across {categories} categories",
-      "viewMatrix": "Matrix"
+      "viewMatrix": "Matrix",
+      "userRoleMemberNote": "On the built-in User role, only member features (like sharing chats) can be turned on or off.",
+      "batchReasons": {
+        "not_allowed": "You can't change this role for this person.",
+        "role_not_found": "That role no longer exists. Refresh and try again.",
+        "department_not_found": "That department no longer exists. Refresh and try again.",
+        "assignment_not_found": "That assignment was already removed. Refresh and try again.",
+        "department_required": "This role needs a department. Choose one and try again.",
+        "scope_conflict": "Choose either All departments or specific departments.",
+        "added_and_removed": "The same change was both added and removed. Review your changes and try again.",
+        "last_super_admin": "You can't remove the last Super Admin.",
+        "changed_meanwhile": "These roles changed since you opened this. Refresh and try again."
+      }
     },
     "mcpServers": {
       "title": "MCP Servers",
@@ -1485,6 +1527,17 @@
         "chat_share_updated": "Chat Share Updated",
         "chat_share_revoked": "Chat Share Revoked",
         "chat_share_forked": "Chat Share Forked"
+      },
+      "reasons": {
+        "own_roles": "Can't change their own roles",
+        "role_not_assignable": "Not allowed to assign this role",
+        "connector_admin_only": "Connector admins only",
+        "system_role_fixed": "Built-in role can't be changed",
+        "system_role_name_fixed": "Built-in role name can't be changed",
+        "member_features_only": "Only member features can be changed",
+        "missing_role_permissions": "Missing permissions for this role",
+        "own_membership": "Can't change their own membership",
+        "leaves_top_level_team": "Would leave the top-level team without an admin"
       }
     },
     "maintenance": {
