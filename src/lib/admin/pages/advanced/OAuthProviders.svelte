@@ -190,6 +190,9 @@ SPDX-License-Identifier: Apache-2.0
     link_by_verified_email: true,
     client_secret_expires_at: "",
   });
+  // The expiry date as loaded, so a save that didn't touch it leaves the stored
+  // timestamp exactly as it is instead of rewriting it to midnight UTC.
+  let loadedSecretExpiry = "";
   /** `required_fields` for the provider open in the dialog (catalog, doc 01). */
   let editRequiredFields = $state<string[]>([]);
   /** Whether the "Test connection" validate call is in flight. */
@@ -887,6 +890,7 @@ SPDX-License-Identifier: Apache-2.0
       link_by_verified_email: true,
       client_secret_expires_at: "",
     };
+    loadedSecretExpiry = "";
     editTitle = provider.name;
     editProviderKey = provider.provider;
     editSaved = false;
@@ -934,6 +938,7 @@ SPDX-License-Identifier: Apache-2.0
           ? data.client_secret_expires_at.slice(0, 10)
           : "",
       };
+      loadedSecretExpiry = editForm.client_secret_expires_at;
       editRedirectUrl =
         typeof data.redirect_url === "string"
           ? data.redirect_url
@@ -1237,11 +1242,13 @@ SPDX-License-Identifier: Apache-2.0
         jit_provisioning: editForm.allow_self_provisioning,
         use_pkce: editForm.use_pkce,
         link_by_verified_email: editForm.link_by_verified_email,
-        client_secret_expires_at: editForm.client_secret_expires_at
-          ? editForm.client_secret_expires_at
-          : null,
       };
       if (asDraft) payload.save_as_draft = true;
+      // The date input gives YYYY-MM-DD; the API takes an RFC 3339 timestamp.
+      const expiry = editForm.client_secret_expires_at;
+      if (expiry !== loadedSecretExpiry) {
+        payload.client_secret_expires_at = expiry ? `${expiry}T00:00:00Z` : null;
+      }
 
       // Send the display name and issuer only when the admin can edit them, so
       // a managed (proxy / Google / Microsoft) provider's fixed values are left

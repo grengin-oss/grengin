@@ -74,8 +74,8 @@ export async function getUserRoleAssignments(userId: string): Promise<{ assignme
 
 // ===== Batch role changes (API 1.0.4, PR #172) =====
 // POST /admin/users/{id}/roles/batch saves several add/remove changes in one
-// all-or-nothing call. The single endpoints above still work and are the
-// fallback when the batch route is not deployed.
+// all-or-nothing call. The role editors never fall back to the single
+// endpoints above: that could apply part of a change the server refused.
 
 /** One add in a batch. `scope_department_id: null` means "All departments". */
 export interface BatchRoleAdd {

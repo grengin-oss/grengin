@@ -306,43 +306,11 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ----- save (Done) -----
-  /**
-   * A structured batch rejection — a stale department or assignment, a lost
-   * permission, a reason-coded conflict — carries `failed_operation` in its
-   * body: the endpoint is deployed and deliberately refused the change. Reading
-   * it is how we tell a real rejection apart from a genuinely missing route.
-   */
+  /** The single change a batch rejection names, if it names one. */
   function readFailedOperation(err: ApiError): BatchFailedOperation | null {
     const op = (err.body as { failed_operation?: BatchFailedOperation })
       ?.failed_operation;
     return op ?? null;
-  }
-
-  function isBatchUnavailable(err: ApiError): boolean {
-    // Only a bare 404/405/501 with no structured failure means the batch route
-    // isn't deployed. A structured rejection (even a 404 for a stale scope) must
-    // surface as-is and never be retried as non-atomic single writes (doc 02),
-    // or some assignments could change even though the batch was rejected.
-    if (readFailedOperation(err)) return false;
-    return err.status === 404 || err.status === 405 || err.status === 501;
-  }
-
-  async function applySequential(
-    add: rolesApi.BatchRoleAdd[],
-    remove: string[],
-  ) {
-    if (!user) return;
-    // Ticket order: add first, then remove, so access never has a gap. The
-    // single endpoint takes "All departments" as an omitted scope, not null.
-    for (const a of add) {
-      await rolesApi.addRoleToUser(user.id, {
-        role_id: a.role_id,
-        ...(a.scope_department_id
-          ? { scope_department_id: a.scope_department_id }
-          : {}),
-      });
-    }
-    for (const id of remove) await rolesApi.removeRoleFromUser(user.id, id);
   }
 
   async function save() {
@@ -355,22 +323,12 @@ SPDX-License-Identifier: Apache-2.0
     }));
     const remove = removedAssignments.map((a) => a.id);
     try {
-      let assignments: RoleUserAssignment[];
-      try {
-        const res = await rolesApi.batchUpdateUserRoles(user.id, {
-          add,
-          remove,
-        });
-        assignments = res.assignments;
-      } catch (err) {
-        if (err instanceof ApiError && isBatchUnavailable(err)) {
-          await applySequential(add, remove);
-          assignments = (await rolesApi.getUserRoleAssignments(user.id))
-            .assignments;
-        } else {
-          throw err;
-        }
-      }
+      // All-or-nothing only: never retried as single writes, which could
+      // apply part of a change the server refused.
+      const { assignments } = await rolesApi.batchUpdateUserRoles(user.id, {
+        add,
+        remove,
+      });
       const scoped = assignments.filter((a) => a.role_id === role.id);
       await ensureDepartments(
         scoped.map((a) => a.scope_department_id).filter(Boolean) as string[],
@@ -382,9 +340,8 @@ SPDX-License-Identifier: Apache-2.0
       onclose();
     } catch (err) {
       if (err instanceof ApiError) {
-        const op = (err.body as { failed_operation?: BatchFailedOperation })
-          ?.failed_operation;
-        failedOp = op ?? null;
+        const op = readFailedOperation(err);
+        failedOp = op;
         // Prefer a reason-specific message (doc 02); fall back to the server's.
         toast.error(
           batchFailureMessage(op, $_) ||

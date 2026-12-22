@@ -41,7 +41,7 @@ export async function saveMcpCredentials(
 ): Promise<void> {
   await request(`/mcp/connections/${serverId}/credentials`, {
     method: 'POST',
-    body: JSON.stringify({ api_key: apiKey }),
+    body: JSON.stringify({ credential: apiKey }),
   });
 }
 
