@@ -460,6 +460,17 @@ the full catalog is shown (from the MCP Servers page).
     border: 0;
     padding: 0;
     cursor: pointer;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .bp-link:hover,
+  .bp-link:focus,
+  .bp-link:focus-visible,
+  .bp-link:active {
+    background: none;
+    box-shadow: none;
+    transform: none;
   }
   .bp-link:hover { text-decoration: underline; }
   .bp-add-own {

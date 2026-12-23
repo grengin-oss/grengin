@@ -192,6 +192,152 @@ function seedArtifactShowcase() {
   ])
 }
 
+/**
+ * A showcase conversation that exercises the code-interpreter run steps and
+ * inline chart (ENGG-569): a successful run that builds a Word file, a failed
+ * run the model then fixes (both shown, same file written twice → one download),
+ * a chart-check step and the inline Flint chart it validates. Open it at
+ * `/?chatId=<CODE_RUN_CHAT_ID>`.
+ */
+export const CODE_RUN_CHAT_ID = 'a1b2c3d4-0000-4000-8000-00000000c0de'
+
+function seedCodeInterpreterShowcase() {
+  const convId = CODE_RUN_CHAT_ID
+  const userMsgId = 'a1b2c3d4-0000-4000-8000-0000000c0de01'
+  const asstMsgId = 'a1b2c3d4-0000-4000-8000-0000000c0de0a'
+  const docFileId = 'a1b2c3d4-0000-4000-8000-0000000c0def1'
+  const chartArtId = 'a1b2c3d4-0000-4000-8000-0000000c0dea1'
+  const chartFileId = 'a1b2c3d4-0000-4000-8000-0000000c0def2'
+  const now = new Date().toISOString()
+
+  // The Word file both runs produce — same file_id, so the first run shows
+  // "updated in a later step" and only the second offers the download.
+  files.set(docFileId, {
+    id: docFileId, name: 'report.docx', size: 9454,
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    url: `/files/${docFileId}`, download_url: `/files/${docFileId}/download`,
+    created_at: now, updated_at: now,
+  } as UserFile)
+
+  const limits = {
+    wall_ms: 60000, cpu_ms: 30000, memory_bytes: 268435456,
+    max_files: 10, max_file_bytes: 20971520,
+  }
+  const stats = {
+    wall_ms: 219, run_ms: 210, memory_used_bytes: 2498977,
+    modules: 1, module_bytes: 318782, timers_fired: 0,
+  }
+  const docFile = {
+    file_id: docFileId, name: 'report.docx', size: 9454,
+    content_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  }
+
+  const goodCode =
+    'import { Document, Packer, Paragraph } from "npm:docx@9.16.2";\n' +
+    'const doc = new Document({ sections: [{ children: [new Paragraph("Quarterly report")] }] });\n' +
+    'const blob = await Packer.toBlob(doc);\n' +
+    'await Grengin.writeFile("report.docx", blob);\n' +
+    'console.log("built");\n' +
+    'export default { pages: 1 };\n'
+
+  const chartJson = JSON.stringify({
+    chart_spec: {
+      title: 'Revenue by quarter',
+      mark: 'bar',
+      encoding: {
+        x: { field: 'quarter', type: 'nominal' },
+        y: { field: 'revenue', type: 'quantitative' },
+      },
+    },
+    data: {
+      values: [
+        { quarter: 'Q1', revenue: 120 },
+        { quarter: 'Q2', revenue: 180 },
+        { quarter: 'Q3', revenue: 150 },
+        { quarter: 'Q4', revenue: 220 },
+      ],
+    },
+  }, null, 2)
+
+  artifacts.set(chartArtId, {
+    id: chartArtId, title: 'Revenue by quarter',
+    content_type: 'application/vnd.grengin.flint-chart+json', content: chartJson,
+    conversation_id: convId, message_id: asstMsgId, file_id: chartFileId,
+    created_at: now, updated_at: now,
+  })
+
+  const toolCall = (id: string, input: Record<string, unknown>, title = 'Run code', name = 'run_js') => ({
+    tool_name: name, tool_id: id, kind: 'code', state: 'preparing',
+    input: { type: 'json', value: input },
+    tool: { app: { name: 'Grengin' }, title, description: '', read_only: true },
+  })
+
+  const toolCalls = [
+    toolCall('call_1', { code: goodCode.replace('const doc', 'const docx').replace('new Document', 'nope'), purpose: 'Build the quarterly report as a Word file' }),
+    toolCall('call_2', { code: goodCode, purpose: 'Build the quarterly report as a Word file' }),
+    toolCall('call_3', { chart: JSON.parse(chartJson) }, 'Check chart', 'validate_flint_chart'),
+  ]
+
+  const toolResults = [
+    {
+      tool_name: 'run_js', tool_id: 'call_1', kind: 'code', status: 'error',
+      state: 'app_error', duration_ms: 44,
+      summary: { text: 'The code failed' },
+      code_run: {
+        purpose: 'Build the quarterly report as a Word file', outcome: 'script_error',
+        error: { message: 'nope is not defined', stack: '    at <anonymous> (grengin:main:2:1)\n' },
+        files: [], logs: [], logs_truncated: false, packages: [], stats, limits,
+      },
+    },
+    {
+      tool_name: 'run_js', tool_id: 'call_2', kind: 'code', status: 'success',
+      state: 'done', duration_ms: 221,
+      summary: { text: 'Created report.docx', item_count: 1, items: ['report.docx'] },
+      code_run: {
+        purpose: 'Build the quarterly report as a Word file', outcome: 'ok',
+        files: [docFile], logs: [{ level: 'log', text: 'built' }], logs_truncated: false,
+        result: { pages: 1 },
+        packages: [{ url: 'https://cdn.jsdelivr.net/npm/docx@9.16.2/+esm', sha256: '05548e75c4e8aa', bytes: 318782, cached: true }],
+        stats, limits,
+      },
+    },
+    {
+      tool_name: 'validate_flint_chart', tool_id: 'call_3', kind: 'code', status: 'success',
+      state: 'done', duration_ms: 12,
+      summary: { text: 'Chart is valid' },
+      code_run: {
+        outcome: 'ok', files: [], logs: [], logs_truncated: false,
+        result: { valid: true, errors: [], warnings: [] },
+        packages: [], stats, limits,
+      },
+    },
+  ]
+
+  conversations.set(convId, {
+    id: convId, title: 'Code Interpreter Showcase', archived: false,
+    created_at: now, updated_at: now,
+  } as Conversation)
+
+  messages.set(convId, [
+    {
+      id: userMsgId, conversation_id: convId, role: 'user', model: 'claude-opus-4-8',
+      parts: { text: 'Build the quarterly report as a Word file and chart the revenue.', files: [] },
+      created_at: now, updated_at: now,
+      usage: { input_tokens: 0, output_tokens: 0 },
+    } as Message,
+    {
+      id: asstMsgId, conversation_id: convId, role: 'assistant', model: 'claude-opus-4-8',
+      parts: {
+        text: 'I built the report and charted the revenue. The first attempt failed, so I fixed it and re-ran.',
+        files: [], artifacts: [{ id: chartArtId, file_id: chartFileId, title: 'Revenue by quarter', content_type: 'application/vnd.grengin.flint-chart+json' }],
+      } as any,
+      tool_calls: toolCalls, tool_results: toolResults,
+      created_at: now, updated_at: now,
+      usage: { input_tokens: 60, output_tokens: 200 },
+    } as any,
+  ])
+}
+
 // A conversation whose last reply was still generating when it loaded, so the
 // webapp reconnects to GET /chat/stream/{id}/events (0.9.14). `replay_text` is
 // the full reply the events endpoint streams; `parts.text` is the partial so
@@ -287,6 +433,7 @@ export const seedData = () => {
 
   seedArtifactShowcase()
   seedResumeShowcase()
+  seedCodeInterpreterShowcase()
 
   // Seed file data
   const file1Id = faker.string.uuid()

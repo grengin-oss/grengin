@@ -11,8 +11,8 @@ SPDX-License-Identifier: Apache-2.0
   import { getArtifact } from "../../../api/artifactsApi";
   import { _ } from "svelte-i18n";
   import SaveToProjectModal from "./SaveToProjectModal.svelte";
-  import { classifyArtifact, type ArtifactItem } from "../artifacts";
-  import { ARTIFACT_SANDBOX, buildArtifactDocument } from "../artifactSandbox";
+  import { classifyArtifact, type ArtifactItem, type ArtifactType } from "../artifacts";
+  import { ARTIFACT_SANDBOX, buildArtifactDocument, flintChartDocument } from "../artifactSandbox";
 
   interface Props {
     /** All artifacts to show. More than one renders a tab bar to switch between
@@ -33,7 +33,7 @@ SPDX-License-Identifier: Apache-2.0
   let current = $derived<ArtifactItem>(artifacts[clampedIndex] ?? EMPTY);
   let artifactId = $derived(current.id);
   let title = $derived(current.title ?? "");
-  let type = $derived<"html" | "markdown" | "code">(current.type);
+  let type = $derived<ArtifactType>(current.type);
   let language = $derived(current.language);
   // Streaming state follows the ACTIVE artifact — so a finished artifact stays
   // downloadable even while another one is still streaming in another tab.
@@ -50,8 +50,17 @@ SPDX-License-Identifier: Apache-2.0
   let code = $derived(current.code || (current.id ? contentById[current.id] ?? "" : ""));
   // The artifact's file was deleted server-side — show a notice, not an empty viewer.
   let isDeleted = $derived(!!(current.id && deletedById[current.id]));
-  // What the preview iframe runs: the artifact behind a CSP and storage shim (ENGG-462).
-  let sandboxedDocument = $derived(type === "html" ? buildArtifactDocument(code) : "");
+  // What the preview iframe runs: the artifact behind a CSP and storage shim
+  // (ENGG-462). A Flint chart (ENGG-569) compiles its JSON into a drawing; it is
+  // normally drawn inline in the message, but the panel renders it too for
+  // robustness if one is ever opened here.
+  let sandboxedDocument = $derived(
+    type === "html"
+      ? buildArtifactDocument(code)
+      : type === "flint-chart" && code.length > 0
+        ? buildArtifactDocument(flintChartDocument(code))
+        : "",
+  );
 
   $effect(() => {
     const id = current.id;

@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "LLMプロバイダー `{provider}` が正しく設定されていません",
         "solution": "プロバイダーの設定を構成するか、管理者に連絡してください"
+      },
+      "stream_provider_error": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} で問題が発生したため、リクエストを完了できませんでした。",
+        "solution": "これは通常一時的なものです。もう一度お試しいただくか、別のモデルに切り替えてください。"
       }
     },
     "db": {
@@ -171,6 +175,48 @@
     "department_model_not_allowed": {
       "description": "お使いのチームは {provider} の {model} を使用できません。",
       "solution": "別のモデルを選ぶか、管理者にこのモデルをチームで使えるよう依頼してください。"
+    },
+    "provider": {
+      "payment_required": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} の請求設定が未完了か、クレジットが不足しているため、リクエストを完了できませんでした。",
+        "solution": "これはプロバイダー側の問題です。別のモデルを試すか、管理者にプロバイダーの請求とクレジットの確認を依頼してください。"
+      },
+      "rate_limited": {
+        "description": "現在 {named, select, yes {{provider}} other {AI プロバイダー}} へのリクエストが集中しているため、リクエストを完了できませんでした。",
+        "solution": "しばらく待ってから再試行するか、別のモデルに切り替えてください。"
+      },
+      "timeout": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} の応答に時間がかかりすぎたため、リクエストを完了できませんでした。",
+        "solution": "もう一度お試しください。繰り返し発生する場合は、別のモデルに切り替えてください。"
+      },
+      "unavailable": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} が一時的に利用できないため、リクエストを完了できませんでした。",
+        "solution": "しばらくしてからもう一度お試しいただくか、別のモデルに切り替えてください。"
+      },
+      "unauthorized": {
+        "description": "認証の問題により {named, select, yes {{provider}} other {AI プロバイダー}} がリクエストを拒否したため、リクエストを完了できませんでした。",
+        "solution": "管理者にプロバイダーの API キーの確認を依頼するか、別のモデルをお試しください。"
+      },
+      "model_unavailable": {
+        "description": "選択したモデルが現在 {named, select, yes {{provider}} other {AI プロバイダー}} で利用できないため、リクエストを完了できませんでした。",
+        "solution": "別のモデルを選択して、もう一度お試しください。"
+      },
+      "content_filter": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} がコンテンツポリシーに基づいてブロックしたため、リクエストを完了できませんでした。",
+        "solution": "コンテンツポリシーに沿うようにリクエストを言い換えてみてください。"
+      },
+      "context_length": {
+        "description": "内容が長すぎて {named, select, yes {{provider}} other {AI プロバイダー}} が処理できないため、リクエストを完了できませんでした。",
+        "solution": "新しいチャットを開始するか、メッセージを短くしてからもう一度お試しください。"
+      },
+      "bad_request": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} が処理できなかったため、リクエストを完了できませんでした。",
+        "solution": "もう一度お試しいただくか、別のモデルに切り替えてください。"
+      },
+      "provider_error": {
+        "description": "{named, select, yes {{provider}} other {AI プロバイダー}} で問題が発生したため、リクエストを完了できませんでした。",
+        "solution": "これは通常一時的なものです。もう一度お試しいただくか、別のモデルに切り替えてください。"
+      }
     }
   }
 }

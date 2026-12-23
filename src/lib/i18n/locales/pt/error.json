@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "O provedor LLM `{provider}` não está configurado corretamente",
         "solution": "Por favor, configure as configurações do provedor ou entre em contato com um administrador"
+      },
+      "stream_provider_error": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} encontrou um problema.",
+        "solution": "Isso geralmente é temporário. Tente novamente, ou mude para outro modelo."
       }
     },
     "db": {
@@ -171,6 +175,48 @@
     "department_model_not_allowed": {
       "description": "Sua equipe não tem permissão para usar {model} da {provider}.",
       "solution": "Escolha outro modelo ou peça a um administrador para permitir este para a sua equipe."
+    },
+    "provider": {
+      "payment_required": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} precisa configurar o faturamento ou ficou sem créditos.",
+        "solution": "Isso depende do provedor. Tente outro modelo ou peça ao seu administrador para verificar o faturamento e os créditos do provedor."
+      },
+      "rate_limited": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} está recebendo muitas solicitações no momento.",
+        "solution": "Aguarde alguns instantes e tente novamente, ou mude para outro modelo."
+      },
+      "timeout": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} demorou muito para responder.",
+        "solution": "Tente novamente. Se continuar acontecendo, mude para outro modelo."
+      },
+      "unavailable": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} está temporariamente indisponível.",
+        "solution": "Tente novamente em alguns instantes, ou mude para outro modelo."
+      },
+      "unauthorized": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} a recusou devido a um problema de autenticação.",
+        "solution": "Peça ao seu administrador para verificar a chave de API do provedor, ou tente outro modelo."
+      },
+      "model_unavailable": {
+        "description": "Não foi possível concluir sua solicitação porque o modelo selecionado não está disponível em {named, select, yes {{provider}} other {o provedor de IA}} no momento.",
+        "solution": "Escolha outro modelo e tente novamente."
+      },
+      "content_filter": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} a bloqueou de acordo com sua política de conteúdo.",
+        "solution": "Tente reformular sua solicitação para que siga a política de conteúdo."
+      },
+      "context_length": {
+        "description": "Não foi possível concluir sua solicitação porque ela é longa demais para {named, select, yes {{provider}} other {o provedor de IA}} processar.",
+        "solution": "Inicie um novo chat ou encurte sua mensagem e tente novamente."
+      },
+      "bad_request": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} não conseguiu processá-la.",
+        "solution": "Tente novamente, ou mude para outro modelo."
+      },
+      "provider_error": {
+        "description": "Não foi possível concluir sua solicitação porque {named, select, yes {{provider}} other {o provedor de IA}} encontrou um problema.",
+        "solution": "Isso geralmente é temporário. Tente novamente, ou mude para outro modelo."
+      }
     }
   }
 }

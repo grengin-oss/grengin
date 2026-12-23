@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "Le fournisseur LLM `{provider}` n'est pas correctement configuré",
         "solution": "Veuillez configurer les paramètres du fournisseur ou contacter un administrateur"
+      },
+      "stream_provider_error": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} a rencontré un problème.",
+        "solution": "C'est généralement temporaire. Veuillez réessayer, ou passer à un autre modèle."
       }
     },
     "db": {
@@ -171,6 +175,48 @@
     "department_model_not_allowed": {
       "description": "Votre équipe n'est pas autorisée à utiliser {model} de {provider}.",
       "solution": "Choisissez un autre modèle ou demandez à un administrateur d'autoriser celui-ci pour votre équipe."
+    },
+    "provider": {
+      "payment_required": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} doit configurer sa facturation ou n'a plus de crédits.",
+        "solution": "Cela dépend du fournisseur. Essayez un autre modèle ou demandez à votre administrateur de vérifier la facturation et les crédits du fournisseur."
+      },
+      "rate_limited": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} reçoit trop de requêtes en ce moment.",
+        "solution": "Veuillez patienter quelques instants et réessayer, ou passer à un autre modèle."
+      },
+      "timeout": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} a mis trop de temps à répondre.",
+        "solution": "Veuillez réessayer. Si le problème persiste, passez à un autre modèle."
+      },
+      "unavailable": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} est temporairement indisponible.",
+        "solution": "Veuillez réessayer dans quelques instants, ou passer à un autre modèle."
+      },
+      "unauthorized": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} l'a refusée en raison d'un problème d'authentification.",
+        "solution": "Demandez à votre administrateur de vérifier la clé d'API du fournisseur, ou essayez un autre modèle."
+      },
+      "model_unavailable": {
+        "description": "Nous n'avons pas pu traiter votre demande car le modèle sélectionné n'est pas disponible chez {named, select, yes {{provider}} other {le fournisseur d'IA}} pour le moment.",
+        "solution": "Veuillez choisir un autre modèle et réessayer."
+      },
+      "content_filter": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} l'a bloquée au titre de sa politique de contenu.",
+        "solution": "Essayez de reformuler votre demande afin qu'elle respecte la politique de contenu."
+      },
+      "context_length": {
+        "description": "Nous n'avons pas pu traiter votre demande car elle est trop longue pour que {named, select, yes {{provider}} other {le fournisseur d'IA}} la traite.",
+        "solution": "Démarrez une nouvelle conversation ou raccourcissez votre message, puis réessayez."
+      },
+      "bad_request": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} n'a pas pu la traiter.",
+        "solution": "Veuillez réessayer, ou passer à un autre modèle."
+      },
+      "provider_error": {
+        "description": "Nous n'avons pas pu traiter votre demande car {named, select, yes {{provider}} other {le fournisseur d'IA}} a rencontré un problème.",
+        "solution": "C'est généralement temporaire. Veuillez réessayer, ou passer à un autre modèle."
+      }
     }
   }
 }

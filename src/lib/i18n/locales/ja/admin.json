@@ -1949,6 +1949,22 @@
       "connectFirst": "このエンジンを有効にする前に API キーを追加してください。",
       "noKeyDescription": "ワークスペースで {name} のモデルを使うには API キーを追加してください。"
     },
+    "balance": {
+      "title": "残高",
+      "unlimited": "無制限",
+      "unavailable": "利用不可",
+      "topUp": "チャージ",
+      "checkedAt": "確認: {time}",
+      "more": "他 {count} 件",
+      "status": {
+        "available": "利用可能",
+        "low": "わずか",
+        "exhausted": "残高なし",
+        "unavailable": "利用不可",
+        "error": "確認失敗",
+        "insufficient": "残高不足"
+      }
+    },
     "configure": {
       "title": "{name} を設定",
       "subtitle": "API キー、モデル許可リスト、既定値"

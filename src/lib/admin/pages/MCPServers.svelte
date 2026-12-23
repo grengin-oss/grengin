@@ -1340,8 +1340,9 @@ SPDX-License-Identifier: Apache-2.0
       subtitle={$_("admin.connectors.subtitle")}
     >
       {#snippet children()}
-        <!-- On first run the onboarding card already offers a Browse flow, so
-             only "Browse connectors" is hidden here; "Add Server" stays. -->
+        <!-- Only "Browse connectors" lives in the header now. Adding your own
+             server happens from the browse dialog's footer ("Add your own
+             server"); on first run the empty state offers both flows. -->
         {#if servers.length > 0}
           <button
             class="cta-btn"
@@ -1372,18 +1373,6 @@ SPDX-License-Identifier: Apache-2.0
             <span>{$_("admin.connectors.browse")}</span>
           </button>
         {/if}
-        <button class="cta-btn" type="button" onclick={openCreateModal}>
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.6" />
-          </svg>
-          <span>{$_("admin.mcpServers.addServer")}</span>
-        </button>
       {/snippet}
     </PageHeader>
 

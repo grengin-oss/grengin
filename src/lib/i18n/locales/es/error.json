@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "El proveedor de LLM `{provider}` no está configurado correctamente",
         "solution": "Por favor, configure la configuración del proveedor o contacte a un administrador"
+      },
+      "stream_provider_error": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} tuvo un problema.",
+        "solution": "Esto suele ser temporal. Inténtalo de nuevo, o cambia a otro modelo."
       }
     },
     "db": {
@@ -171,6 +175,48 @@
     "department_model_not_allowed": {
       "description": "Tu equipo no tiene permiso para usar {model} de {provider}.",
       "solution": "Elige otro modelo o pide a un administrador que permita este para tu equipo."
+    },
+    "provider": {
+      "payment_required": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} necesita configurar la facturación o se ha quedado sin créditos.",
+        "solution": "Esto depende del proveedor. Prueba con otro modelo o pide a tu administrador que revise la facturación y los créditos del proveedor."
+      },
+      "rate_limited": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} está recibiendo demasiadas solicitudes en este momento.",
+        "solution": "Espera unos momentos e inténtalo de nuevo, o cambia a otro modelo."
+      },
+      "timeout": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} tardó demasiado en responder.",
+        "solution": "Inténtalo de nuevo. Si sigue ocurriendo, cambia a otro modelo."
+      },
+      "unavailable": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} no está disponible temporalmente.",
+        "solution": "Inténtalo de nuevo en unos momentos, o cambia a otro modelo."
+      },
+      "unauthorized": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} la rechazó por un problema de autenticación.",
+        "solution": "Pide a tu administrador que revise la clave de API del proveedor, o prueba con otro modelo."
+      },
+      "model_unavailable": {
+        "description": "No pudimos completar tu solicitud porque el modelo seleccionado no está disponible en {named, select, yes {{provider}} other {el proveedor de IA}} en este momento.",
+        "solution": "Elige otro modelo e inténtalo de nuevo."
+      },
+      "content_filter": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} la bloqueó según su política de contenido.",
+        "solution": "Intenta reformular tu solicitud para que cumpla con la política de contenido."
+      },
+      "context_length": {
+        "description": "No pudimos completar tu solicitud porque es demasiado larga para que {named, select, yes {{provider}} other {el proveedor de IA}} la procese.",
+        "solution": "Inicia un chat nuevo o acorta tu mensaje, y luego inténtalo de nuevo."
+      },
+      "bad_request": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} no pudo procesarla.",
+        "solution": "Inténtalo de nuevo, o cambia a otro modelo."
+      },
+      "provider_error": {
+        "description": "No pudimos completar tu solicitud porque {named, select, yes {{provider}} other {el proveedor de IA}} tuvo un problema.",
+        "solution": "Esto suele ser temporal. Inténtalo de nuevo, o cambia a otro modelo."
+      }
     }
   }
 }

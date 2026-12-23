@@ -39,6 +39,7 @@ SPDX-License-Identifier: Apache-2.0
     PluginTestResponse,
     PluginValidateResponse,
   } from "../types.js";
+  import { formatNumber } from "../../utils/format.js";
   import { addManualChatModel, declaredEngineModels, hasSelectableEngineModels, mergeEngineModelOptions, savedModelOptions, supportsManualChatModels } from "../customEngineModels.js";
   import {
     categoryForEngine,
@@ -661,6 +662,110 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  /** Micros sentinel the backend uses for an unmetered / unlimited allowance. */
+  const UNLIMITED_MICROS = Number.MAX_SAFE_INTEGER;
+
+  /**
+   * Format a micros amount (1e-6 of a currency unit) for display. ISO 4217
+   * codes get the locale's currency formatting ("$120.50", "-$0.20"); a
+   * provider token like "credits" falls back to a plain number plus the token.
+   */
+  function formatMoney(micros: number, currency: string): string {
+    const amount = micros / 1_000_000;
+    const code = (currency || "").toUpperCase();
+    if (/^[A-Z]{3}$/.test(code)) {
+      try {
+        return formatNumber(amount, {
+          style: "currency",
+          currency: code,
+          maximumFractionDigits: 2,
+        });
+      } catch {
+        // Not a currency Intl recognises — fall through to the plain form.
+      }
+    }
+    const n = formatNumber(amount, { maximumFractionDigits: 2 });
+    return currency ? `${n} ${currency}` : n;
+  }
+
+  type BalanceTone = "ok" | "warn" | "danger" | "neutral";
+
+  /**
+   * Normalize the engine's embedded balance into what the card draws, or `null`
+   * when there is nothing worth showing (no balance object, or a provider that
+   * reports no figure — `unsupported` / `unavailable` / an unconfigured key).
+   */
+  function balanceView(engine: AIEngine) {
+    const raw = engine.balance;
+    if (!raw) return null;
+    const status = (raw.status || "").toLowerCase();
+    const primary = raw.balances?.[0];
+    if (!primary) return null;
+
+    const unlimited = primary.available_micros >= UNLIMITED_MICROS;
+    // An engine that can't serve requests is a hard warning, whatever the
+    // headline status reads (e.g. "available" but overdrawn).
+    const canUse = raw.can_use !== false;
+
+    let tone: BalanceTone;
+    let statusKey: string;
+    if (!canUse) {
+      tone = "danger";
+      statusKey = "insufficient";
+    } else if (status === "available") {
+      tone = "ok";
+      statusKey = "available";
+    } else if (status === "low") {
+      tone = "warn";
+      statusKey = "low";
+    } else if (status === "exhausted") {
+      tone = "danger";
+      statusKey = "exhausted";
+    } else if (status === "error") {
+      tone = "warn";
+      statusKey = "error";
+    } else {
+      tone = "neutral";
+      statusKey = status || "available";
+    }
+
+    // Usage bar only when the grant is a sensible ceiling for a non-negative
+    // balance — the backend sometimes sends granted 0, omits it, or reports it
+    // below the available amount, none of which make a meaningful gauge.
+    const granted = primary.granted_micros;
+    const hasBar =
+      !unlimited &&
+      typeof granted === "number" &&
+      granted > 0 &&
+      primary.available_micros >= 0 &&
+      primary.available_micros <= granted;
+    const fillPct = hasBar
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            Math.round((primary.available_micros / granted!) * 100),
+          ),
+        )
+      : 0;
+
+    return {
+      tone,
+      statusKey,
+      canUse,
+      unlimited,
+      amountText: unlimited
+        ? $_("aiEngines.balance.unlimited")
+        : formatMoney(primary.available_micros, primary.currency),
+      grantedText: hasBar ? formatMoney(granted!, primary.currency) : "",
+      hasBar,
+      fillPct,
+      extraCount: Math.max(0, (raw.balances?.length ?? 0) - 1),
+      topUpUrl: raw.top_up_url || null,
+      checkedAt: raw.checked_at,
+    };
+  }
+
   async function toggleEngineStatus(engine: AIEngine) {
     try {
       await store.toggleEngineStatus(engine);
@@ -1031,6 +1136,12 @@ SPDX-License-Identifier: Apache-2.0
   function connectFromBrowse(engine: AIEngine) {
     store.closeBrowseModal();
     openConnect(engine);
+  }
+
+  /** The browse dialog's footer hands over to the Add Custom Engine flow. */
+  function addCustomFromBrowse() {
+    store.closeBrowseModal();
+    openCustom();
   }
 
   // ===== "Add Custom Engine" (.ace-modal) — the five-step plugin flow =====
@@ -1697,6 +1808,54 @@ SPDX-License-Identifier: Apache-2.0
   </span>
 {/snippet}
 
+<!-- ".eng-bal": inline balance value — the amount with a short status badge, or
+     an "unavailable" note when the provider reports no figure. Shared by the
+     grid cards and the list table. -->
+{#snippet balanceValue(engine: AIEngine)}
+  {@const view = balanceView(engine)}
+  {#if view}
+    <span class="eng-bal">
+      <span class="eng-bal__amount">{view.amountText}</span>
+      {#if view.tone === "warn" || view.tone === "danger"}
+        <span class="eng-bal__badge" data-tone={view.tone}>
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 3.3 1.7 21.3h20.6L12 3.3Zm0 5.4c.6 0 1 .5 1 1.1l-.2 4.5a.8.8 0 0 1-1.6 0l-.2-4.5c0-.6.4-1.1 1-1.1Zm0 8a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z"
+            />
+          </svg>
+          {$_("aiEngines.balance.status." + view.statusKey, {
+            default: view.statusKey,
+          })}
+        </span>
+      {/if}
+    </span>
+  {:else}
+    <span class="eng-bal eng-bal--na">
+      {$_("aiEngines.balance.unavailable")}
+      <svg
+        class="eng-bal__info"
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5" stroke-linecap="round" />
+        <path d="M12 7.8h.01" stroke-linecap="round" />
+      </svg>
+    </span>
+  {/if}
+{/snippet}
+
 <div class="ai-engines-container">
   <PageHeader title={$_("aiEngines.title")} subtitle={$_("aiEngines.subtitle")}>
     {#snippet children()}
@@ -1720,18 +1879,6 @@ SPDX-License-Identifier: Apache-2.0
             <path d="m13 13-2.5-2.5" stroke="currentColor" stroke-width="1.3" />
           </svg>
           <span>{$_("aiEngines.browse.cta")}</span>
-        </button>
-        <button class="cta-btn" type="button" onclick={openCustom}>
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.6" />
-          </svg>
-          <span>{$_("aiEngines.custom.cta")}</span>
         </button>
       {/if}
     {/snippet}
@@ -2031,6 +2178,9 @@ SPDX-License-Identifier: Apache-2.0
             <span class="col-label col-model">
               {$_("aiEngines.table.defaultModel")}
             </span>
+            <span class="col-label col-balance">
+              {$_("aiEngines.balance.title")}
+            </span>
             <span class="col-label col-whitelist">
               {$_("aiEngines.table.whitelist")}
             </span>
@@ -2061,8 +2211,13 @@ SPDX-License-Identifier: Apache-2.0
                   {/if}
                 </div>
               </div>
-              <div class="eng-status">{@render statusCell(engine)}</div>
+              <div class="eng-status">
+                {@render statusCell(engine)}
+              </div>
               <span class="eng-model">{engine.default_model || "—"}</span>
+              <div class="eng-balance-cell">
+                {@render balanceValue(engine)}
+              </div>
               <span class="eng-whitelist">
                 {$_("aiEngines.card.whitelistCount", {
                   values: { count: engine.whitelisted_models?.length ?? 0 },
@@ -2191,6 +2346,12 @@ SPDX-License-Identifier: Apache-2.0
                     values: { count: engine.whitelisted_models?.length ?? 0 },
                   })}
                 </span>
+              </div>
+              <div class="grid-detail-row">
+                <span class="grid-detail-key">
+                  {$_("aiEngines.balance.title")}
+                </span>
+                {@render balanceValue(engine)}
               </div>
             </div>
             {#if canManageEngines}
@@ -3128,6 +3289,30 @@ SPDX-License-Identifier: Apache-2.0
           {/each}
         </div>
       {/if}
+    {/if}
+
+    {#if canManageEngines}
+      <!-- Footer invitation to add a provider that isn't in the catalog —
+           mirrors the "Add your own server" footer on the Browse connectors
+           dialog. Hands over to the Add Custom Engine flow. -->
+      <section class="bp-else">
+        <div>
+          <div class="bp-else-title">{$_("admin.connectors.elseTitle")}</div>
+          <div class="bp-else-sub">{$_("aiEngines.custom.subtitle")}</div>
+        </div>
+        <button class="bp-add-own" type="button" onclick={addCustomFromBrowse}>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          {$_("aiEngines.custom.cta")}
+        </button>
+      </section>
     {/if}
   {/snippet}
 </Modal>
@@ -4234,9 +4419,9 @@ SPDX-License-Identifier: Apache-2.0
   .table-head-row,
   .eng-row {
     /* Wide enough that the design's 1:1 engine/model split still fits a full
-       engine name beside its "most used" badge; below it the row scrolls
-       rather than truncating. */
-    min-width: 1000px;
+       engine name beside its "most used" badge, plus the balance column; below
+       it the row scrolls rather than truncating. */
+    min-width: 1150px;
     display: flex;
     padding: 0 18px;
     align-items: center;
@@ -4532,6 +4717,62 @@ SPDX-License-Identifier: Apache-2.0
   .grid-configure-btn:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: 2px;
+  }
+
+  /* ---- ".eng-bal": inline balance value (amount + status badge) ---- */
+  .eng-bal {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .eng-bal__amount {
+    font-weight: 600;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--gx-org-ink, #1e293b);
+    white-space: nowrap;
+  }
+  .eng-bal__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--gx-ae-warn, #b45309);
+    background: rgba(217, 119, 6, 0.12);
+  }
+  .eng-bal__badge[data-tone="danger"] {
+    color: var(--gx-ae-bad, #b91c1c);
+    background: var(--gx-ae-bad-bg, rgba(185, 28, 28, 0.1));
+  }
+  .eng-bal__badge svg {
+    flex-shrink: 0;
+  }
+  .eng-bal--na {
+    gap: 5px;
+    font-weight: 400;
+    font-size: 14px;
+    color: var(--gx-ae-dim, #94a3b8);
+  }
+  .eng-bal__info {
+    color: var(--gx-ae-dim, #94a3b8);
+    flex-shrink: 0;
+  }
+
+  /* Balance column in the list table. */
+  .col-balance,
+  .eng-balance-cell {
+    width: 150px;
+    flex-shrink: 0;
+  }
+  .eng-balance-cell {
+    display: flex;
+    align-items: center;
   }
   /* ===== Configure dialog (".cfg-modal" body) ===== */
   .cfg-brand-icon {
@@ -5663,6 +5904,71 @@ SPDX-License-Identifier: Apache-2.0
   .bp-show-more:focus-visible {
     outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 2px;
+  }
+
+  /* ".bp-else" — the footer invitation to add a provider that isn't listed,
+     matching the "Add your own server" footer on the Browse connectors dialog. */
+  .bp-else {
+    margin-top: 20px;
+    border-radius: 14px;
+    background: var(--gx-card);
+    border: 1px dashed var(--gx-hair);
+    display: flex;
+    padding: 20px 24px;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+  }
+  .bp-else-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    line-height: 21px;
+    color: var(--gx-slate-900);
+  }
+  .bp-else-sub {
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 18.85px;
+    color: var(--gx-an-sub);
+    max-width: 620px;
+    margin-top: 2px;
+  }
+  .bp-add-own {
+    height: 38px;
+    border-radius: 10px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 100%;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    background: color-mix(in oklch, var(--gx-org-primary-500) 8%, var(--gx-card));
+    border: 1px solid color-mix(in oklch, var(--gx-org-primary-500) 40%, var(--gx-card));
+    color: var(--gx-org-primary-500);
+    transition: background-color 120ms ease;
+  }
+  .bp-add-own svg {
+    display: block;
+    flex-shrink: 0;
+  }
+  .bp-add-own:hover {
+    background: color-mix(in oklch, var(--gx-org-primary-500) 14%, var(--gx-card));
+  }
+  .bp-add-own:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 768px) {
+    .bp-else {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
   /* ===== Add custom engine dialog (".ace-modal" body) ===== */

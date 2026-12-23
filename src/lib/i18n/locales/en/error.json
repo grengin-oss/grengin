@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "The LLM provider `{provider}` is not properly configured",
         "solution": "Please configure the provider settings or contact an administrator"
+      },
+      "stream_provider_error": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} ran into a problem.",
+        "solution": "This is usually temporary. Please try again, or switch to a different model."
       }
     },
     "db": {
@@ -156,6 +160,48 @@
       "archive_conversation_failed": {
         "description": "Failed to archive conversation",
         "solution": "Unable to archive the conversation. Please try again"
+      }
+    },
+    "provider": {
+      "payment_required": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} needs billing set up or has run out of credits.",
+        "solution": "This is on the provider's side. Try a different model, or ask your administrator to check the provider's billing and credits."
+      },
+      "rate_limited": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} is receiving too many requests right now.",
+        "solution": "Please wait a few moments and try again, or switch to a different model."
+      },
+      "timeout": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} took too long to respond.",
+        "solution": "Please try again. If it keeps happening, switch to a different model."
+      },
+      "unavailable": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} is temporarily unavailable.",
+        "solution": "Please try again in a few moments, or switch to a different model."
+      },
+      "unauthorized": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} rejected the request due to an authentication problem.",
+        "solution": "Ask your administrator to check the provider's API key, or try a different model."
+      },
+      "model_unavailable": {
+        "description": "We couldn't complete your request because the selected model isn't available from {named, select, yes {{provider}} other {the AI provider}} right now.",
+        "solution": "Please pick a different model and try again."
+      },
+      "content_filter": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} blocked it under its content policy.",
+        "solution": "Try rephrasing your request so it follows the content policy."
+      },
+      "context_length": {
+        "description": "We couldn't complete your request because it's too long for {named, select, yes {{provider}} other {the AI provider}} to process.",
+        "solution": "Start a new chat or shorten your message, then try again."
+      },
+      "bad_request": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} couldn't process it.",
+        "solution": "Please try again, or switch to a different model."
+      },
+      "provider_error": {
+        "description": "We couldn't complete your request because {named, select, yes {{provider}} other {the AI provider}} ran into a problem.",
+        "solution": "This is usually temporary. Please try again, or switch to a different model."
       }
     },
     "fallback": {

@@ -205,6 +205,48 @@ export interface AIEngine {
   default_model?: string | null;
   plugin_config?: PluginConfig | null;
   updated_at?: string | null;
+  /**
+   * Provider credit/quota, embedded in the engines list response so the UI
+   * needs no per-engine call. Absent on older backends; `status: "unsupported"`
+   * (with no `balances`) for providers that don't bill per-credit.
+   */
+  balance?: AIEngineBalance | null;
+}
+
+/**
+ * Credit/quota status for an engine, embedded on each item of
+ * `GET /admin/ai-engines`. Amounts are in **micros** (millionths of a currency
+ * unit): divide by 1,000,000 for the headline figure. `available_micros` can be
+ * negative (an overdrawn account), and `Number.MAX_SAFE_INTEGER` stands in for
+ * an unmetered/unlimited allowance.
+ */
+export type AIEngineBalanceStatus =
+  | 'available'
+  | 'low'
+  | 'exhausted'
+  | 'unavailable'
+  | 'unsupported'
+  | 'error';
+
+export interface AIEngineBalanceEntry {
+  /** ISO 4217 code (e.g. "USD"), or a provider token like "credits". */
+  currency: string;
+  /** Remaining spendable amount, in micros (1e-6 of `currency`). */
+  available_micros: number;
+  /** Total the plan was granted, in micros; often 0 or omitted. */
+  granted_micros?: number;
+}
+
+export interface AIEngineBalance {
+  engine_key: string;
+  status: AIEngineBalanceStatus | string;
+  balances: AIEngineBalanceEntry[];
+  /** Whether the engine currently has enough balance to serve requests. */
+  can_use?: boolean;
+  /** Provider billing page to add funds; absent when not applicable. */
+  top_up_url?: string | null;
+  /** ISO timestamp the provider was last polled. */
+  checked_at: string;
 }
 
 /**

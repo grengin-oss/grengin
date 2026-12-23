@@ -117,6 +117,19 @@ export function isImageModel(model?: ModelInfo | null): boolean {
   return model?.model_type === 'image_generator';
 }
 
+/**
+ * Engine key of the built-in Grengin engine (the workspace's Grengin AI
+ * Credits gateway). A model whose registry `engine` is this is served *through
+ * Grengin* rather than through a direct provider connection, so the chat avatar
+ * badges it with the Grengin mark (see ChatMessage's `aiLogo`).
+ */
+export const GRENGIN_ENGINE_KEY = 'grengin';
+
+/** True when the model is served through the built-in Grengin engine/gateway. */
+export function isGrenginEngineModel(model?: ModelInfo | null): boolean {
+  return model?.engine === GRENGIN_ENGINE_KEY;
+}
+
 /** Embedding models are never selectable in the chat composer. */
 export function isSelectableChatModel(model?: ModelInfo | null): boolean {
   return !!model && model.model_type !== 'text_embedder';

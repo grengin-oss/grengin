@@ -251,7 +251,7 @@ async function streamChat(
     let buffer = '';
 
     // Accumulate tool call input_text chunks by tool_id
-    const toolCallAccumulator = new Map<string, { tool_name: string; tool_id: string; kind: string; input_text: string; input?: { type: string; value: Record<string, unknown> }; status: string }>();
+    const toolCallAccumulator = new Map<string, { tool_name: string; tool_id: string; kind: string; input_text: string; input?: { type: string; value: Record<string, unknown> }; status: string; state?: string; tool?: unknown }>();
 
     // Accumulate streamed artifact content chunks by artifact id. The backend
     // streams artifacts as artifact_start -> artifact_delta* -> artifact_end
@@ -344,6 +344,10 @@ async function streamChat(
                     existing.input = tc.input;
                     existing.status = 'running';
                   }
+                  // Code runs (ENGG-569) carry a lifecycle `state` and their own
+                  // `tool` metadata on the tool_call event; keep the latest.
+                  if (tc.state !== undefined) existing.state = tc.state;
+                  if (tc.tool !== undefined) existing.tool = tc.tool;
                   onToolCall?.({ ...existing });
                 } else {
                   const newToolCall = {
@@ -353,9 +357,26 @@ async function streamChat(
                     input_text: tc.input_text || '',
                     input: tc.input,
                     status: tc.input ? 'running' : 'pending',
+                    state: tc.state,
+                    tool: tc.tool,
                   };
                   toolCallAccumulator.set(tc.tool_id, newToolCall);
                   onToolCall?.(newToolCall);
+                }
+              }
+              break;
+            // A code run (ENGG-569) emits `tool_status` between `tool_call` and
+            // `tool_result` — it has started or is waiting for a free sandbox
+            // slot. The webapp previously ignored this; carry the new `state`
+            // onto the accumulated call so the step shows "Running" (and keeps
+            // the spinner/Stop up) until the result arrives.
+            case 'tool_status':
+              if (data?.tool_status) {
+                const existing = toolCallAccumulator.get(data.tool_status.tool_id);
+                if (existing) {
+                  existing.state = data.tool_status.state;
+                  existing.status = 'running';
+                  onToolCall?.({ ...existing });
                 }
               }
               break;

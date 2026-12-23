@@ -1949,6 +1949,22 @@
       "connectFirst": "Añade una clave de API antes de activar este motor.",
       "noKeyDescription": "Añade una clave de API para habilitar los modelos de {name} en tu espacio de trabajo."
     },
+    "balance": {
+      "title": "Saldo",
+      "unlimited": "Ilimitado",
+      "unavailable": "No disponible",
+      "topUp": "Recargar",
+      "checkedAt": "Comprobado {time}",
+      "more": "+{count} más",
+      "status": {
+        "available": "Disponible",
+        "low": "Bajo",
+        "exhausted": "Agotado",
+        "unavailable": "No disponible",
+        "error": "Error de comprobación",
+        "insufficient": "Insuficiente"
+      }
+    },
     "configure": {
       "title": "Configurar {name}",
       "subtitle": "Clave de API, lista blanca de modelos y valores predeterminados"

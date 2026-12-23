@@ -1,7 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Perter Technology Solutions Private Limited
 // SPDX-License-Identifier: Apache-2.0
 
-export type ArtifactType = 'html' | 'markdown' | 'code';
+export type ArtifactType = 'html' | 'markdown' | 'code' | 'flint-chart';
+
+/**
+ * Content type of a Flint chart artifact (ENGG-569). Its content is a JSON
+ * chart description, not a drawing — it is compiled to a Vega-Lite spec and
+ * drawn in the artifact sandbox.
+ */
+export const FLINT_CHART_CONTENT_TYPE = 'application/vnd.grengin.flint-chart+json';
 
 /** A single artifact ready to render in the preview panel or a message card. */
 export interface ArtifactItem {
@@ -73,6 +80,12 @@ export function classifyArtifact(
 ): { type: ArtifactType; language?: string } {
   const ext = extensionOf(title);
 
+  // A Flint chart is identified by its content type, checked BEFORE the file
+  // extension: a chart can be titled "sales.json" (ENGG-569 §9).
+  if (contentType === FLINT_CHART_CONTENT_TYPE) {
+    return { type: 'flint-chart' };
+  }
+
   if (contentType === 'text/markdown' || ext === 'md' || ext === 'markdown') {
     return { type: 'markdown' };
   }
@@ -99,7 +112,10 @@ export function classifyArtifact(
 
 function defaultTitle(title: string | undefined, type: ArtifactType): string {
   if (title) return title;
-  return type === 'markdown' ? 'Markdown Document' : type === 'code' ? 'Code' : 'HTML Artifact';
+  if (type === 'markdown') return 'Markdown Document';
+  if (type === 'code') return 'Code';
+  if (type === 'flint-chart') return 'Chart';
+  return 'HTML Artifact';
 }
 
 /**

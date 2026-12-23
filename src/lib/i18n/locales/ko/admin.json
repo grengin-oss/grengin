@@ -1949,6 +1949,22 @@
       "connectFirst": "이 엔진을 활성화하기 전에 API 키를 추가하세요.",
       "noKeyDescription": "워크스페이스에서 {name} 모델을 사용하려면 API 키를 추가하세요."
     },
+    "balance": {
+      "title": "잔액",
+      "unlimited": "무제한",
+      "unavailable": "사용 불가",
+      "topUp": "충전",
+      "checkedAt": "확인: {time}",
+      "more": "외 {count}개",
+      "status": {
+        "available": "사용 가능",
+        "low": "낮음",
+        "exhausted": "소진됨",
+        "unavailable": "사용 불가",
+        "error": "확인 실패",
+        "insufficient": "잔액 부족"
+      }
+    },
     "configure": {
       "title": "{name} 구성",
       "subtitle": "API 키, 모델 허용 목록 및 기본값"
