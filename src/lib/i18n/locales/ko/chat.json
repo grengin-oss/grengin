@@ -73,6 +73,7 @@
       "selectModel": "모델 선택",
       "selectModelFallback": "모델 선택",
       "loadingModels": "모델 로딩 중...",
+      "retryModels": "다시 시도",
       "modelUnavailable": "마지막으로 사용한 모델을 더 이상 사용할 수 없습니다. {model}(으)로 전환했습니다.",
       "selectConnectors": "커넥터 선택",
       "noToolsConnected": "연결된 도구가 없습니다 — 열어서 연결하세요",
@@ -126,6 +127,7 @@
       "connectorReconnecting": "다시 연결 중…",
       "manageConnectors": "+ 커넥터 관리",
       "manageSkills": "+ 스킬 관리",
+      "manageSkillsConnectors": "+ 스킬 및 커넥터 관리",
       "imageGenTitle": "이미지 생성",
       "imageGenSubtitle": "이미지를 생성하거나 편집할 모델을 선택하세요",
       "imageModeBanner": "이미지 모드 활성",
@@ -149,7 +151,15 @@
       "connectorReconnect": "다시 연결",
       "connectorReconnected": "연결되었습니다",
       "connectorReconnectNoUrl": "인증 URL을 가져오지 못했습니다",
-      "connectorReconnectFailed": "{name}에 다시 연결하지 못했습니다"
+      "connectorReconnectFailed": "{name}에 다시 연결하지 못했습니다",
+      "connectorNeedsReconnect": "다시 연결 필요",
+      "connectorReconnectConflict": "잠시 후 다시 시도하거나 설정에서 다시 연결하세요.",
+      "connectorPreferenceFailed": "해당 커넥터를 업데이트하지 못했습니다. 다시 시도하세요.",
+      "connectorKeyTitle": "{name} 다시 연결",
+      "connectorKeyDescription": "이 커넥터를 다시 연결하려면 새 API 키를 입력하세요.",
+      "connectorKeyPlaceholder": "API 키",
+      "connectorKeySave": "저장",
+      "connectorKeySaving": "저장 중…"
     },
     "message": {
       "copy": "복사",
@@ -223,7 +233,10 @@
       "retry": "다시 시도",
       "notNow": "지금은 안 함",
       "requestedPermissions": "요청된 권한:",
-      "manageInSettings": "연결된 계정은 설정에서 관리할 수 있습니다."
+      "manageInSettings": "연결된 계정은 설정에서 관리할 수 있습니다.",
+      "reconnectTitle": "계속하려면 {name}을(를) 다시 연결하세요",
+      "reconnectDescription": "{name} 로그인이 작동을 멈췄습니다. 계속 사용하려면 다시 연결하세요.",
+      "reconnectAccount": "{name} 다시 연결"
     },
     "skills": {
       "label": "스킬",
@@ -357,6 +370,10 @@
         "downloadError": "파일을 다운로드할 수 없습니다."
       },
       "expiryRequired": "만료 날짜를 선택하거나 만료 옵션을 해제하세요."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "이 파일은 삭제되었습니다",
+      "fileDeletedBody": "내용을 더 이상 사용할 수 없습니다."
     }
   }
 }

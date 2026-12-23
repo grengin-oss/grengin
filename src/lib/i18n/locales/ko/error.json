@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "SSO 프로바이더 `{provider}` 가 {app} 관리자에 의해 비활성화되었습니다",
           "solution": "`{provider}` 에 대한 SSO를 활성화하려면 {app} 관리자에게 문의하거나 다른 인증 방법을 사용해 주세요"
+        },
+        "setup_incomplete": {
+          "description": "이 로그인 공급자는 설정이 완료될 때까지 활성화할 수 없습니다.",
+          "solution": "{fields}을(를) 입력한 다음 공급자를 검증하고 활성화하세요."
         }
       },
       "no_token": {
         "description": "인증 토큰을 사용할 수 없습니다",
         "solution": "계속하려면 로그인하세요"
+      },
+      "move_reopens_budget": {
+        "description": "이 부서 상위의 예산이 모두 소진되었으며, 부서의 지출을 다른 곳으로 옮기면 그 예산을 다시 사용할 수 있게 됩니다.",
+        "solution": "먼저 해당 예산을 늘리거나, 예산 기간이 끝난 후에 부서를 이동하세요."
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "문제가 발생했습니다",
       "solution": "예기치 않은 오류가 발생했습니다. 다시 시도해 주세요"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "이 워크스페이스가 예산 한도에 도달하여 지금은 모델을 실행할 수 없습니다.",
+        "solution": "관리자에게 예산을 늘려 달라고 요청한 후 다시 시도하세요."
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "소속 팀은 {provider}의 {model}을(를) 사용할 수 없습니다.",
+      "solution": "다른 모델을 선택하거나 관리자에게 이 모델을 팀에서 사용할 수 있도록 요청하세요."
     }
   }
 }

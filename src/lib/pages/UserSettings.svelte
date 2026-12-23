@@ -9,6 +9,7 @@ SPDX-License-Identifier: Apache-2.0
   import UserIntegrations from "./settings/UserIntegrations.svelte";
   import UserPromptSettings from "./settings/UserPromptSettings.svelte";
   import UserSkills from "./settings/UserSkills.svelte";
+  import UserUsage from "./settings/UserUsage.svelte";
   import { loadNamespaces } from "$lib/i18n/index.js";
   import { PROMPTS_FEATURE_ENABLED } from "$lib/config/features.js";
   import { setPageTitle } from "../utils/pageTitle";
@@ -17,7 +18,7 @@ SPDX-License-Identifier: Apache-2.0
     setPageTitle($_("userSettings.title"));
   });
 
-  type TabId = "skills" | "integrations" | "promptSettings";
+  type TabId = "skills" | "integrations" | "usage" | "promptSettings";
 
   interface TabConfig {
     id: TabId;
@@ -41,6 +42,11 @@ SPDX-License-Identifier: Apache-2.0
         id: "integrations" as TabId,
         label: $_("userSettings.tabs.integrations"),
         ariaLabel: $_("userSettings.tabs.integrationsAria"),
+      },
+      {
+        id: "usage" as TabId,
+        label: $_("userSettings.tabs.usage"),
+        ariaLabel: $_("userSettings.tabs.usageAria"),
       },
       ...(PROMPTS_FEATURE_ENABLED
         ? [
@@ -158,6 +164,8 @@ SPDX-License-Identifier: Apache-2.0
       <UserSkills />
     {:else if currentTab === "integrations"}
       <UserIntegrations />
+    {:else if currentTab === "usage"}
+      <UserUsage />
     {:else if PROMPTS_FEATURE_ENABLED && currentTab === "promptSettings"}
       <UserPromptSettings />
     {/if}

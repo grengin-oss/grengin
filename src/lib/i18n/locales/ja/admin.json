@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "ロール {role} をグローバルに追加",
       "addRoleScopedAria": "ロール {role} を部門スコープ付きで追加",
       "departmentResultsLabel": "部門検索結果",
-      "roleOptionsLabel": "追加するロール"
+      "roleOptionsLabel": "追加するロール",
+      "pendingAddTag": "追加されます",
+      "pendingRemoveTag": "削除されます",
+      "tooManyRoleChanges": "一度に変更できるロールは最大100件です。小分けにして保存してください。",
+      "undoRemoveRoleAria": "{role} の削除を元に戻す",
+      "undoAddRoleAria": "{role} の追加を元に戻す"
     },
     "departments": {
       "title": "部門",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "管理者アクセスを削除",
       "removeAdminConfirmMessage": "{name}の管理者アクセスを削除してもよろしいですか？",
       "removeAdminConfirmWarning": "このユーザーはこの部門を管理できなくなります。",
-      "prompts": "プロンプト"
+      "prompts": "プロンプト",
+      "membersMoveToParent": "上位チームに移動します。",
+      "membersMoveToParentNamed": "{parent} に移動します。",
+      "budgetAvailableTooltip": "サブチームの支出を含みます。"
     },
     "settings": {
       "title": "認証",
@@ -332,7 +340,12 @@
           "validating": "検証中…",
           "configure": "設定",
           "saveEnable": "保存して有効化",
-          "close": "閉じる"
+          "close": "閉じる",
+          "browseProviders": "プロバイダーを参照",
+          "finishSetup": "設定を完了",
+          "saveDraft": "下書きとして保存",
+          "testConnection": "接続をテスト",
+          "testing": "テスト中…"
         },
         "messages": {
           "loading": "OAuthプロバイダーを読み込み中...",
@@ -375,8 +388,14 @@
             "clientId": "ID プロバイダーが発行したアプリケーション (クライアント) ID です。",
             "clientSecretAzure": "Azure Portal → アプリの登録 → 対象アプリ → 証明書とシークレット で新しいクライアント シークレットを生成してください。",
             "clientSecret": "ID プロバイダーがこのアプリケーション用に生成したクライアント シークレットです。",
-            "tenantId": "Microsoft Entra ID テナントのディレクトリ (テナント) ID です。"
-          }
+            "tenantId": "Microsoft Entra ID テナントのディレクトリ (テナント) ID です。",
+            "name": "サインイン画面でユーザーに表示されます。",
+            "issuerUrl": "realm URL（https://id.example.com/realms/acme）またはディスカバリURL。"
+          },
+          "name": "表示名",
+          "namePlaceholder": "例: 会社のSSO",
+          "issuerUrl": "発行者URL",
+          "issuerUrlPlaceholder": "発行者URLまたはディスカバリURLを入力"
         },
         "validation": {
           "clientIdRequired": "クライアントIDは必須です",
@@ -384,7 +403,8 @@
           "clientSecretRequired": "クライアントシークレットは必須です",
           "clientSecretInvalid": "クライアントシークレットに無効な文字が含まれています",
           "tenantIdRequired": "テナントIDは必須です",
-          "tenantIdInvalid": "テナントIDに無効な文字が含まれています"
+          "tenantIdInvalid": "テナントIDに無効な文字が含まれています",
+          "issuerUrlRequired": "発行者URLは必須です"
         },
         "aria": {
           "toggleProviderStatus": "{name}プロバイダーの状態を切り替え",
@@ -405,7 +425,8 @@
         "card": {
           "allowedDomains": "許可ドメイン",
           "allDomains": "すべてのドメイン",
-          "unrestricted": "制限なし — すべてのユーザーがサインインできます"
+          "unrestricted": "制限なし — すべてのユーザーがサインインできます",
+          "yourApp": "自分のアプリ"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — 職場または学校のアカウントでサインイン",
@@ -451,6 +472,93 @@
             "fieldConflict": "プロバイダーが Grengin プロキシを使用している間は、このフィールドを変更できません。",
             "generic": "Grengin プロキシの設定を変更できませんでした。もう一度お試しください。"
           }
+        },
+        "status": {
+          "active": "有効",
+          "disabled": "無効",
+          "notset": "未設定",
+          "draft": "下書き",
+          "ready": "有効化の準備完了",
+          "missingFields": "未入力: {fields}"
+        },
+        "sections": {
+          "viaGrengin": "Grengin 経由",
+          "viaGrenginMeta": "grengin.com のワークスペースで利用可能",
+          "viaGrenginDesc": "Grengin がサインインアプリを代わりに運用します。設定は不要で、クライアント ID もシークレットもいりません。",
+          "direct": "直接",
+          "directDesc": "組織独自のアプリでサインインします。プロバイダー側で作成し、その資格情報をここに貼り付けます。"
+        },
+        "health": {
+          "setup_incomplete": "このプロバイダーを有効にするには設定を完了してください。",
+          "provider_unavailable": "このプロバイダーではサインインを開始できません。発行者 URL を確認し、接続をテストしてください。",
+          "client_secret_expired": "クライアントシークレットの有効期限が切れました。新しいシークレットを作成してここに貼り付けてください。",
+          "client_secret_expiring": "クライアントシークレットは {date} に失効します。",
+          "client_credentials_rejected": "プロバイダーがクライアント ID またはシークレットを拒否しました。",
+          "client_not_authorized": "プロバイダーのアプリにユーザーのサインインが許可されていません。付与タイプを確認してください。",
+          "redirect_uri_mismatch": "このリダイレクト URL をプロバイダーのアプリに追加してください：{redirect_url}。",
+          "provider_unreachable": "前回のサインイン時に Grengin はプロバイダーに到達できませんでした。",
+          "provider_error": "前回のサインイン時にプロバイダーがエラーを返しました。",
+          "token_verification_failed": "プロバイダーのサインイントークンを検証できませんでした。発行者を確認してください。"
+        },
+        "browse": {
+          "title": "プロバイダーを参照",
+          "subtitle": "人々のサインイン方法を選びます。複数追加できます。",
+          "searchPlaceholder": "プロバイダーを検索",
+          "filterLabel": "プロバイダーを絞り込む",
+          "filterAll": "すべて",
+          "viaReady": "ワンクリックで利用可能。Grengin がアプリを運用します。",
+          "directSetup": "組織独自のアプリを使います。設定には約 10 分かかります。",
+          "add": "追加",
+          "added": "追加済み",
+          "addProvider": "{name} を追加",
+          "comingSoon": "近日公開",
+          "resultCount": "{count} 件の結果",
+          "noResults": "検索に一致するプロバイダーはありません。",
+          "cantFind": "プロバイダーが見つかりませんか？ OpenID Connect をお使いください。ほとんどのプロバイダーが対応しています。",
+          "addedToast": "{name} を追加しました。有効にするには設定を完了してください。",
+          "addError": "{name} を追加できませんでした。"
+        },
+        "setup": {
+          "redirectUrl": "リダイレクト URL",
+          "redirectUrlHint": "これをプロバイダーの OAuth アプリに承認済みリダイレクト URI として追加します。",
+          "copy": "コピー",
+          "copied": "コピーしました",
+          "copyRedirectUrl": "リダイレクト URL をコピー",
+          "copyError": "クリップボードにコピーできませんでした。",
+          "advanced": "詳細オプション",
+          "pkce": "PKCE を使用",
+          "pkceHint": "認可コードの交換に証明キーを追加します。推奨。",
+          "linkEmail": "確認済みメールで連携",
+          "linkEmailHint": "再訪した人を確認済みのメールアドレスで既存アカウントに照合します。",
+          "secretExpiry": "シークレットの有効期限",
+          "secretExpiryHint": "この日付の前に管理者へ警告します。期限がない場合は空のままにします。",
+          "errors": {
+            "fieldRequired": "有効にするには必須です。",
+            "setupIncomplete": "このプロバイダーを有効にする前に必須項目を入力してください。"
+          },
+          "testConnectionHint": "有効化する前にプロバイダーで構成を確認します。",
+          "testPassed": "接続を確認しました。",
+          "pkceLocked": "オン（必須）"
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "まだオフにできません",
+            "body": "{name} は管理者がサインインに使う唯一の方法です。オフにするとすべての管理者が締め出されます。",
+            "hint": "少なくとも 1 人の管理者が使える別の方法を追加または有効にしてから、もう一度お試しください。"
+          },
+          "switch": {
+            "title": "{name} を自社アプリに切り替えますか？",
+            "body": "自社の {name} アプリを有効にすると Grengin 経由の {name} はオフになります。同時に有効にできるのは 1 つだけです。",
+            "hint": "誰もアカウントを失いません。利用者は同じボタンでサインインを続けられます。",
+            "confirm": "直接接続に切り替え"
+          }
+        },
+        "fields": {
+          "name": "名前",
+          "client_id": "クライアントID",
+          "client_secret": "クライアントシークレット",
+          "issuer_url": "発行者URL",
+          "redirect_url": "リダイレクトURL"
         }
       }
     },
@@ -528,6 +636,24 @@
       "deleting": "削除中…",
       "manageScoping": "部門を編集",
       "manageDepartmentsTitle": "{user}の{role}ロールに対する部門スコープを管理",
+      "manageScopeTitle": "部門スコープの管理",
+      "userLabel": "ユーザー",
+      "roleLabel": "ロール",
+      "scopeAppliesAll": "このロールは現在すべての部門に適用されています。",
+      "scopeAppliesCount": "このロールは {count} 件の部門に適用されます。",
+      "addDepartmentsButton": "部門を追加",
+      "searchStartTyping": "入力すると一致する部門が表示されます。",
+      "searchResultCount": "{count} 件の結果",
+      "departmentAddedLabel": "追加済み",
+      "addPanelClose": "閉じる",
+      "pendingAddLabel": "追加済み",
+      "pendingRemoveLabel": "削除されます",
+      "undoRemove": "元に戻す",
+      "discardTitle": "変更を破棄しますか？",
+      "discardConfirm": "破棄",
+      "keepEditing": "編集を続ける",
+      "scopeSaved": "部門スコープを保存しました",
+      "scopeSaveFailed": "部門スコープを保存できませんでした",
       "assignedDepartments": "割り当てられた部門",
       "assignedDepartmentsHint": "各行はこのロールに紐づく部門のスコープです。",
       "loadingAssignedDepartments": "割り当てられた部門を読み込み中…",
@@ -586,7 +712,19 @@
       "usersStatLabel": "ユーザー",
       "showLess": "表示を減らす",
       "footerSummary": "{categories} 個のカテゴリで {count} 件の権限を選択",
-      "viewMatrix": "マトリックス"
+      "viewMatrix": "マトリックス",
+      "userRoleMemberNote": "組み込みのユーザーロールでは、メンバー機能（チャットの共有など）のみをオン/オフできます。",
+      "batchReasons": {
+        "not_allowed": "この人物のこのロールは変更できません。",
+        "role_not_found": "そのロールは存在しません。更新してもう一度お試しください。",
+        "department_not_found": "その部門は存在しません。更新してもう一度お試しください。",
+        "assignment_not_found": "その割り当ては既に削除されています。更新してもう一度お試しください。",
+        "department_required": "このロールには部門が必要です。部門を選択してもう一度お試しください。",
+        "scope_conflict": "「すべての部門」か特定の部門のどちらかを選択してください。",
+        "added_and_removed": "同じ変更が追加と削除の両方で指定されています。変更を確認してもう一度お試しください。",
+        "last_super_admin": "最後のスーパー管理者は削除できません。",
+        "changed_meanwhile": "開いてからこれらのロールが変更されました。更新してもう一度お試しください。"
+      }
     },
     "mcpServers": {
       "title": "MCPサーバー",
@@ -1297,6 +1435,17 @@
         "chat_share_updated": "チャット共有を更新しました",
         "chat_share_revoked": "チャット共有を取り消しました",
         "chat_share_forked": "チャット共有をフォークしました"
+      },
+      "reasons": {
+        "own_roles": "自分自身のロールは変更できません",
+        "role_not_assignable": "このロールを割り当てる権限がありません",
+        "connector_admin_only": "コネクタ管理者のみ",
+        "system_role_fixed": "組み込みロールは変更できません",
+        "system_role_name_fixed": "組み込みロールの名前は変更できません",
+        "member_features_only": "メンバー機能のみ変更できます",
+        "missing_role_permissions": "このロールに必要な権限がありません",
+        "own_membership": "自分自身のメンバーシップは変更できません",
+        "leaves_top_level_team": "最上位チームが管理者不在になります"
       }
     },
     "maintenance": {

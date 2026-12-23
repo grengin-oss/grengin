@@ -823,12 +823,135 @@ router.delete('/admin/roles/:roleId', requireAuth, (req, res) => {
   res.status(204).send()
 })
 
-router.post('/admin/users/:userId/roles', requireAuth, (_req, res) => {
+// In-memory user → role-assignment store so the department scoping modal
+// (ENGG-564) can be exercised end to end: GET lists a user's assignments, the
+// single add/remove mutate them, and the batch endpoint (API 1.0.4, PR #172)
+// applies several changes atomically.
+interface UserRoleAssignment {
+  id: string
+  role_id: string
+  role_name: string
+  scope_department_id: string | null
+  assigned_by: string
+  created_at: string
+}
+const userRoleAssignments: Record<string, UserRoleAssignment[]> = {}
+
+function roleName(roleId: string): string {
+  return roles.find((r) => r.id === roleId)?.name ?? ''
+}
+
+function listAssignments(userId: string): UserRoleAssignment[] {
+  return (userRoleAssignments[userId] ??= [])
+}
+
+function addAssignment(
+  userId: string,
+  roleId: string,
+  scope: string | null,
+): UserRoleAssignment {
+  const list = listAssignments(userId)
+  // Same role + scope already present → no-op (mirrors the real batch).
+  const existing = list.find(
+    (a) => a.role_id === roleId && (a.scope_department_id ?? null) === (scope ?? null),
+  )
+  if (existing) return existing
+  const assignment: UserRoleAssignment = {
+    id: `ura-${crypto.randomUUID().slice(0, 8)}`,
+    role_id: roleId,
+    role_name: roleName(roleId),
+    scope_department_id: scope ?? null,
+    assigned_by: 'mock',
+    created_at: new Date().toISOString(),
+  }
+  list.push(assignment)
+  return assignment
+}
+
+router.get('/admin/users/:userId/roles', requireAuth, (req, res) => {
+  res.json({ assignments: listAssignments(req.params.userId) })
+})
+
+router.post('/admin/users/:userId/roles', requireAuth, (req, res) => {
+  const { role_id, scope_department_id } = req.body ?? {}
+  if (!role_id) return res.status(400).json({ detail: 'role_id required' })
+  addAssignment(req.params.userId, role_id, scope_department_id ?? null)
   res.status(204).send()
 })
 
-router.delete('/admin/users/:userId/roles/:roleId', requireAuth, (_req, res) => {
+router.delete('/admin/users/:userId/roles/:assignmentId', requireAuth, (req, res) => {
+  const list = listAssignments(req.params.userId)
+  const index = list.findIndex((a) => a.id === req.params.assignmentId)
+  if (index !== -1) list.splice(index, 1)
   res.status(204).send()
+})
+
+// Atomic batch: adds first, then removes, then returns the full list.
+router.post('/admin/users/:userId/roles/batch', requireAuth, (req, res) => {
+  const userId = req.params.userId
+  const add: { role_id: string; scope_department_id?: string | null }[] = Array.isArray(
+    req.body?.add,
+  )
+    ? req.body.add
+    : []
+  const remove: string[] = Array.isArray(req.body?.remove) ? req.body.remove : []
+  const list = listAssignments(userId)
+
+  // Enforce the "All departments vs specific departments" rule the real batch
+  // checks, so the editor's failure path (marked change + reason) is exercisable.
+  // Simulate the post-change state (removes + adds) and reject if a role the
+  // batch adds would be held for both at once.
+  const simulated = list
+    .filter((a) => !remove.includes(a.id))
+    .map((a) => ({ role_id: a.role_id, scope_department_id: a.scope_department_id ?? null }))
+  for (const change of add) {
+    const scope = change.scope_department_id ?? null
+    if (
+      !simulated.some(
+        (a) => a.role_id === change.role_id && a.scope_department_id === scope,
+      )
+    ) {
+      simulated.push({ role_id: change.role_id, scope_department_id: scope })
+    }
+  }
+  for (const change of add) {
+    const forRole = simulated.filter((a) => a.role_id === change.role_id)
+    const hasAll = forRole.some((a) => a.scope_department_id === null)
+    const hasSpecific = forRole.some((a) => a.scope_department_id !== null)
+    if (hasAll && hasSpecific) {
+      return res.status(409).json({
+        detail: {
+          type: 'rich',
+          code: 5002,
+          description: 'This role would be held for All departments and specific departments at once.',
+          solution: 'Choose either All departments or specific departments.',
+          description_key: 'error.db.conflict.description',
+          solution_key: 'error.db.conflict.solution',
+          params: {},
+          external_code: null,
+        },
+        failed_operation: {
+          type: 'add',
+          role_id: change.role_id,
+          scope_department_id: change.scope_department_id ?? null,
+          reason: 'scope_conflict',
+        },
+      })
+    }
+  }
+
+  const added = add.map((change) =>
+    addAssignment(userId, change.role_id, change.scope_department_id ?? null),
+  )
+  const removed: string[] = []
+  for (const id of remove) {
+    const index = list.findIndex((a) => a.id === id)
+    if (index !== -1) {
+      list.splice(index, 1)
+      removed.push(id)
+    }
+  }
+  res.json({ assignments: list, added, removed })
 })
 
 router.get('/admin/organization', requireAuth, (req, res) => {
@@ -1279,11 +1402,102 @@ import ssoProvidersExample from '../examples/admin/sso-providers-list.response.j
 // life of the server session (the fixture itself stays untouched).
 const ssoProviders: Record<string, unknown>[] = JSON.parse(JSON.stringify(ssoProvidersExample))
 
+// doc 01 status + missing_fields, derived from a stored provider's config so the
+// list cards and the detail dialog agree on draft / "Ready to enable" / active.
+function ssoStatusFields(p: Record<string, unknown>): {
+  status: 'draft' | 'configured' | 'active'
+  missing_fields: string[]
+} {
+  const onProxy = Boolean(p.use_grengin_proxy)
+  const providerKey = String(p.provider ?? p.provider_type ?? p.type ?? 'google')
+  const issuerManaged = onProxy || providerKey === 'google' || providerKey === 'azure'
+  const clientId = String(p.client_id ?? '')
+  const hasClientId = Boolean(clientId) && clientId !== '<empty>'
+  const missing_fields = [
+    ...(hasClientId || onProxy ? [] : ['client_id']),
+    ...(Boolean(p.client_secret) || onProxy ? [] : ['client_secret']),
+    ...(!issuerManaged && !p.issuer_url ? ['issuer_url'] : []),
+  ]
+  const complete = missing_fields.length === 0
+  return {
+    status: p.is_enabled ? 'active' : complete ? 'configured' : 'draft',
+    missing_fields,
+  }
+}
+
 router.get('/admin/sso-providers', requireAuth, (req, res) => {
-  res.json(ssoProviders)
+  // Attach computed status/missing_fields unless the fixture already carries them.
+  const list = ssoProviders.map((p) => {
+    if (p.status !== undefined) return p
+    return { ...p, ...ssoStatusFields(p) }
+  })
+  res.json(list)
+})
+
+// Catalog that drives the Browse providers modal (API 1.0.4, doc 01). Must be
+// declared before `/admin/sso-providers/:providerId` so "catalog" isn't read as
+// an id. `provider_id` is filled in from what's already saved.
+router.get('/admin/sso-providers/catalog', requireAuth, (_req, res) => {
+  const savedId = (provider: string, onProxy: boolean) =>
+    (ssoProviders.find(
+      (p) =>
+        String((p as Record<string, unknown>).provider) === provider &&
+        Boolean((p as Record<string, unknown>).use_grengin_proxy) === onProxy,
+    ) as Record<string, unknown> | undefined)?.id as string | undefined
+  const entry = (
+    provider: string,
+    name: string,
+    group: 'via_grengin' | 'direct',
+    description: string,
+    opts: { coming_soon?: boolean; required_fields?: string[] } = {},
+  ) => ({
+    provider,
+    name,
+    group,
+    description,
+    coming_soon: opts.coming_soon ?? false,
+    required_fields: opts.required_fields ?? ['client_id', 'client_secret', 'issuer_url'],
+    provider_id: savedId(provider, group === 'via_grengin'),
+  })
+  res.json({
+    deployment_type: 'cloud',
+    grengin_proxy_available: true,
+    providers: [
+      entry('google', 'Google', 'via_grengin', 'Google accounts', { required_fields: [] }),
+      entry('azure', 'Microsoft', 'via_grengin', 'Work or school accounts', { required_fields: [] }),
+      entry('google', 'Google', 'direct', 'Google Workspace OAuth app', { required_fields: ['client_id', 'client_secret'] }),
+      entry('azure', 'Microsoft Entra ID', 'direct', 'Your Azure app registration'),
+      entry('okta', 'Okta', 'direct', 'Okta OIDC app'),
+      entry('keycloak', 'Keycloak', 'direct', 'Self-hosted Keycloak realm'),
+      entry('oidc', 'OpenID Connect', 'direct', 'Any OIDC provider'),
+      entry('saml', 'SAML 2.0', 'direct', 'Any SAML identity provider', { coming_soon: true, required_fields: [] }),
+    ],
+  })
+})
+
+// The redirect/callback URL to register at the identity provider (doc 01).
+router.get('/admin/sso-providers/callback-url', requireAuth, (req, res) => {
+  const provider = String(req.query.provider ?? 'oidc')
+  const origin = String(req.query.frontend_hosted_url ?? 'https://chat.example.com')
+  res.json({ redirect_url: `${origin}/auth/${provider}/callback` })
 })
 
 router.post('/admin/sso-providers', requireAuth, (req, res) => {
+  // The real API's create deserializer has no `use_grengin_proxy` field and
+  // returns 422 when it's sent (doc 01). A via-Grengin provider is created as a
+  // draft, then switched onto the proxy with a follow-up PUT. Mirror that here
+  // so the webapp can't regress to sending the flag on create.
+  if ('use_grengin_proxy' in (req.body ?? {})) {
+    return res.status(422).json({
+      detail:
+        'Failed to deserialize the JSON body into the target type: ' +
+        'use_grengin_proxy: unknown field `use_grengin_proxy`, expected one of ' +
+        '`provider`, `name`, `client_id`, `client_secret`, `issuer_url`, ' +
+        '`redirect_url`, `frontend_hosted_url`, `tenant_id`, `allowed_domains`, ' +
+        '`jit_provisioning`, `configuration`, `save_as_draft`, `use_pkce`, ' +
+        '`link_by_verified_email`, `client_secret_expires_at`',
+    })
+  }
   const provider = {
     id: crypto.randomUUID(),
     ...req.body,
@@ -1307,13 +1521,19 @@ router.get('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   const providerKey = String(p.provider ?? p.provider_type ?? p.type ?? 'google')
   const onProxy = (p.use_grengin_proxy as boolean | undefined) ?? false
   const isAzure = providerKey === 'azure'
+  // The issuer is the admin's to enter for direct Keycloak/Okta/OIDC, but fixed
+  // (non-editable) for Google/Microsoft and while on the proxy (doc 01).
+  const issuerManaged = onProxy || providerKey === 'google' || providerKey === 'azure'
+  // doc 01 status + missing_fields, derived from the stored config so the draft
+  // badge and "Ready to enable" state can be exercised locally.
+  const { status, missing_fields } = ssoStatusFields(p)
   res.json({
     id: p.id,
     provider: field(providerKey, false),
-    name: field(p.name),
+    name: field(p.name, !onProxy),
     client_id: field(p.client_id),
     client_secret_preview: field('••••••••', false),
-    issuer_url: field(p.issuer_url ?? 'https://accounts.google.com'),
+    issuer_url: field(p.issuer_url ?? (issuerManaged ? 'https://accounts.google.com' : ''), !issuerManaged),
     redirect_url: field(p.redirect_url ?? 'https://chat.example.com/auth/google/callback', false),
     // Azure carries a tenant. While on the proxy it's Microsoft's `common`
     // endpoint and the API marks it non-editable (doc 08 / ENGG-556).
@@ -1324,6 +1544,8 @@ router.get('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
     is_enabled: p.is_enabled ?? true,
     jit_provisioning: (p.jit_provisioning as boolean | undefined) ?? true,
     use_grengin_proxy: onProxy,
+    status,
+    missing_fields,
     created_at: p.created_at ?? new Date().toISOString(),
     updated_at: p.updated_at ?? new Date().toISOString(),
   })
@@ -1430,6 +1652,46 @@ router.delete('/admin/sso-providers/:providerId', requireAuth, (req, res) => {
   const idx = ssoProviders.findIndex((p) => p.id === req.params.providerId)
   if (idx !== -1) ssoProviders.splice(idx, 1)
   res.status(204).send()
+})
+
+// Validate a direct provider's configuration before it's enabled (doc 01). The
+// webapp calls this whenever a direct provider is about to be enabled and sends
+// the resulting `validation_token` in the enabling PUT. Returns the shape
+// ValidateSSOProviderResponse expects.
+router.post('/admin/sso-providers/:providerId/validate', requireAuth, (req, res) => {
+  const provider = ssoProviders.find((p) => p.id === req.params.providerId) as
+    | Record<string, unknown>
+    | undefined
+  if (!provider) {
+    return res.status(404).json({ detail: 'SSO provider not found' })
+  }
+  const body = (req.body ?? {}) as Record<string, unknown>
+  const providerKey = String(
+    provider.provider ?? provider.provider_type ?? provider.type ?? 'google',
+  )
+  const redirect_url =
+    (body.redirect_url as string | undefined) ??
+    (provider.redirect_url as string | undefined) ??
+    `https://chat.example.com/auth/${providerKey}/callback`
+
+  // Test hook: a client_id of "invalid" (or empty) fails validation so the
+  // webapp's failure path can be exercised locally; no token is returned.
+  const clientId = String(body.client_id ?? provider.client_id ?? '')
+  if (!clientId || clientId === 'invalid') {
+    return res.json({
+      valid: false,
+      message: 'The provider rejected the client ID or secret.',
+      redirect_url,
+    })
+  }
+
+  res.json({
+    valid: true,
+    message: 'Connection verified.',
+    redirect_url,
+    validation_token: crypto.randomUUID(),
+    validation_token_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  })
 })
 
 router.post('/admin/sso-providers/:providerId/test', requireAuth, (req, res) => {

@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
     getPermissionDescription,
     groupPermissionsByDomain,
   } from "./permissionGroups";
+  import { canTogglePermission, isMemberFeatureRole } from "../../roleEditing.js";
 
   interface Props {
     role?: Role | null;
@@ -30,6 +31,9 @@ SPDX-License-Identifier: Apache-2.0
   let { role = null, permissions, onclose, onSuccess }: Props = $props();
 
   const isEdit = $derived(!!role);
+  // doc 03: the built-in User role is editable, but only its member-feature
+  // toggles (chats:share). Lock the name and every other permission.
+  const isUserRole = $derived(isMemberFeatureRole(role));
 
   let name = $state(untrack(() => role?.name ?? ""));
   let roleNameInputEl = $state<HTMLInputElement | null>(null);
@@ -122,6 +126,8 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function togglePermission(key: string) {
+    // On the User role only member features may change (doc 03); ignore the rest.
+    if (!canTogglePermission(role, key)) return;
     const next = new Set(selectedPermissions);
     if (next.has(key)) next.delete(key);
     else next.add(key);
@@ -129,6 +135,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function selectAllInDomain(domain: string) {
+    if (isUserRole) return; // User role: member features only (doc 03)
     const next = new Set(selectedPermissions);
     for (const p of permissionsByDomain[domain]) {
       next.add(toPermissionKey(p));
@@ -137,6 +144,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   function clearDomain(domain: string) {
+    if (isUserRole) return; // User role: member features only (doc 03)
     const next = new Set(selectedPermissions);
     for (const p of permissionsByDomain[domain]) {
       next.delete(toPermissionKey(p));
@@ -229,6 +237,11 @@ SPDX-License-Identifier: Apache-2.0
     >
   </div>
 
+  {#if isUserRole}
+    <!-- doc 03: only member features (chats:share today) can change on User. -->
+    <p class="user-role-note">{$_("admin.accessControl.userRoleMemberNote")}</p>
+  {/if}
+
   <!-- ".search-wrapper" -->
   <div class="search-wrapper">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -291,7 +304,7 @@ SPDX-License-Identifier: Apache-2.0
               class="select-all"
               type="button"
               onclick={() => selectAllInDomain(domain)}
-              disabled={isDomainFullySelected(domain)}
+              disabled={isUserRole || isDomainFullySelected(domain)}
             >
               {$_("admin.accessControl.selectAll")}
             </button>
@@ -299,7 +312,7 @@ SPDX-License-Identifier: Apache-2.0
               class="clear-all"
               type="button"
               onclick={() => clearDomain(domain)}
-              disabled={domainSelectedCount(domain) === 0}
+              disabled={isUserRole || domainSelectedCount(domain) === 0}
             >
               {$_("admin.accessControl.clearSelection")}
             </button>
@@ -313,14 +326,16 @@ SPDX-License-Identifier: Apache-2.0
               {@const desc = getPermissionDescription(perm, $_)}
               {@const checked = selectedPermissions.has(key)}
               {@const isExpanded = expandedPermId === perm.id}
+              {@const locked = !canTogglePermission(role, key)}
               <div class="perm-item-row">
                 <div class="perm-item-left">
                   <!-- ".perm-check": the design's own 18px box. A real checkbox
                        sits behind it so the label, keyboard and a11y all work. -->
-                  <label class="perm-check" data-checked={checked}>
+                  <label class="perm-check" data-checked={checked} data-locked={locked}>
                     <input
                       type="checkbox"
                       {checked}
+                      disabled={locked}
                       onchange={() => togglePermission(key)}
                       aria-label={`${formatDomain(domain)} — ${formatAction(perm.action)}`}
                     />
@@ -490,6 +505,26 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-slate-500);
   }
 
+  /* doc 03 — note shown when editing the built-in User role. */
+  .user-role-note {
+    margin: 0;
+    align-self: stretch;
+    font-family: var(--gx-font);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--gx-slate-500);
+  }
+
+  /* A permission locked on the User role: shown, checked where set, not toggleable. */
+  .perm-check[data-locked="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .perm-check[data-locked="true"] input {
+    cursor: not-allowed;
+  }
+
   .permissions-header {
     display: flex;
     justify-content: space-between;
@@ -552,8 +587,14 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /* ---- ".perm-list" ---- */
+  /* As a flex item the list is squeezed to the body's spare height; without an
+     inner scroll its extra categories were clipped and unreachable. overflow-y
+     auto + min-height 0 lets it shrink and scroll on its own, so the name, search
+     and legend above stay pinned while the categories scroll. */
   .perm-list {
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    min-height: 0;
     border-radius: 14px;
     background: var(--gx-card);
     box-shadow: inset 0 0 0 1px var(--gx-hair);

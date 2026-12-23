@@ -153,6 +153,7 @@
     "sourceStatusProcessing": "Processando",
     "sourceStatusNoFile": "Sem arquivo",
     "sourceProcessingFailed": "Não foi possível processar {name}: {reason}",
-    "chatsPrivateHint": "Os chats vinculados a este projeto continuam privados para quem os iniciou. Outros membros não podem vê-los."
+    "chatsPrivateHint": "Os chats vinculados a este projeto continuam privados para quem os iniciou. Outros membros não podem vê-los.",
+    "addMemberInactive": "Não é possível adicionar {name}: a conta está inativa ou não existe mais."
   }
 }

@@ -153,6 +153,7 @@
     "sourceStatusProcessing": "処理中",
     "sourceStatusNoFile": "ファイルなし",
     "sourceProcessingFailed": "{name} を処理できませんでした: {reason}",
-    "chatsPrivateHint": "このプロジェクトにリンクされたチャットは、開始したユーザーだけが閲覧できます。他のメンバーには表示されません。"
+    "chatsPrivateHint": "このプロジェクトにリンクされたチャットは、開始したユーザーだけが閲覧できます。他のメンバーには表示されません。",
+    "addMemberInactive": "{name} を追加できません。アカウントが無効か、存在しません。"
   }
 }

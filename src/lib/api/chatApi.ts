@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { StreamEvent, ConversationDetail, ConversationList, BudgetWarningMessage, McpAuthRequest } from '../types/chat';
+import type { ChatToolsResponse, ChatPreferenceResponse } from '../types/integrations';
 
 import { API_BASE, request, ApiError, parseErrorDetail, handleUnauthorized } from './client';
 import { getAccessToken } from '../features/auth/state.svelte';
@@ -83,6 +84,28 @@ export interface UploadDocumentOptions {
 
 export async function getChatMcpServers(): Promise<{servers: any[]}> {
   return request<{servers: any[]}>('/mcp-servers', {});
+}
+
+// The composer's Tools popup list. `?chat_tools=true` asks the backend to return
+// only the user's working connectors plus the ones that stopped working without
+// the user disconnecting them, each stamped with `enabled_in_chat` and
+// `connection_state`. Private and no-store — never cache it. Other callers
+// (Settings, Connectors, project pages) keep using getChatMcpServers() without
+// the parameter for the full, unfiltered list.
+export async function getChatToolsServers(): Promise<ChatToolsResponse> {
+  return request<ChatToolsResponse>('/mcp-servers?chat_tools=true', {});
+}
+
+// Persist the per-user chat on/off switch for one connector, server-side, so it
+// is the same on every device and in every new chat.
+export async function setChatToolPreference(
+  serverId: string,
+  enabled: boolean,
+): Promise<ChatPreferenceResponse> {
+  return request<ChatPreferenceResponse>(`/mcp-servers/${serverId}/chat-preference`, {
+    method: 'PUT',
+    body: JSON.stringify({ enabled_in_chat: enabled }),
+  });
 }
 
 export async function uploadDocument(options: UploadDocumentOptions): Promise<UploadedFile> {
@@ -411,6 +434,22 @@ async function streamChat(
                   tool_name: data.tool_name,
                   authorization_url: data.authorization_url,
                   scopes: data.scopes,
+                  status: 'pending',
+                });
+              }
+              break;
+            // The user was connected but their sign-in stopped working. Unlike
+            // `mcp_oauth_required` this carries NO `authorization_url` — the URL
+            // is fetched when the user clicks Reconnect (resuming the existing
+            // installation). Surface the same in-chat prompt with reconnect copy.
+            case 'mcp_reconnect_required':
+              if (data) {
+                onMcpAuthRequired?.({
+                  server_id: data.server_id,
+                  server_name: data.server_name,
+                  tool_name: data.tool_name,
+                  tool_call_id: data.tool_call_id,
+                  reconnect: true,
                   status: 'pending',
                 });
               }

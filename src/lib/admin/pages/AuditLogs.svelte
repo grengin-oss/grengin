@@ -304,6 +304,17 @@ SPDX-License-Identifier: Apache-2.0
     return translated === key ? action : translated;
   }
 
+  /**
+   * doc 03 — a denied action records a machine `reason` (e.g. "own_roles",
+   * "role_not_assignable"). Show a readable label for the ones we know; leave an
+   * unknown reason as its raw value so nothing is hidden from an auditor.
+   */
+  function reasonLabel(value: string): string | null {
+    const key = `admin.auditLogs.reasons.${value}`;
+    const translated = $_(key, { values: {} });
+    return translated === key ? null : translated;
+  }
+
   function setDetailTab(logId: string, tab: "json" | "visualized") {
     activeDetailTab[logId] = tab;
   }
@@ -1026,7 +1037,11 @@ SPDX-License-Identifier: Apache-2.0
                         <div class="property-key">{formatKey(key)}</div>
                         <div class="property-value">
                           {#if typeof value === "string"}
-                            <span class="value-string">"{value}"</span>
+                            {#if key === "reason" && reasonLabel(value)}
+                              <span class="value-string">{reasonLabel(value)}</span>
+                            {:else}
+                              <span class="value-string">"{value}"</span>
+                            {/if}
                           {:else if typeof value === "number"}
                             <span class="value-number">{value}</span>
                           {:else if typeof value === "boolean"}

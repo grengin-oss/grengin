@@ -8,7 +8,37 @@
       "promptSettings": "Definições de Prompt",
       "promptSettingsAria": "Gerir as suas preferências de prompt",
       "skills": "Habilidades",
-      "skillsAria": "Gerencie suas habilidades"
+      "skillsAria": "Gerencie suas habilidades",
+      "usage": "Uso",
+      "usageAria": "Ver o seu uso"
+    },
+    "usage": {
+      "title": "Seu uso",
+      "subtitle": "Suas próprias solicitações, tokens e custo. Estes números são só seus e podem diferir das análises de administração.",
+      "rangeLabel": "Intervalo de datas",
+      "startDate": "De",
+      "endDate": "Até",
+      "loading": "Carregando seu uso…",
+      "retry": "Tentar novamente",
+      "totalRequests": "Solicitações",
+      "totalTokens": "Tokens",
+      "totalCost": "Custo",
+      "dailyTrend": "Uso diário",
+      "byModel": "Por modelo",
+      "model": "Modelo",
+      "requests": "Solicitações",
+      "tokens": "Tokens",
+      "cost": "Custo",
+      "costUsd": "Custo (USD)",
+      "emptyTitle": "Sem uso neste intervalo",
+      "emptyBody": "Você não tem solicitações cobradas nas datas escolhidas.",
+      "errors": {
+        "invalidDate": "Insira uma data válida.",
+        "endInFuture": "A data final não pode estar no futuro.",
+        "startAfterEnd": "A data inicial deve ser igual ou anterior à data final.",
+        "rangeTooLong": "Escolha um intervalo de 365 dias ou menos.",
+        "loadFailed": "Não foi possível carregar seu uso. Tente novamente."
+      }
     }
   },
   "userPromptSettings": {

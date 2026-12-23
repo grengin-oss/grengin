@@ -32,6 +32,19 @@ export async function authorizeMcpConnection(serverId: string): Promise<McpAutho
   });
 }
 
+// Save a per-user API key for an API-key connector (connecting or reconnecting
+// one whose saved key expired). OAuth connectors use authorizeMcpConnection
+// instead; those authorize calls 404 for API-key connectors.
+export async function saveMcpCredentials(
+  serverId: string,
+  apiKey: string,
+): Promise<void> {
+  await request(`/mcp/connections/${serverId}/credentials`, {
+    method: 'POST',
+    body: JSON.stringify({ credential: apiKey }),
+  });
+}
+
 export async function disconnectMcpConnection(serverId: string): Promise<McpDisconnectResponse> {
   return request<McpDisconnectResponse>(`/mcp/connections/${serverId}/disconnect`, {
     method: 'POST',

@@ -77,6 +77,13 @@
       "is_system": true,
       "user_count": 0,
       "permissions": ["analytics:view"]
+    },
+    {
+      "id": "r-user",
+      "name": "User",
+      "is_system": true,
+      "user_count": 12,
+      "permissions": ["chats:share"]
     }
   ]
 }

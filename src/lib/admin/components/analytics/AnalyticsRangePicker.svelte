@@ -23,6 +23,21 @@ SPDX-License-Identifier: Apache-2.0
   /** Which custom field carries the design's focus ring. */
   let activeField = $state<"start" | "end">("end");
 
+  // The analytics endpoints reject dates outside 1970–2999 (400, code 6307), so
+  // keep the custom range inside that window rather than letting the server fail.
+  const MIN_DATE = "1970-01-01";
+  const MAX_DATE = "2999-12-31";
+
+  /** Clamp an ISO date to the server's accepted year window. */
+  function clampDate(value: string): string {
+    if (!value) return value;
+    const year = Number(value.slice(0, value.indexOf("-")));
+    if (!Number.isFinite(year)) return value;
+    if (year < 1970) return MIN_DATE;
+    if (year > 2999) return MAX_DATE;
+    return value;
+  }
+
   const PRESETS: { id: DatePreset; labelKey: string }[] = [
     { id: "last7", labelKey: "analytics.filters.presets.last7Days" },
     { id: "last30", labelKey: "analytics.filters.presets.last30Days" },
@@ -114,11 +129,12 @@ SPDX-License-Identifier: Apache-2.0
               class:date-custom-input--active={activeField === "start"}
               type="date"
               value={startDate}
-              max={endDate}
+              min={MIN_DATE}
+              max={endDate || MAX_DATE}
               aria-label={$_("analytics.aria.startDate")}
               onfocus={() => (activeField = "start")}
               onchange={(event) =>
-                onCustomRangeChange((event.currentTarget as HTMLInputElement).value, endDate)}
+                onCustomRangeChange(clampDate((event.currentTarget as HTMLInputElement).value), endDate)}
             />
             <span class="date-custom-to">{$_("analytics.filters.to")}</span>
             <input
@@ -126,11 +142,12 @@ SPDX-License-Identifier: Apache-2.0
               class:date-custom-input--active={activeField === "end"}
               type="date"
               value={endDate}
-              min={startDate}
+              min={startDate || MIN_DATE}
+              max={MAX_DATE}
               aria-label={$_("analytics.aria.endDate")}
               onfocus={() => (activeField = "end")}
               onchange={(event) =>
-                onCustomRangeChange(startDate, (event.currentTarget as HTMLInputElement).value)}
+                onCustomRangeChange(startDate, clampDate((event.currentTarget as HTMLInputElement).value))}
             />
           </div>
         </div>

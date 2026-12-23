@@ -153,6 +153,7 @@
     "sourceStatusProcessing": "En cours de traitement",
     "sourceStatusNoFile": "Aucun fichier",
     "sourceProcessingFailed": "Impossible de traiter {name} : {reason}",
-    "chatsPrivateHint": "Les discussions liées à ce projet restent privées pour la personne qui les a lancées. Les autres membres ne peuvent pas les voir."
+    "chatsPrivateHint": "Les discussions liées à ce projet restent privées pour la personne qui les a lancées. Les autres membres ne peuvent pas les voir.",
+    "addMemberInactive": "Impossible d'ajouter {name} : son compte est inactif ou n'existe plus."
   }
 }

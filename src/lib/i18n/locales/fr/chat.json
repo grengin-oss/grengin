@@ -73,6 +73,7 @@
       "selectModel": "Sélectionner un modèle",
       "selectModelFallback": "Sélectionner un modèle",
       "loadingModels": "Chargement des modèles...",
+      "retryModels": "Réessayer",
       "modelUnavailable": "Votre dernier modèle n'est plus disponible. Basculé vers {model}.",
       "selectConnectors": "Sélectionner les connecteurs",
       "noToolsConnected": "Aucun outil connecté — ouvrez pour en connecter un",
@@ -126,6 +127,7 @@
       "connectorReconnecting": "Reconnexion…",
       "manageConnectors": "+ Gérer les connecteurs",
       "manageSkills": "+ Gérer les compétences",
+      "manageSkillsConnectors": "+ Gérer les compétences et connecteurs",
       "imageGenTitle": "Génération d'images",
       "imageGenSubtitle": "Choisissez un modèle pour générer ou modifier des images",
       "imageModeBanner": "Mode image activé",
@@ -149,7 +151,15 @@
       "connectorReconnect": "Reconnecter",
       "connectorReconnected": "Connexion réussie",
       "connectorReconnectNoUrl": "Échec de l'obtention de l'URL d'autorisation",
-      "connectorReconnectFailed": "Échec de la reconnexion à {name}"
+      "connectorReconnectFailed": "Échec de la reconnexion à {name}",
+      "connectorNeedsReconnect": "Reconnexion nécessaire",
+      "connectorReconnectConflict": "Réessayez dans un instant ou reconnectez-vous depuis Paramètres.",
+      "connectorPreferenceFailed": "Impossible de mettre à jour ce connecteur. Veuillez réessayer.",
+      "connectorKeyTitle": "Reconnecter {name}",
+      "connectorKeyDescription": "Saisissez une nouvelle clé API pour reconnecter ce connecteur.",
+      "connectorKeyPlaceholder": "Clé API",
+      "connectorKeySave": "Enregistrer",
+      "connectorKeySaving": "Enregistrement…"
     },
     "message": {
       "copy": "Copier",
@@ -223,7 +233,10 @@
       "retry": "Réessayer",
       "notNow": "Pas maintenant",
       "requestedPermissions": "Permissions demandées :",
-      "manageInSettings": "Vous pouvez gérer les comptes connectés dans Paramètres."
+      "manageInSettings": "Vous pouvez gérer les comptes connectés dans Paramètres.",
+      "reconnectTitle": "Reconnectez {name} pour continuer",
+      "reconnectDescription": "Votre connexion à {name} ne fonctionne plus. Reconnectez-vous pour continuer à l'utiliser.",
+      "reconnectAccount": "Reconnecter {name}"
     },
     "skills": {
       "label": "Compétences",
@@ -357,6 +370,10 @@
         "downloadError": "Impossible de télécharger le fichier."
       },
       "expiryRequired": "Choisissez une date d'expiration ou décochez l'option d'expiration."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "Ce fichier a été supprimé",
+      "fileDeletedBody": "Son contenu n'est plus disponible."
     }
   }
 }

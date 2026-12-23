@@ -8,7 +8,37 @@
       "promptSettings": "Configuración de Indicaciones",
       "promptSettingsAria": "Gestionar sus preferencias de indicaciones",
       "skills": "Habilidades",
-      "skillsAria": "Gestiona tus habilidades"
+      "skillsAria": "Gestiona tus habilidades",
+      "usage": "Uso",
+      "usageAria": "Ver tu uso"
+    },
+    "usage": {
+      "title": "Tu uso",
+      "subtitle": "Tus propias solicitudes, tokens y coste. Estas cifras son solo tuyas y pueden diferir de las analíticas de administración.",
+      "rangeLabel": "Intervalo de fechas",
+      "startDate": "Desde",
+      "endDate": "Hasta",
+      "loading": "Cargando tu uso…",
+      "retry": "Reintentar",
+      "totalRequests": "Solicitudes",
+      "totalTokens": "Tokens",
+      "totalCost": "Coste",
+      "dailyTrend": "Uso diario",
+      "byModel": "Por modelo",
+      "model": "Modelo",
+      "requests": "Solicitudes",
+      "tokens": "Tokens",
+      "cost": "Coste",
+      "costUsd": "Coste (USD)",
+      "emptyTitle": "Sin uso en este intervalo",
+      "emptyBody": "No tienes solicitudes facturadas en las fechas seleccionadas.",
+      "errors": {
+        "invalidDate": "Introduce una fecha válida.",
+        "endInFuture": "La fecha final no puede estar en el futuro.",
+        "startAfterEnd": "La fecha inicial debe ser igual o anterior a la fecha final.",
+        "rangeTooLong": "Elige un intervalo de 365 días o menos.",
+        "loadFailed": "No pudimos cargar tu uso. Inténtalo de nuevo."
+      }
     }
   },
   "userIntegrations": {

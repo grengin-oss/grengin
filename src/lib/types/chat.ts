@@ -30,6 +30,15 @@ export interface McpAuthRequest {
   status: 'pending' | 'connecting' | 'connected' | 'error';
   error?: string;
   connected_as?: string;
+  /**
+   * True when this prompt came from `mcp_reconnect_required` — the user was
+   * connected but the sign-in stopped working — rather than `mcp_oauth_required`
+   * (never connected). It changes the copy ("Reconnect" vs "Connect") and makes
+   * the authorize call resume the existing installation. `mcp_reconnect_required`
+   * carries no `authorization_url`; the URL is fetched when the user clicks.
+   */
+  reconnect?: boolean;
+  tool_call_id?: string;
 }
 
 /**
@@ -99,7 +108,7 @@ export interface ChatMessage {
 }
 
 export interface StreamEvent {
-  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'cancelled' | 'error';
+  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'mcp_reconnect_required' | 'cancelled' | 'error';
   data: any;
 }
 

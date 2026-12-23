@@ -39,7 +39,11 @@ export class ApiError extends Error {
 
   constructor(
     public status: number,
-    detail: string | RichErrorDetail
+    detail: string | RichErrorDetail,
+    /** The raw parsed response body, when available. Lets callers read
+        endpoint-specific fields that sit beside `detail` (e.g. the batch
+        role endpoint's `failed_operation`). */
+    public body?: unknown
   ) {
     // Use description as the message if it's a rich error, otherwise use the detail string
     super(typeof detail === 'string' ? detail : detail.description);
@@ -205,7 +209,7 @@ export async function request<T>(
       if (!retryResponse.ok) {
         const body = await retryResponse.json().catch(() => null);
         const detail = parseErrorDetail(body);
-        throw new ApiError(retryResponse.status, detail);
+        throw new ApiError(retryResponse.status, detail, body);
       }
       if (retryResponse.status === 204) {
         return undefined as T;
@@ -234,7 +238,7 @@ export async function request<T>(
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = parseErrorDetail(body);
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, body);
   }
 
   if (response.status === 204) {

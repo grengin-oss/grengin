@@ -24,6 +24,17 @@ let state = $state<NotificationsUiState>({
 });
 
 let streamAbort: AbortController | null = null;
+// Reconnect bookkeeping (D-11): the server closes the stream at the next event
+// once a token has expired, expecting the client to reopen with a fresh one.
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let streamStopped = true;
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+// A connection that stayed open at least this long is treated as healthy, so its
+// close resets the backoff; a stream that closes almost immediately (e.g. a
+// suspended account the server keeps closing) backs off instead of hammering.
+const RECONNECT_STABLE_MS = 30_000;
+let reconnectDelay = RECONNECT_BASE_MS;
 
 function isUnread(n: NotificationItem): boolean {
   return n.read_at == null || n.read_at === '';
@@ -93,25 +104,53 @@ export function dismissStreamToast(): void {
 }
 
 export function startNotificationsStream(): void {
-  if (streamAbort) return;
+  // Idempotent: a stream is either connected or waiting to reconnect.
+  if (!streamStopped) return;
+  streamStopped = false;
+  reconnectDelay = RECONNECT_BASE_MS;
+  openNotificationsConnection();
+}
+
+function openNotificationsConnection(): void {
+  if (streamStopped) return;
 
   const ac = new AbortController();
   streamAbort = ac;
+  const openedAt = Date.now();
 
   void consumeNotificationsStream({
     signal: ac.signal,
     onNotification: handleStreamNotification,
     onError: () => {
-      // optional: could schedule reconnect; keep silent for now
+      // Errors surface as the stream ending; the finally below reconnects.
     },
   }).finally(() => {
     if (streamAbort === ac) {
       streamAbort = null;
     }
+    // Deliberately stopped, or superseded by a newer connection — do nothing.
+    if (streamStopped || ac.signal.aborted) return;
+
+    // The server closed the stream (D-11: it does this at the next event once a
+    // token has expired). Reopen with a fresh token — consumeNotificationsStream
+    // reads the current access token each time, so the new connection carries the
+    // refreshed one. A connection that stayed open a while resets the backoff; one
+    // that closes almost immediately (e.g. a suspended account the server keeps
+    // closing) backs off so we don't hammer it.
+    reconnectDelay =
+      Date.now() - openedAt >= RECONNECT_STABLE_MS
+        ? RECONNECT_BASE_MS
+        : Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
+    reconnectTimer = setTimeout(openNotificationsConnection, reconnectDelay);
   });
 }
 
 export function stopNotificationsStream(): void {
+  streamStopped = true;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
   streamAbort?.abort();
   streamAbort = null;
 }

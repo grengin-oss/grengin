@@ -89,6 +89,10 @@ const ALLOWED_IDENTICAL_VALUES = new Set([
   // Loanwords identical in EN + ES/FR/PT (connector category labels).
   "Chat",
   "Marketing",
+  // Authentication (Control Hub): "Direct" is an EN+FR cognate, and the proxy
+  // group label keeps the "Grengin" brand verbatim in every locale.
+  "Direct",
+  "Via Grengin",
 ]);
 
 /** Check whether a value is expected to be identical across all locales. */

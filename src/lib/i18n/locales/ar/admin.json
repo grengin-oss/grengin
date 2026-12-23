@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "إضافة الدور {role} عالميًا",
       "addRoleScopedAria": "إضافة الدور {role} مع نطاق القسم",
       "departmentResultsLabel": "نتائج بحث القسم",
-      "roleOptionsLabel": "الأدوار المراد إضافتها"
+      "roleOptionsLabel": "الأدوار المراد إضافتها",
+      "pendingAddTag": "ستتم الإضافة",
+      "pendingRemoveTag": "ستتم الإزالة",
+      "tooManyRoleChanges": "يمكنك تغيير 100 دور كحد أقصى في المرة الواحدة. احفظ على دفعات أصغر.",
+      "undoRemoveRoleAria": "التراجع عن إزالة {role}",
+      "undoAddRoleAria": "التراجع عن إضافة {role}"
     },
     "departments": {
       "title": "الأقسام",
@@ -304,7 +309,10 @@
       "failedToSearchUsers": "تعذر البحث عن المستخدمين",
       "removeAdminConfirmTitle": "إزالة صلاحية المسؤول",
       "removeAdminConfirmMessage": "هل أنت متأكد من أنك تريد إزالة صلاحية المسؤول لـ {name}؟",
-      "removeAdminConfirmWarning": "لن يتمكنوا بعد ذلك من إدارة هذا القسم."
+      "removeAdminConfirmWarning": "لن يتمكنوا بعد ذلك من إدارة هذا القسم.",
+      "membersMoveToParent": "سيتم نقلهم إلى الفريق الأصل.",
+      "membersMoveToParentNamed": "سيتم نقلهم إلى {parent}.",
+      "budgetAvailableTooltip": "يشمل الإنفاق في الفرق الفرعية."
     },
     "settings": {
       "title": "المصادقة",
@@ -332,7 +340,12 @@
           "validating": "جارٍ التحقق…",
           "configure": "تهيئة",
           "saveEnable": "حفظ وتفعيل",
-          "close": "إغلاق"
+          "close": "إغلاق",
+          "browseProviders": "تصفّح الموفّرين",
+          "finishSetup": "أكمل الإعداد",
+          "saveDraft": "حفظ كمسودة",
+          "testConnection": "اختبار الاتصال",
+          "testing": "جارٍ الاختبار…"
         },
         "messages": {
           "loading": "جارٍ تحميل مزودي OAuth...",
@@ -375,8 +388,14 @@
             "clientId": "معرّف التطبيق (العميل) الصادر عن موفّر الهوية لديك.",
             "clientSecretAzure": "تجده في Azure Portal ← تسجيلات التطبيقات ← تطبيقك ← الشهادات والأسرار ← أنشئ سرّ عميل جديدًا.",
             "clientSecret": "سرّ العميل الذي أنشأه موفّر الهوية لهذا التطبيق.",
-            "tenantId": "معرّف الدليل (المستأجر) الخاص بمستأجر Microsoft Entra ID لديك."
-          }
+            "tenantId": "معرّف الدليل (المستأجر) الخاص بمستأجر Microsoft Entra ID لديك.",
+            "name": "يظهر للمستخدمين في شاشة تسجيل الدخول.",
+            "issuerUrl": "عنوان URL للنطاق (https://id.example.com/realms/acme) أو عنوان URL للاكتشاف."
+          },
+          "name": "الاسم المعروض",
+          "namePlaceholder": "مثال: الدخول الموحّد للشركة",
+          "issuerUrl": "عنوان URL للمُصدِر",
+          "issuerUrlPlaceholder": "أدخل عنوان URL للمُصدِر أو الاكتشاف"
         },
         "validation": {
           "clientIdRequired": "معرف العميل مطلوب",
@@ -384,7 +403,8 @@
           "clientSecretRequired": "سر العميل مطلوب",
           "clientSecretInvalid": "سر العميل يحتوي على أحرف غير صالحة",
           "tenantIdRequired": "معرف المستأجر مطلوب",
-          "tenantIdInvalid": "معرف المستأجر يحتوي على أحرف غير صالحة"
+          "tenantIdInvalid": "معرف المستأجر يحتوي على أحرف غير صالحة",
+          "issuerUrlRequired": "عنوان URL للمُصدِر مطلوب"
         },
         "aria": {
           "toggleProviderStatus": "تبديل حالة المزود {name}",
@@ -405,7 +425,8 @@
         "card": {
           "allowedDomains": "النطاقات المسموح بها",
           "allDomains": "جميع النطاقات",
-          "unrestricted": "غير مقيّد — يمكن لأي مستخدم تسجيل الدخول"
+          "unrestricted": "غير مقيّد — يمكن لأي مستخدم تسجيل الدخول",
+          "yourApp": "تطبيقك"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — تسجيل الدخول بحسابات العمل أو الدراسة",
@@ -451,6 +472,93 @@
             "fieldConflict": "لا يمكن تغيير هذا الحقل أثناء استخدام المزود لوكيل Grengin.",
             "generic": "تعذّر تغيير إعداد وكيل Grengin. أعد المحاولة."
           }
+        },
+        "status": {
+          "active": "نشط",
+          "disabled": "معطّل",
+          "notset": "لم يُعدّ بعد",
+          "draft": "مسودة",
+          "ready": "جاهز للتفعيل",
+          "missingFields": "ناقص: {fields}"
+        },
+        "sections": {
+          "viaGrengin": "عبر Grengin",
+          "viaGrenginMeta": "متاح في مساحات عمل grengin.com",
+          "viaGrenginDesc": "يُشغّل Grengin تطبيق تسجيل الدخول نيابةً عنك. لا شيء لإعداده، ولا معرّف عميل أو سرّ.",
+          "direct": "مباشر",
+          "directDesc": "سجّل الدخول عبر تطبيق مؤسستك الخاص. تنشئه لدى الموفّر وتلصق بياناته هنا."
+        },
+        "health": {
+          "setup_incomplete": "أكمل الإعداد لتفعيل هذا الموفّر.",
+          "provider_unavailable": "تعذّر بدء تسجيل الدخول لهذا الموفّر. تحقّق من عنوان المُصدِر واختبر الاتصال.",
+          "client_secret_expired": "انتهت صلاحية سرّ العميل. أنشئ سرًّا جديدًا والصقه هنا.",
+          "client_secret_expiring": "تنتهي صلاحية سرّ العميل في {date}.",
+          "client_credentials_rejected": "رفض الموفّر معرّف العميل أو السرّ.",
+          "client_not_authorized": "تطبيق الموفّر غير مسموح له بتسجيل دخول المستخدمين. تحقّق من أنواع المنح.",
+          "redirect_uri_mismatch": "أضف عنوان إعادة التوجيه هذا إلى تطبيق الموفّر: {redirect_url}.",
+          "provider_unreachable": "تعذّر على Grengin الوصول إلى الموفّر عند آخر تسجيل دخول.",
+          "provider_error": "أعاد الموفّر خطأً عند آخر تسجيل دخول.",
+          "token_verification_failed": "لم يتم التحقّق من رموز تسجيل الدخول الخاصة بالموفّر. تحقّق من المُصدِر."
+        },
+        "browse": {
+          "title": "تصفّح الموفّرين",
+          "subtitle": "اختر كيف سيسجّل الأشخاص الدخول. يمكنك إضافة أكثر من واحد.",
+          "searchPlaceholder": "ابحث عن الموفّرين",
+          "filterLabel": "تصفية الموفّرين",
+          "filterAll": "الكل",
+          "viaReady": "جاهز بنقرة واحدة. يُشغّل Grengin التطبيق.",
+          "directSetup": "استخدم تطبيق مؤسستك الخاص. يستغرق الإعداد نحو 10 دقائق.",
+          "add": "إضافة",
+          "added": "تمت الإضافة",
+          "addProvider": "إضافة {name}",
+          "comingSoon": "قريبًا",
+          "resultCount": "{count} نتيجة",
+          "noResults": "لا يوجد موفّرون يطابقون بحثك.",
+          "cantFind": "لا تجد موفّرك؟ استخدم OpenID Connect — معظم الموفّرين يدعمونه.",
+          "addedToast": "تمت إضافة {name}. أكمل الإعداد لتفعيله.",
+          "addError": "تعذّرت إضافة {name}."
+        },
+        "setup": {
+          "redirectUrl": "عنوان إعادة التوجيه",
+          "redirectUrlHint": "أضف هذا كعنوان إعادة توجيه مُصرَّح به في تطبيق OAuth الخاص بموفّرك.",
+          "copy": "نسخ",
+          "copied": "تم النسخ",
+          "copyRedirectUrl": "نسخ عنوان إعادة التوجيه",
+          "copyError": "تعذّر النسخ إلى الحافظة.",
+          "advanced": "خيارات متقدمة",
+          "pkce": "استخدام PKCE",
+          "pkceHint": "يضيف مفتاح إثبات إلى تبادل رمز التفويض. مُوصى به.",
+          "linkEmail": "الربط عبر البريد المُتحقَّق منه",
+          "linkEmailHint": "مطابقة العائدين بحساب موجود عبر عنوان بريدهم الإلكتروني المُتحقَّق منه.",
+          "secretExpiry": "انتهاء صلاحية السر",
+          "secretExpiryHint": "سننبّه المسؤولين قبل هذا التاريخ. اتركه فارغًا إن لم تكن له صلاحية تنتهي.",
+          "errors": {
+            "fieldRequired": "مطلوب لتفعيل هذا.",
+            "setupIncomplete": "أكمل الحقول المطلوبة قبل تفعيل هذا الموفّر."
+          },
+          "testConnectionHint": "تحقّق من الإعداد لدى مزوّدك قبل التفعيل.",
+          "testPassed": "تم التحقق من الاتصال.",
+          "pkceLocked": "مفعّل (مطلوب)"
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "لا يمكن إيقاف هذا بعد",
+            "body": "{name} هو الطريقة الوحيدة التي يستخدمها مسؤولوك لتسجيل الدخول. إيقافه سيحبس جميع المسؤولين خارجًا.",
+            "hint": "أضِف أو فعّل طريقة أخرى يمكن لمسؤول واحد على الأقل استخدامها، ثم حاول مجددًا."
+          },
+          "switch": {
+            "title": "تبديل {name} إلى تطبيقك الخاص؟",
+            "body": "تفعيل تطبيق {name} الخاص بك يُوقف {name} عبر Grengin. يمكن تفعيل واحد فقط في كل مرة.",
+            "hint": "لا يفقد أحد حسابه. يواصل الأشخاص تسجيل الدخول بالزر نفسه.",
+            "confirm": "التبديل إلى المباشر"
+          }
+        },
+        "fields": {
+          "name": "الاسم",
+          "client_id": "معرّف العميل",
+          "client_secret": "سر العميل",
+          "issuer_url": "عنوان URL للمُصدِر",
+          "redirect_url": "عنوان URL لإعادة التوجيه"
         }
       }
     },
@@ -528,6 +636,24 @@
       "deleting": "جارٍ الحذف…",
       "manageScoping": "إدارة النطاق",
       "manageDepartmentsTitle": "إدارة نطاق القسم للمستخدم {user} على الدور {role}",
+      "manageScopeTitle": "إدارة نطاق الأقسام",
+      "userLabel": "المستخدم",
+      "roleLabel": "الدور",
+      "scopeAppliesAll": "ينطبق هذا الدور حاليًا على كل قسم.",
+      "scopeAppliesCount": "ينطبق هذا الدور على {count} قسم.",
+      "addDepartmentsButton": "إضافة أقسام",
+      "searchStartTyping": "ابدأ الكتابة لعرض الأقسام المطابقة.",
+      "searchResultCount": "{count} نتيجة",
+      "departmentAddedLabel": "تمت الإضافة",
+      "addPanelClose": "إغلاق",
+      "pendingAddLabel": "تمت الإضافة",
+      "pendingRemoveLabel": "ستتم الإزالة",
+      "undoRemove": "تراجع",
+      "discardTitle": "تجاهل التغييرات؟",
+      "discardConfirm": "تجاهل",
+      "keepEditing": "متابعة التحرير",
+      "scopeSaved": "تم حفظ نطاق الأقسام",
+      "scopeSaveFailed": "تعذّر حفظ نطاق الأقسام",
       "assignedDepartments": "الأقسام المعينة",
       "assignedDepartmentsHint": "يمثل كل إدخال نطاق قسم مرتبطًا بالفعل بهذا الدور.",
       "loadingAssignedDepartments": "جارٍ تحميل الأقسام المعينة...",
@@ -586,7 +712,19 @@
       "usersStatLabel": "المستخدمون",
       "showLess": "عرض أقل",
       "footerSummary": "{count} أذونات محددة في {categories} فئات",
-      "viewMatrix": "مصفوفة"
+      "viewMatrix": "مصفوفة",
+      "userRoleMemberNote": "في دور المستخدم المدمج، يمكن تفعيل أو تعطيل ميزات الأعضاء فقط (مثل مشاركة المحادثات).",
+      "batchReasons": {
+        "not_allowed": "لا يمكنك تغيير هذا الدور لهذا الشخص.",
+        "role_not_found": "لم يعد هذا الدور موجودًا. قم بالتحديث وحاول مرة أخرى.",
+        "department_not_found": "لم يعد هذا القسم موجودًا. قم بالتحديث وحاول مرة أخرى.",
+        "assignment_not_found": "تمت إزالة هذا التعيين بالفعل. قم بالتحديث وحاول مرة أخرى.",
+        "department_required": "يتطلب هذا الدور قسمًا. اختر قسمًا وحاول مرة أخرى.",
+        "scope_conflict": "اختر إما جميع الأقسام أو أقسامًا محددة.",
+        "added_and_removed": "تمت إضافة التغيير نفسه وإزالته معًا. راجع تغييراتك وحاول مرة أخرى.",
+        "last_super_admin": "لا يمكنك إزالة آخر مسؤول عام.",
+        "changed_meanwhile": "تغيّرت هذه الأدوار منذ أن فتحت هذا. قم بالتحديث وحاول مرة أخرى."
+      }
     },
     "mcpServers": {
       "title": "خوادم MCP",
@@ -1297,6 +1435,17 @@
         "chat_share_updated": "تم تحديث مشاركة المحادثة",
         "chat_share_revoked": "تم إلغاء مشاركة المحادثة",
         "chat_share_forked": "تم تفريع مشاركة المحادثة"
+      },
+      "reasons": {
+        "own_roles": "لا يمكنه تغيير أدواره الخاصة",
+        "role_not_assignable": "غير مسموح بتعيين هذا الدور",
+        "connector_admin_only": "مسؤولو الموصّلات فقط",
+        "system_role_fixed": "لا يمكن تغيير الدور المدمج",
+        "system_role_name_fixed": "لا يمكن تغيير اسم الدور المدمج",
+        "member_features_only": "يمكن تغيير ميزات الأعضاء فقط",
+        "missing_role_permissions": "أذونات مفقودة لهذا الدور",
+        "own_membership": "لا يمكنه تغيير عضويته الخاصة",
+        "leaves_top_level_team": "سيترك الفريق الأعلى مستوى بدون مسؤول"
       }
     },
     "maintenance": {

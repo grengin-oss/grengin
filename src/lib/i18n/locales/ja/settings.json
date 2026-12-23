@@ -8,7 +8,37 @@
       "promptSettings": "プロンプト設定",
       "promptSettingsAria": "プロンプトの設定を管理",
       "skills": "スキル",
-      "skillsAria": "スキルを管理"
+      "skillsAria": "スキルを管理",
+      "usage": "使用状況",
+      "usageAria": "使用状況を表示"
+    },
+    "usage": {
+      "title": "あなたの使用状況",
+      "subtitle": "あなた自身のリクエスト、トークン、コストです。これらの数値はあなた専用で、管理者の分析とは異なる場合があります。",
+      "rangeLabel": "期間",
+      "startDate": "開始日",
+      "endDate": "終了日",
+      "loading": "使用状況を読み込んでいます…",
+      "retry": "再試行",
+      "totalRequests": "リクエスト",
+      "totalTokens": "トークン",
+      "totalCost": "コスト",
+      "dailyTrend": "日別の使用状況",
+      "byModel": "モデル別",
+      "model": "モデル",
+      "requests": "リクエスト",
+      "tokens": "トークン",
+      "cost": "コスト",
+      "costUsd": "コスト（USD）",
+      "emptyTitle": "この期間の使用はありません",
+      "emptyBody": "選択した期間に課金対象のリクエストはありません。",
+      "errors": {
+        "invalidDate": "有効な日付を入力してください。",
+        "endInFuture": "終了日は未来の日付にできません。",
+        "startAfterEnd": "開始日は終了日以前にしてください。",
+        "rangeTooLong": "365日以内の期間を選択してください。",
+        "loadFailed": "使用状況を読み込めませんでした。もう一度お試しください。"
+      }
     }
   },
   "userIntegrations": {

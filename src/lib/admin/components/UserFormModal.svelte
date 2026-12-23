@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 <script lang="ts">
   import Modal from "./Modal.svelte";
   import LoadingSpinner from "./LoadingSpinner.svelte";
-  import type { Role } from "../../api/admin/roles.js";
+  import type { Role, BatchFailedOperation } from "../../api/admin/roles.js";
   import { getDepartments } from "../../api/admin/departments.js";
   import { ApiError } from "../../api/client.js";
   import type { Department, RoleUserAssignment } from "../types.js";
@@ -39,9 +39,15 @@ SPDX-License-Identifier: Apache-2.0
     roleSearchQuery: string;
     onClose: () => void;
     onSubmit: () => void;
-    handleAddRoleGlobal?: (roleId: string) => Promise<void>;
+    /** doc 02 — staged role changes applied as one batch on Save. */
+    pendingAddRoles?: Role[];
+    pendingRemoveIds?: string[];
+    roleFailedOp?: BatchFailedOperation | null;
+    stageAddRole?: (role: Role) => void;
+    unstageAddRole?: (roleId: string) => void;
     openRoleScoping?: (role: Role) => void;
-    handleRemoveAssignment?: (assignmentId: string) => Promise<void>;
+    stageRemoveAssignment?: (assignmentId: string) => void;
+    unstageRemoveAssignment?: (assignmentId: string) => void;
     closeRoleSearch?: () => void;
   }
 
@@ -59,9 +65,14 @@ SPDX-License-Identifier: Apache-2.0
     roleSearchQuery = $bindable(),
     onClose,
     onSubmit,
-    handleAddRoleGlobal = async () => {},
+    pendingAddRoles = [],
+    pendingRemoveIds = [],
+    roleFailedOp = null,
+    stageAddRole = () => {},
+    unstageAddRole = () => {},
     openRoleScoping = () => {},
-    handleRemoveAssignment = async () => {},
+    stageRemoveAssignment = () => {},
+    unstageRemoveAssignment = () => {},
     closeRoleSearch = () => {},
   }: Props = $props();
 
@@ -98,10 +109,6 @@ SPDX-License-Identifier: Apache-2.0
     return Array.from(byRole.values());
   });
   let roleSearchInput = $state<HTMLInputElement | null>(null);
-  let showRemoveRoleConfirm = $state(false);
-  let pendingRemoval = $state<{ id: string; roleName: string } | null>(null);
-  let isRemovingRole = $state(false);
-  let addingRoleId = $state<string | null>(null);
   let departmentSearchQuery = $state("");
   let departmentSearchResults = $state<Department[]>([]);
   let departmentSearching = $state(false);
@@ -146,47 +153,24 @@ SPDX-License-Identifier: Apache-2.0
     roleSearchInput?.focus();
   }
 
-  async function handleAddRoleAndClose(roleId: string): Promise<void> {
+  /** A role can be staged as a global add only if it isn't already held or staged. */
+  function canStageGlobal(role: Role): boolean {
+    return (
+      canAddGlobalRole(role, roleAssignments) &&
+      !pendingAddRoles.some((r) => r.id === role.id)
+    );
+  }
+
+  function handleAddRoleAndClose(roleId: string): void {
     const role = roles.find((role) => role.id === roleId);
-    if (!role || roleAssignmentsLoading || addingRoleId || !canAddGlobalRole(role, roleAssignments)) return;
-    addingRoleId = roleId;
-    try {
-      await handleAddRoleGlobal(roleId);
-      addRoleOpen = false;
-    } finally {
-      addingRoleId = null;
-    }
+    if (!role || roleAssignmentsLoading || !canStageGlobal(role)) return;
+    stageAddRole(role);
+    addRoleOpen = false;
   }
 
   function openRoleScopingAndClose(role: Role): void {
     openRoleScoping(role);
     addRoleOpen = false;
-  }
-
-  function requestRemoveAssignment(assignment: RoleUserAssignment): void {
-    const role = roles.find((r) => r.id === assignment.role_id);
-    pendingRemoval = {
-      id: assignment.id,
-      roleName: role?.name ?? assignment.role_id,
-    };
-    showRemoveRoleConfirm = true;
-  }
-
-  function cancelRemoveAssignment(): void {
-    showRemoveRoleConfirm = false;
-    pendingRemoval = null;
-  }
-
-  async function confirmRemoveAssignment(): Promise<void> {
-    if (!pendingRemoval) return;
-    isRemovingRole = true;
-    try {
-      await handleRemoveAssignment(pendingRemoval.id);
-      showRemoveRoleConfirm = false;
-      pendingRemoval = null;
-    } finally {
-      isRemovingRole = false;
-    }
   }
 
   function handleDepartmentSearchInput(e: Event) {
@@ -368,14 +352,22 @@ SPDX-License-Identifier: Apache-2.0
                 >
                   <LoadingSpinner />
                 </div>
-              {:else if roleAssignments.length === 0}
+              {:else if roleAssignments.length === 0 && pendingAddRoles.length === 0}
                 <span class="roles-empty">
                   {$_("admin.users.noRolesAssigned")}
                 </span>
               {:else}
                 {#each uniqueRoleAssignments() as assignment (assignment.id)}
                   {@const role = roles.find((r) => r.id === assignment.role_id)}
-                  <div class="role-chip">
+                  {@const staged = pendingRemoveIds.includes(assignment.id)}
+                  {@const failed =
+                    roleFailedOp?.type === "remove" &&
+                    roleFailedOp.assignment_id === assignment.id}
+                  <div
+                    class="role-chip"
+                    class:role-chip--removing={staged}
+                    class:role-chip--failed={failed}
+                  >
                     <div class="role-chip-meta">
                       <span class="role-chip-name">
                         {role?.name ?? assignment.role_id}
@@ -385,31 +377,80 @@ SPDX-License-Identifier: Apache-2.0
                           {$_("admin.accessControl.permissionsTab.globalBadge")}
                         </span>
                       {/if}
+                      {#if staged}
+                        <span class="role-chip-tag role-chip-tag--remove">
+                          {$_("admin.users.pendingRemoveTag")}
+                        </span>
+                      {/if}
                     </div>
                     <div class="role-chip-actions">
-                      {#if role}
+                      {#if staged}
                         <button
                           type="button"
                           class="btn-role-scope"
-                          onclick={() => openRoleScoping(role)}
-                          aria-label={$_("admin.users.manageScopingAria", {
-                            values: { role: role.name },
+                          onclick={() => unstageRemoveAssignment(assignment.id)}
+                          aria-label={$_("admin.users.undoRemoveRoleAria", {
+                            values: { role: role?.name ?? assignment.role_id },
                           })}
                         >
-                          {$_("admin.accessControl.manageScoping")}
+                          {$_("admin.accessControl.undoRemove")}
+                        </button>
+                      {:else}
+                        {#if role}
+                          <button
+                            type="button"
+                            class="btn-role-scope"
+                            onclick={() => openRoleScoping(role)}
+                            aria-label={$_("admin.users.manageScopingAria", {
+                              values: { role: role.name },
+                            })}
+                          >
+                            {$_("admin.accessControl.manageScoping")}
+                          </button>
+                        {/if}
+                        <button
+                          type="button"
+                          class="btn-remove-role"
+                          onclick={() => stageRemoveAssignment(assignment.id)}
+                          aria-label={$_("admin.users.removeRoleAria", {
+                            values: {
+                              role: role?.name ?? assignment.role_id,
+                            },
+                          })}
+                        >
+                          {$_("common.delete")}
                         </button>
                       {/if}
+                    </div>
+                  </div>
+                {/each}
+                {#each pendingAddRoles as role (role.id)}
+                  {@const failed =
+                    roleFailedOp?.type === "add" &&
+                    roleFailedOp.role_id === role.id}
+                  <div
+                    class="role-chip role-chip--adding"
+                    class:role-chip--failed={failed}
+                  >
+                    <div class="role-chip-meta">
+                      <span class="role-chip-name">{role.name}</span>
+                      <span class="role-chip-badge">
+                        {$_("admin.accessControl.permissionsTab.globalBadge")}
+                      </span>
+                      <span class="role-chip-tag role-chip-tag--add">
+                        {$_("admin.users.pendingAddTag")}
+                      </span>
+                    </div>
+                    <div class="role-chip-actions">
                       <button
                         type="button"
-                        class="btn-remove-role"
-                        onclick={() => requestRemoveAssignment(assignment)}
-                        aria-label={$_("admin.users.removeRoleAria", {
-                          values: {
-                            role: role?.name ?? assignment.role_id,
-                          },
+                        class="btn-role-scope"
+                        onclick={() => unstageAddRole(role.id)}
+                        aria-label={$_("admin.users.undoAddRoleAria", {
+                          values: { role: role.name },
                         })}
                       >
-                        {$_("common.delete")}
+                        {$_("admin.accessControl.undoRemove")}
                       </button>
                     </div>
                   </div>
@@ -466,26 +507,23 @@ SPDX-License-Identifier: Apache-2.0
                         {role.name}
                       </div>
                       <div class="role-actions" role="group" aria-labelledby={`role-option-${mode}-${role.id}`}>
-                        {#if canAddGlobalRole(role, roleAssignments)}
+                        {#if canStageGlobal(role)}
                           <button
                             type="button"
                             class="btn-role-add"
                             onclick={() => handleAddRoleAndClose(role.id)}
-                            disabled={roleAssignmentsLoading || addingRoleId !== null}
+                            disabled={roleAssignmentsLoading}
                             aria-label={$_("admin.users.addRoleGlobalAria", {
                               values: { role: role.name },
                             })}
                           >
-                            {addingRoleId === role.id
-                              ? $_("admin.common.adding")
-                              : $_("admin.users.addRoleGlobal")}
+                            {$_("admin.users.addRoleGlobal")}
                           </button>
                         {/if}
                         <button
                           type="button"
                           class="btn-role-scope"
                           onclick={() => openRoleScopingAndClose(role)}
-                          disabled={addingRoleId === role.id}
                           aria-label={$_("admin.users.addRoleScopedAria", {
                             values: { role: role.name },
                           })}
@@ -609,38 +647,6 @@ SPDX-License-Identifier: Apache-2.0
   {/snippet}
 </Modal>
 
-<Modal
-  isOpen={showRemoveRoleConfirm}
-  variant="organization"
-  title={$_("admin.users.confirmRemoveRoleTitle")}
-  onclose={cancelRemoveAssignment}
-  descriptionId="remove-role-modal-desc"
->
-  {#snippet children()}
-    <div class="remove-role-confirm">
-      <p class="remove-role-warning" id="remove-role-modal-desc">
-        {$_("admin.users.confirmRemoveRoleMessage", {
-          values: { role: pendingRemoval?.roleName ?? "-" },
-        })}
-      </p>
-      <div class="modal-actions">
-        <button class="btn-secondary" type="button" onclick={cancelRemoveAssignment}>
-          {$_("common.cancel")}
-        </button>
-        <button
-          class="btn-danger"
-          type="button"
-          onclick={confirmRemoveAssignment}
-          disabled={isRemovingRole}
-          aria-busy={isRemovingRole}
-        >
-          {isRemovingRole ? $_("admin.common.deleting") : $_("common.delete")}
-        </button>
-      </div>
-    </div>
-  {/snippet}
-</Modal>
-
 <style>
   /* app.css gives every button backdrop-filter: blur(); on the flat
      Organization surfaces that repaints the 1px hairlines behind them, so
@@ -727,20 +733,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /* ----- Actions ----- */
-  .form-actions,
-  .modal-actions {
+  .form-actions {
     display: flex;
     gap: 12px;
     justify-content: flex-end;
-  }
-
-  .form-actions {
     margin-top: 8px;
   }
 
   .btn-secondary,
-  .btn-primary,
-  .btn-danger {
+  .btn-primary {
     height: 35px;
     border: 0;
     border-radius: 8px;
@@ -778,35 +779,10 @@ SPDX-License-Identifier: Apache-2.0
     transform: none;
   }
 
-  .btn-danger {
-    background: var(--gx-org-danger);
-    color: #fff;
-  }
-
-  .btn-danger:hover:not(:disabled) {
-    background: var(--gx-org-danger-hover);
-  }
-
   .btn-secondary:disabled,
-  .btn-primary:disabled,
-  .btn-danger:disabled {
+  .btn-primary:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-
-  /* ----- Remove-role confirmation ----- */
-  .remove-role-confirm {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    font-family: var(--gx-font);
-  }
-
-  .remove-role-warning {
-    margin: 0;
-    font-size: 14px;
-    line-height: 150%;
-    color: var(--gx-slate-500);
   }
 
   /* ----- Roles (edit mode) ----- */
@@ -890,6 +866,46 @@ SPDX-License-Identifier: Apache-2.0
   .role-option:hover,
   .department-search-result:hover {
     background: var(--gx-org-row-hover);
+  }
+
+  /* doc 02 — staged role changes before Save. */
+  .role-chip--removing {
+    border-style: dashed;
+    opacity: 0.7;
+  }
+
+  .role-chip--removing .role-chip-name {
+    text-decoration: line-through;
+    text-decoration-color: var(--gx-slate-400);
+  }
+
+  .role-chip--adding {
+    box-shadow: inset 0 0 0 1px var(--gx-org-brand-alt);
+  }
+
+  /* The one change the server refused on Save. */
+  .role-chip--failed {
+    box-shadow: inset 0 0 0 1px var(--gx-org-danger);
+  }
+
+  .role-chip-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .role-chip-tag--add {
+    background: var(--gx-org-brand-tint);
+    color: var(--gx-org-brand);
+  }
+
+  .role-chip-tag--remove {
+    background: var(--gx-org-danger-bg);
+    color: var(--gx-org-danger);
   }
 
   .role-chip-meta {
@@ -1059,8 +1075,7 @@ SPDX-License-Identifier: Apache-2.0
   .btn-role-add:focus-visible,
   .btn-role-scope:focus-visible,
   .btn-secondary:focus-visible,
-  .btn-primary:focus-visible,
-  .btn-danger:focus-visible {
+  .btn-primary:focus-visible {
     outline: 2px solid var(--gx-org-brand-alt);
     outline-offset: 2px;
   }

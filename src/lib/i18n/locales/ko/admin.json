@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "{role} 역할을 전역으로 추가",
       "addRoleScopedAria": "{role} 역할을 부서 범위로 추가",
       "departmentResultsLabel": "부서 검색 결과",
-      "roleOptionsLabel": "추가할 역할"
+      "roleOptionsLabel": "추가할 역할",
+      "pendingAddTag": "추가됩니다",
+      "pendingRemoveTag": "제거됩니다",
+      "tooManyRoleChanges": "한 번에 최대 100개의 역할만 변경할 수 있습니다. 더 작은 단위로 저장하세요.",
+      "undoRemoveRoleAria": "{role} 제거 취소",
+      "undoAddRoleAria": "{role} 추가 취소"
     },
     "departments": {
       "title": "부서",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "관리자 액세스 제거",
       "removeAdminConfirmMessage": "{name}의 관리자 액세스를 제거하시겠습니까?",
       "removeAdminConfirmWarning": "이 사용자는 더 이상 이 부서를 관리할 수 없습니다.",
-      "prompts": "프롬프트"
+      "prompts": "프롬프트",
+      "membersMoveToParent": "상위 팀으로 이동합니다.",
+      "membersMoveToParentNamed": "{parent}(으)로 이동합니다.",
+      "budgetAvailableTooltip": "하위 팀의 지출을 포함합니다."
     },
     "settings": {
       "title": "인증",
@@ -332,7 +340,12 @@
           "validating": "검증 중…",
           "configure": "구성",
           "saveEnable": "저장 후 사용 설정",
-          "close": "닫기"
+          "close": "닫기",
+          "browseProviders": "공급자 찾아보기",
+          "finishSetup": "설정 완료",
+          "saveDraft": "임시 저장",
+          "testConnection": "연결 테스트",
+          "testing": "테스트 중…"
         },
         "messages": {
           "loading": "OAuth 공급자를 불러오는 중...",
@@ -375,8 +388,14 @@
             "clientId": "ID 공급자가 발급한 애플리케이션(클라이언트) ID입니다.",
             "clientSecretAzure": "Azure Portal → 앱 등록 → 해당 앱 → 인증서 및 비밀에서 새 클라이언트 비밀을 생성하세요.",
             "clientSecret": "ID 공급자가 이 애플리케이션용으로 생성한 클라이언트 비밀입니다.",
-            "tenantId": "Microsoft Entra ID 테넌트의 디렉터리(테넌트) ID입니다."
-          }
+            "tenantId": "Microsoft Entra ID 테넌트의 디렉터리(테넌트) ID입니다.",
+            "name": "로그인 화면에서 사용자에게 표시됩니다.",
+            "issuerUrl": "realm URL(https://id.example.com/realms/acme) 또는 디스커버리 URL."
+          },
+          "name": "표시 이름",
+          "namePlaceholder": "예: 회사 SSO",
+          "issuerUrl": "발급자 URL",
+          "issuerUrlPlaceholder": "발급자 또는 디스커버리 URL 입력"
         },
         "validation": {
           "clientIdRequired": "클라이언트 ID는 필수입니다",
@@ -384,7 +403,8 @@
           "clientSecretRequired": "클라이언트 시크릿은 필수입니다",
           "clientSecretInvalid": "클라이언트 시크릿에 잘못된 문자가 포함되어 있습니다",
           "tenantIdRequired": "테넌트 ID는 필수입니다",
-          "tenantIdInvalid": "테넌트 ID에 잘못된 문자가 포함되어 있습니다"
+          "tenantIdInvalid": "테넌트 ID에 잘못된 문자가 포함되어 있습니다",
+          "issuerUrlRequired": "발급자 URL은 필수입니다"
         },
         "aria": {
           "toggleProviderStatus": "{name} 공급자 상태 전환",
@@ -405,7 +425,8 @@
         "card": {
           "allowedDomains": "허용 도메인",
           "allDomains": "모든 도메인",
-          "unrestricted": "제한 없음 — 누구나 로그인할 수 있습니다"
+          "unrestricted": "제한 없음 — 누구나 로그인할 수 있습니다",
+          "yourApp": "내 앱"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — 회사 또는 학교 계정으로 로그인",
@@ -451,6 +472,93 @@
             "fieldConflict": "공급자가 Grengin 프록시를 사용하는 동안에는 이 필드를 변경할 수 없습니다.",
             "generic": "Grengin 프록시 설정을 변경할 수 없습니다. 다시 시도하세요."
           }
+        },
+        "status": {
+          "active": "활성",
+          "disabled": "비활성",
+          "notset": "설정 안 됨",
+          "draft": "초안",
+          "ready": "활성화 준비됨",
+          "missingFields": "누락: {fields}"
+        },
+        "sections": {
+          "viaGrengin": "Grengin 경유",
+          "viaGrenginMeta": "grengin.com 워크스페이스에서 사용 가능",
+          "viaGrenginDesc": "Grengin이 로그인 앱을 대신 운영합니다. 설정할 것이 없고 클라이언트 ID나 비밀도 필요 없습니다.",
+          "direct": "직접",
+          "directDesc": "조직 자체 앱으로 로그인합니다. 공급자에서 앱을 만들고 자격 증명을 여기에 붙여넣습니다."
+        },
+        "health": {
+          "setup_incomplete": "이 공급자를 사용하려면 설정을 완료하세요.",
+          "provider_unavailable": "이 공급자에 대해 로그인을 시작할 수 없습니다. 발급자 URL을 확인하고 연결을 테스트하세요.",
+          "client_secret_expired": "클라이언트 비밀이 만료되었습니다. 새 비밀을 만들어 여기에 붙여넣으세요.",
+          "client_secret_expiring": "클라이언트 비밀은 {date}에 만료됩니다.",
+          "client_credentials_rejected": "공급자가 클라이언트 ID 또는 비밀을 거부했습니다.",
+          "client_not_authorized": "공급자 앱이 사용자 로그인을 허용받지 못했습니다. 권한 부여 유형을 확인하세요.",
+          "redirect_uri_mismatch": "이 리디렉션 URL을 공급자 앱에 추가하세요: {redirect_url}.",
+          "provider_unreachable": "마지막 로그인 시 Grengin이 공급자에 연결하지 못했습니다.",
+          "provider_error": "마지막 로그인 시 공급자가 오류를 반환했습니다.",
+          "token_verification_failed": "공급자의 로그인 토큰을 확인하지 못했습니다. 발급자를 확인하세요."
+        },
+        "browse": {
+          "title": "공급자 찾아보기",
+          "subtitle": "사람들이 로그인할 방법을 선택하세요. 여러 개를 추가할 수 있습니다.",
+          "searchPlaceholder": "공급자 검색",
+          "filterLabel": "공급자 필터",
+          "filterAll": "전체",
+          "viaReady": "한 번의 클릭으로 준비 완료. Grengin이 앱을 운영합니다.",
+          "directSetup": "조직 자체 앱을 사용합니다. 설정에 약 10분이 걸립니다.",
+          "add": "추가",
+          "added": "추가됨",
+          "addProvider": "{name} 추가",
+          "comingSoon": "출시 예정",
+          "resultCount": "결과 {count}개",
+          "noResults": "검색과 일치하는 공급자가 없습니다.",
+          "cantFind": "공급자를 찾을 수 없나요? OpenID Connect를 사용하세요. 대부분의 공급자가 지원합니다.",
+          "addedToast": "{name}을(를) 추가했습니다. 사용하려면 설정을 완료하세요.",
+          "addError": "{name}을(를) 추가하지 못했습니다."
+        },
+        "setup": {
+          "redirectUrl": "리디렉션 URL",
+          "redirectUrlHint": "공급자의 OAuth 앱에 승인된 리디렉션 URI로 추가하세요.",
+          "copy": "복사",
+          "copied": "복사됨",
+          "copyRedirectUrl": "리디렉션 URL 복사",
+          "copyError": "클립보드에 복사하지 못했습니다.",
+          "advanced": "고급 옵션",
+          "pkce": "PKCE 사용",
+          "pkceHint": "인증 코드 교환에 증명 키를 추가합니다. 권장됩니다.",
+          "linkEmail": "확인된 이메일로 연결",
+          "linkEmailHint": "다시 방문한 사람을 확인된 이메일 주소로 기존 계정에 연결합니다.",
+          "secretExpiry": "비밀 만료",
+          "secretExpiryHint": "이 날짜 전에 관리자에게 알립니다. 만료되지 않으면 비워 두세요.",
+          "errors": {
+            "fieldRequired": "사용하려면 필요합니다.",
+            "setupIncomplete": "이 공급자를 사용 설정하기 전에 필수 항목을 완료하세요."
+          },
+          "testConnectionHint": "활성화하기 전에 공급자와 구성을 확인하세요.",
+          "testPassed": "연결이 확인되었습니다.",
+          "pkceLocked": "켜짐 (필수)"
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "아직 끌 수 없습니다",
+            "body": "{name}은(는) 관리자가 로그인하는 유일한 방법입니다. 끄면 모든 관리자가 잠깁니다.",
+            "hint": "관리자 한 명 이상이 사용할 수 있는 다른 방법을 추가하거나 켠 후 다시 시도하세요."
+          },
+          "switch": {
+            "title": "{name}을(를) 자체 앱으로 전환할까요?",
+            "body": "자체 {name} 앱을 켜면 Grengin을 통한 {name}이(가) 꺼집니다. 한 번에 하나만 켤 수 있습니다.",
+            "hint": "아무도 계정을 잃지 않습니다. 사용자는 같은 버튼으로 계속 로그인합니다.",
+            "confirm": "직접 연결로 전환"
+          }
+        },
+        "fields": {
+          "name": "이름",
+          "client_id": "클라이언트 ID",
+          "client_secret": "클라이언트 보안 비밀",
+          "issuer_url": "발급자 URL",
+          "redirect_url": "리디렉션 URL"
         }
       }
     },
@@ -528,6 +636,24 @@
       "deleting": "삭제 중…",
       "manageScoping": "부서 편집",
       "manageDepartmentsTitle": "{user} 사용자에 대해 {role} 역할의 부서 범위를 관리",
+      "manageScopeTitle": "부서 범위 관리",
+      "userLabel": "사용자",
+      "roleLabel": "역할",
+      "scopeAppliesAll": "이 역할은 현재 모든 부서에 적용됩니다.",
+      "scopeAppliesCount": "이 역할은 {count}개 부서에 적용됩니다.",
+      "addDepartmentsButton": "부서 추가",
+      "searchStartTyping": "입력하면 일치하는 부서가 표시됩니다.",
+      "searchResultCount": "결과 {count}개",
+      "departmentAddedLabel": "추가됨",
+      "addPanelClose": "닫기",
+      "pendingAddLabel": "추가됨",
+      "pendingRemoveLabel": "제거될 예정",
+      "undoRemove": "실행 취소",
+      "discardTitle": "변경 사항을 버릴까요?",
+      "discardConfirm": "버리기",
+      "keepEditing": "계속 편집",
+      "scopeSaved": "부서 범위가 저장되었습니다",
+      "scopeSaveFailed": "부서 범위를 저장하지 못했습니다",
       "assignedDepartments": "지정된 부서",
       "assignedDepartmentsHint": "각 항목은 이 역할에 연결된 부서 범위를 나타냅니다.",
       "loadingAssignedDepartments": "지정된 부서를 로딩 중...",
@@ -586,7 +712,19 @@
       "usersStatLabel": "사용자",
       "showLess": "간략히 보기",
       "footerSummary": "{categories}개 카테고리에서 {count}개 권한 선택",
-      "viewMatrix": "매트릭스"
+      "viewMatrix": "매트릭스",
+      "userRoleMemberNote": "기본 제공 사용자 역할에서는 멤버 기능(채팅 공유 등)만 켜거나 끌 수 있습니다.",
+      "batchReasons": {
+        "not_allowed": "이 사용자의 이 역할은 변경할 수 없습니다.",
+        "role_not_found": "해당 역할이 더 이상 존재하지 않습니다. 새로고침 후 다시 시도하세요.",
+        "department_not_found": "해당 부서가 더 이상 존재하지 않습니다. 새로고침 후 다시 시도하세요.",
+        "assignment_not_found": "해당 할당은 이미 제거되었습니다. 새로고침 후 다시 시도하세요.",
+        "department_required": "이 역할에는 부서가 필요합니다. 부서를 선택한 후 다시 시도하세요.",
+        "scope_conflict": "모든 부서 또는 특정 부서 중 하나를 선택하세요.",
+        "added_and_removed": "동일한 변경이 추가와 제거에 모두 포함되어 있습니다. 변경 사항을 확인한 후 다시 시도하세요.",
+        "last_super_admin": "마지막 최고 관리자는 제거할 수 없습니다.",
+        "changed_meanwhile": "이 화면을 연 이후 이 역할들이 변경되었습니다. 새로고침 후 다시 시도하세요."
+      }
     },
     "mcpServers": {
       "title": "MCP 서버",
@@ -1297,6 +1435,17 @@
         "chat_share_updated": "채팅 공유 업데이트됨",
         "chat_share_revoked": "채팅 공유 취소됨",
         "chat_share_forked": "채팅 공유 복제됨"
+      },
+      "reasons": {
+        "own_roles": "자신의 역할은 변경할 수 없음",
+        "role_not_assignable": "이 역할을 할당할 권한이 없음",
+        "connector_admin_only": "커넥터 관리자 전용",
+        "system_role_fixed": "기본 제공 역할은 변경할 수 없음",
+        "system_role_name_fixed": "기본 제공 역할 이름은 변경할 수 없음",
+        "member_features_only": "멤버 기능만 변경할 수 있음",
+        "missing_role_permissions": "이 역할에 필요한 권한이 없음",
+        "own_membership": "자신의 멤버십은 변경할 수 없음",
+        "leaves_top_level_team": "최상위 팀에 관리자가 없게 됨"
       }
     },
     "maintenance": {

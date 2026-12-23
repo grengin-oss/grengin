@@ -72,4 +72,55 @@ export async function getUserRoleAssignments(userId: string): Promise<{ assignme
   return request<{ assignments: RoleUserAssignment[] }>(`/admin/users/${userId}/roles`);
 }
 
+// ===== Batch role changes (API 1.0.4, PR #172) =====
+// POST /admin/users/{id}/roles/batch saves several add/remove changes in one
+// all-or-nothing call. The role editors never fall back to the single
+// endpoints above: that could apply part of a change the server refused.
+
+/** One add in a batch. `scope_department_id: null` means "All departments". */
+export interface BatchRoleAdd {
+  role_id: string;
+  scope_department_id?: string | null;
+}
+
+export interface BatchRolesPayload {
+  /** Roles/scopes to add (default empty). */
+  add?: BatchRoleAdd[];
+  /** Assignment ids to remove — the `id` from getUserRoleAssignments (default empty). */
+  remove?: string[];
+}
+
+/** Names the single change the server refused; present only on failure. */
+export interface BatchFailedOperation {
+  type: 'add' | 'remove';
+  role_id?: string;
+  scope_department_id?: string | null;
+  assignment_id?: string;
+  reason: string;
+}
+
+export interface BatchRolesResponse {
+  /** The user's full assignment list after the change (same shape as GET). */
+  assignments: RoleUserAssignment[];
+  /** The assignments this batch created. */
+  added: RoleUserAssignment[];
+  /** The assignment ids this batch removed. */
+  removed: string[];
+}
+
+/**
+ * Apply a set of role add/remove changes to a user atomically: all adds run
+ * first, then all removes, in one transaction. On failure nothing is applied
+ * and the error body carries `failed_operation` (readable via ApiError.body).
+ */
+export async function batchUpdateUserRoles(
+  userId: string,
+  payload: BatchRolesPayload,
+): Promise<BatchRolesResponse> {
+  return request<BatchRolesResponse>(`/admin/users/${userId}/roles/batch`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export type { RoleUserAssignment };

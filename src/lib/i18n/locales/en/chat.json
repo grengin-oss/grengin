@@ -85,6 +85,7 @@
       "selectModel": "Select model",
       "selectModelFallback": "Select Model",
       "loadingModels": "Loading models...",
+      "retryModels": "Retry",
       "modelUnavailable": "Your last model is no longer available. Switched to {model}.",
       "selectConnectors": "Select connectors",
       "noToolsConnected": "No tools connected — open to connect one",
@@ -138,6 +139,7 @@
       "connectorReconnecting": "Reconnecting…",
       "manageConnectors": "+ Manage connectors",
       "manageSkills": "+ Manage Skills",
+      "manageSkillsConnectors": "+ Manage Skills & Connectors",
       "imageGenTitle": "Image Generation",
       "imageGenSubtitle": "Pick a model to generate or edit images",
       "imageModeBanner": "Image mode active",
@@ -161,7 +163,15 @@
       "connectorReconnect": "Reconnect",
       "connectorReconnected": "{name} reconnected",
       "connectorReconnectNoUrl": "Failed to get authorization URL",
-      "connectorReconnectFailed": "Failed to reconnect {name}"
+      "connectorReconnectFailed": "Failed to reconnect {name}",
+      "connectorNeedsReconnect": "Needs reconnecting",
+      "connectorReconnectConflict": "Try again in a moment, or reconnect from Settings.",
+      "connectorPreferenceFailed": "Couldn't update that connector. Please try again.",
+      "connectorKeyTitle": "Reconnect {name}",
+      "connectorKeyDescription": "Enter a new API key to reconnect this connector.",
+      "connectorKeyPlaceholder": "API key",
+      "connectorKeySave": "Save",
+      "connectorKeySaving": "Saving…"
     },
     "message": {
       "copy": "Copy",
@@ -235,7 +245,10 @@
       "retry": "Try again",
       "notNow": "Not now",
       "requestedPermissions": "Requested permissions:",
-      "manageInSettings": "You can manage connected accounts in Settings."
+      "manageInSettings": "You can manage connected accounts in Settings.",
+      "reconnectTitle": "Reconnect {name} to continue",
+      "reconnectDescription": "Your {name} sign-in stopped working. Reconnect to keep using it.",
+      "reconnectAccount": "Reconnect {name}"
     },
     "saveToProject": {
       "title": "Add artifact to project",
@@ -357,6 +370,10 @@
         "downloadError": "Couldn't download the file."
       },
       "expiryRequired": "Choose an expiry date, or uncheck the expiry option."
+    },
+    "artifactPanel": {
+      "fileDeletedTitle": "This file was deleted",
+      "fileDeletedBody": "Its contents are no longer available."
     }
   }
 }

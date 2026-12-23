@@ -53,6 +53,10 @@ SPDX-License-Identifier: Apache-2.0
      * (.am-modal) — a 5px gradient rule, a display-face title with a
      * subtitle, the search bar stacked into the header (via `headerExtra`), a
      * gutter-only scrolling body and a hairline-topped footer.
+     * "department-scope" is the 680px card from dept-scope.html (.modal) — the
+     * same blue-to-green rule, a 48px brand tile beside a title and a row of
+     * meta chips (via `headerMeta`), a gutter body and a plain footer whose
+     * actions sit right.
      */
     variant?:
       | "default"
@@ -68,7 +72,8 @@ SPDX-License-Identifier: Apache-2.0
       | "delete-department"
       | "mcp-access"
       | "mcp-tool"
-      | "add-members";
+      | "add-members"
+      | "department-scope";
     /** Pinned footer bar, outside the scrolling body (access-control design). */
     footer?: any;
     /** Second line under the title (ai-engines design: ".cfg-subtitle"). */
@@ -83,6 +88,12 @@ SPDX-License-Identifier: Apache-2.0
      * the header to a column; without it the header keeps its single row.
      */
     headerExtra?: any;
+    /**
+     * A row of meta chips rendered inside the heading, directly under the title
+     * (dept-scope design: the "User …" / "Role …" pills). Like `subtitle`, it
+     * only renders when supplied, so other variants are untouched.
+     */
+    headerMeta?: any;
   }
 
   let {
@@ -95,6 +106,7 @@ SPDX-License-Identifier: Apache-2.0
     headerIcon,
     headerBadge,
     headerExtra,
+    headerMeta,
     descriptionId,
     restoreFocusOnClose = true,
     variant = "default",
@@ -313,6 +325,7 @@ SPDX-License-Identifier: Apache-2.0
       class:modal-backdrop--mcpd={variant === "mcp-access" ||
         variant === "mcp-tool"}
       class:modal-backdrop--am={variant === "add-members"}
+      class:modal-backdrop--ds={variant === "department-scope"}
       data-modal-id={modalId}
       onclick={handleBackdropClick}
       onkeydown={(e) => e.key === "Enter" && handleBackdropClick(e as any)}
@@ -338,6 +351,7 @@ SPDX-License-Identifier: Apache-2.0
           variant === "mcp-tool"}
         class:modal-content--mcpd-wide={variant === "mcp-tool"}
         class:modal-content--am={variant === "add-members"}
+        class:modal-content--ds={variant === "department-scope"}
       >
         {#snippet headingRow()}
           <div class="modal-header-left">
@@ -348,6 +362,9 @@ SPDX-License-Identifier: Apache-2.0
               <h2 id={titleId} class="modal-title">{title}</h2>
               {#if subtitle}
                 <p class="modal-subtitle">{subtitle}</p>
+              {/if}
+              {#if headerMeta}
+                {@render headerMeta()}
               {/if}
             </div>
             {#if headerBadge}
@@ -1260,6 +1277,145 @@ SPDX-License-Identifier: Apache-2.0
 
     .modal-content.modal-content--am .modal-footer {
       padding: 14px 18px 18px;
+    }
+  }
+
+  /* ===== "department-scope" variant (dept-scope.html .modal) =====
+     680px card, the same blue-to-green rule as the access-control dialogs, a
+     48px brand tile beside a title and a row of meta chips (via headerMeta), a
+     gutter body and a plain footer whose actions sit right. Selectors are
+     doubled for the same reason as the variants around it — the base
+     .modal-content rules come later in this sheet. */
+  .modal-backdrop.modal-backdrop--ds {
+    background: var(--gx-ac-modal-scrim);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding: 24px;
+  }
+
+  .modal-content.modal-content--ds {
+    position: relative;
+    width: 680px;
+    max-width: calc(100vw - 32px);
+    max-height: min(1152px, calc(100vh - 48px));
+    overflow: hidden;
+    border: none;
+    border-radius: 24px;
+    background: var(--gx-card);
+    box-shadow:
+      inset 0 0 0 1px var(--gx-hair),
+      0 24px 60px rgba(0, 0, 0, 0.22);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--gx-font);
+  }
+
+  .modal-content.modal-content--ds .modal-header {
+    position: relative;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px 25px 19px;
+    border: none;
+    border-bottom: 1px solid var(--gx-hair);
+    flex-shrink: 0;
+  }
+
+  .modal-content.modal-content--ds .modal-header::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 4px;
+    background: linear-gradient(
+      90deg,
+      rgb(74, 125, 212) 0%,
+      rgb(46, 168, 117) 100%
+    );
+  }
+
+  .modal-content.modal-content--ds .modal-header-left {
+    flex: 1;
+    align-items: flex-start;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .modal-content.modal-content--ds .modal-header-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--gx-org-primary-100);
+    color: var(--gx-org-primary-500);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .modal-content.modal-content--ds .modal-heading {
+    gap: 9px;
+    padding-top: 2px;
+  }
+
+  .modal-content.modal-content--ds .modal-title {
+    font-family: var(--gx-font-display);
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 26px;
+    color: var(--gx-slate-900);
+  }
+
+  .modal-content.modal-content--ds .modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    color: var(--gx-slate-500);
+    flex-shrink: 0;
+    transition: background-color 120ms ease;
+  }
+
+  .modal-content.modal-content--ds .modal-close:hover {
+    background: var(--gx-org-track);
+  }
+
+  .modal-content.modal-content--ds .modal-close svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .modal-content.modal-content--ds .modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 21px 25px 20px;
+    align-items: stretch;
+    align-self: stretch;
+    overflow-y: auto;
+    flex-grow: 1;
+    min-height: 0;
+    border-bottom: 1px solid var(--gx-ring-soft);
+  }
+
+  .modal-content.modal-content--ds .modal-footer {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 20px 25px;
+    background: var(--gx-card);
+    border: none;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 720px) {
+    .modal-content.modal-content--ds .modal-header,
+    .modal-content.modal-content--ds .modal-body,
+    .modal-content.modal-content--ds .modal-footer {
+      padding-inline: 18px;
     }
   }
 

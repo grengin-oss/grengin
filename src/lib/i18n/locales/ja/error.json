@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "SSOプロバイダー `{provider}` は{app}管理者によって無効化されています",
           "solution": "`{provider}` のSSOを有効にするには、{app}管理者にお問い合わせするか、別の認証方法をお試しください"
+        },
+        "setup_incomplete": {
+          "description": "このサインインプロバイダーは、設定が完了するまで有効にできません。",
+          "solution": "{fields} を入力し、プロバイダーを検証して有効にします。"
         }
       },
       "no_token": {
         "description": "認証トークンが利用できません",
         "solution": "続行するにはログインしてください"
+      },
+      "move_reopens_budget": {
+        "description": "この部門の上位にある予算が使い切られており、部門の支出を別の場所へ移すと、その予算を再び使えるようになってしまいます。",
+        "solution": "先にその予算を引き上げるか、予算期間の終了後に部門を移動してください。"
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "問題が発生しました",
       "solution": "予期しないエラーが発生しました。もう一度お試しください"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "このワークスペースは予算の上限に達したため、現在モデルを実行できません。",
+        "solution": "管理者に予算の引き上げを依頼してから、もう一度お試しください。"
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "お使いのチームは {provider} の {model} を使用できません。",
+      "solution": "別のモデルを選ぶか、管理者にこのモデルをチームで使えるよう依頼してください。"
     }
   }
 }

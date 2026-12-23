@@ -129,11 +129,19 @@
         "disabled_by_admin": {
           "description": "Le fournisseur SSO `{provider}` est désactivé par un administrateur {app}",
           "solution": "Veuillez contacter votre administrateur {app} pour activer SSO pour `{provider}` ou utiliser une autre méthode d'authentification"
+        },
+        "setup_incomplete": {
+          "description": "Ce fournisseur de connexion ne peut pas être activé tant que sa configuration n'est pas terminée.",
+          "solution": "Renseignez {fields}, puis validez le fournisseur et activez-le."
         }
       },
       "no_token": {
         "description": "Aucun jeton d'authentification disponible",
         "solution": "Veuillez vous connecter pour continuer"
+      },
+      "move_reopens_budget": {
+        "description": "Un budget supérieur à ce département est épuisé, et déplacer les dépenses du département ailleurs permettrait de les dépenser à nouveau.",
+        "solution": "Augmentez d'abord ce budget, ou déplacez le département une fois sa période budgétaire terminée."
       }
     },
     "request": {
@@ -153,6 +161,16 @@
     "fallback": {
       "description": "Quelque chose s'est mal passé",
       "solution": "Une erreur inattendue s'est produite. Veuillez réessayer"
+    },
+    "budget": {
+      "exceeded": {
+        "description": "Cet espace de travail a atteint son budget, le modèle ne peut donc pas s'exécuter pour le moment.",
+        "solution": "Demandez à un administrateur d'augmenter le budget, puis réessayez."
+      }
+    },
+    "department_model_not_allowed": {
+      "description": "Votre équipe n'est pas autorisée à utiliser {model} de {provider}.",
+      "solution": "Choisissez un autre modèle ou demandez à un administrateur d'autoriser celui-ci pour votre équipe."
     }
   }
 }

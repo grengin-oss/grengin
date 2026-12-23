@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "Ajouter le rôle {role} globalement",
       "addRoleScopedAria": "Ajouter le rôle {role} avec portée départementale",
       "departmentResultsLabel": "Résultats de recherche des départements",
-      "roleOptionsLabel": "Rôles à ajouter"
+      "roleOptionsLabel": "Rôles à ajouter",
+      "pendingAddTag": "Sera ajouté",
+      "pendingRemoveTag": "Sera supprimé",
+      "tooManyRoleChanges": "Vous pouvez modifier au maximum 100 rôles à la fois. Enregistrez par lots plus petits.",
+      "undoRemoveRoleAria": "Annuler la suppression de {role}",
+      "undoAddRoleAria": "Annuler l'ajout de {role}"
     },
     "departments": {
       "title": "Départements",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "Retirer l'accès administrateur",
       "removeAdminConfirmMessage": "Êtes-vous sûr de vouloir retirer l'accès administrateur à {name} ?",
       "removeAdminConfirmWarning": "Cette personne ne pourra plus gérer ce département.",
-      "prompts": "Instructions"
+      "prompts": "Instructions",
+      "membersMoveToParent": "Ils seront déplacés vers l'équipe parente.",
+      "membersMoveToParentNamed": "Ils seront déplacés vers {parent}.",
+      "budgetAvailableTooltip": "Inclut les dépenses des sous-équipes."
     },
     "settings": {
       "title": "Authentification",
@@ -332,7 +340,12 @@
           "validating": "Validation…",
           "configure": "Configurer",
           "saveEnable": "Enregistrer et activer",
-          "close": "Fermer"
+          "close": "Fermer",
+          "browseProviders": "Parcourir les fournisseurs",
+          "finishSetup": "Terminer la configuration",
+          "saveDraft": "Enregistrer comme brouillon",
+          "testConnection": "Tester la connexion",
+          "testing": "Test en cours…"
         },
         "messages": {
           "loading": "Chargement des fournisseurs OAuth...",
@@ -375,8 +388,14 @@
             "clientId": "L'ID d'application (client) fourni par votre fournisseur d'identité.",
             "clientSecretAzure": "Disponible dans le portail Azure → Inscriptions d'applications → votre application → Certificats et secrets → générez un nouveau secret client.",
             "clientSecret": "Le secret client généré pour cette application par votre fournisseur d'identité.",
-            "tenantId": "L'ID d'annuaire (locataire) de votre locataire Microsoft Entra ID."
-          }
+            "tenantId": "L'ID d'annuaire (locataire) de votre locataire Microsoft Entra ID.",
+            "name": "Affiché aux utilisateurs sur l'écran de connexion.",
+            "issuerUrl": "Une URL de realm (https://id.example.com/realms/acme) ou l'URL de découverte."
+          },
+          "name": "Nom affiché",
+          "namePlaceholder": "p. ex. SSO de l'entreprise",
+          "issuerUrl": "URL de l'émetteur",
+          "issuerUrlPlaceholder": "Saisissez l'URL de l'émetteur ou de découverte"
         },
         "validation": {
           "clientIdRequired": "L'ID client est requis",
@@ -384,7 +403,8 @@
           "clientSecretRequired": "Le secret client est requis",
           "clientSecretInvalid": "Le secret client contient des caractères invalides",
           "tenantIdRequired": "L'ID du locataire est requis",
-          "tenantIdInvalid": "L'ID du locataire contient des caractères invalides"
+          "tenantIdInvalid": "L'ID du locataire contient des caractères invalides",
+          "issuerUrlRequired": "L'URL de l'émetteur est requise"
         },
         "aria": {
           "toggleProviderStatus": "Basculer le statut du fournisseur {name}",
@@ -405,7 +425,8 @@
         "card": {
           "allowedDomains": "Domaines autorisés",
           "allDomains": "Tous les domaines",
-          "unrestricted": "Sans restriction — tout utilisateur peut se connecter"
+          "unrestricted": "Sans restriction — tout utilisateur peut se connecter",
+          "yourApp": "Votre application"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — connexion avec un compte professionnel ou scolaire",
@@ -451,6 +472,93 @@
             "fieldConflict": "Ce champ ne peut pas être modifié tant que le fournisseur utilise le proxy Grengin.",
             "generic": "Impossible de modifier le paramètre du proxy Grengin. Réessayez."
           }
+        },
+        "status": {
+          "active": "Actif",
+          "disabled": "Désactivé",
+          "notset": "Non configuré",
+          "draft": "Brouillon",
+          "ready": "Prêt à activer",
+          "missingFields": "Manquant : {fields}"
+        },
+        "sections": {
+          "viaGrengin": "Via Grengin",
+          "viaGrenginMeta": "Disponible sur les espaces de travail grengin.com",
+          "viaGrenginDesc": "Grengin gère l'application de connexion pour vous. Rien à configurer, ni identifiant client ni secret.",
+          "direct": "Direct",
+          "directDesc": "Connectez-vous via la propre application de votre organisation. Vous la créez chez le fournisseur et collez ses identifiants ici."
+        },
+        "health": {
+          "setup_incomplete": "Terminez la configuration pour activer ce fournisseur.",
+          "provider_unavailable": "La connexion ne peut pas démarrer pour ce fournisseur. Vérifiez l'URL de l'émetteur et testez la connexion.",
+          "client_secret_expired": "Le secret client a expiré. Créez un nouveau secret et collez-le ici.",
+          "client_secret_expiring": "Le secret client expire le {date}.",
+          "client_credentials_rejected": "Le fournisseur a rejeté l'identifiant client ou le secret.",
+          "client_not_authorized": "L'application du fournisseur n'est pas autorisée à connecter des utilisateurs. Vérifiez ses types d'autorisation.",
+          "redirect_uri_mismatch": "Ajoutez cette URL de redirection à l'application du fournisseur : {redirect_url}.",
+          "provider_unreachable": "Grengin n'a pas pu joindre le fournisseur lors de la dernière connexion.",
+          "provider_error": "Le fournisseur a renvoyé une erreur lors de la dernière connexion.",
+          "token_verification_failed": "Les jetons de connexion du fournisseur n'ont pas pu être vérifiés. Vérifiez l'émetteur."
+        },
+        "browse": {
+          "title": "Parcourir les fournisseurs",
+          "subtitle": "Choisissez comment les personnes se connecteront. Vous pouvez en ajouter plusieurs.",
+          "searchPlaceholder": "Rechercher des fournisseurs",
+          "filterLabel": "Filtrer les fournisseurs",
+          "filterAll": "Tous",
+          "viaReady": "Prêt en un clic. Grengin gère l'application.",
+          "directSetup": "Utilisez la propre application de votre organisation. Environ 10 minutes de configuration.",
+          "add": "Ajouter",
+          "added": "Ajouté",
+          "addProvider": "Ajouter {name}",
+          "comingSoon": "Bientôt disponible",
+          "resultCount": "{count} résultats",
+          "noResults": "Aucun fournisseur ne correspond à votre recherche.",
+          "cantFind": "Vous ne trouvez pas votre fournisseur ? Utilisez OpenID Connect — la plupart le prennent en charge.",
+          "addedToast": "{name} ajouté. Terminez la configuration pour l'activer.",
+          "addError": "Impossible d'ajouter {name}."
+        },
+        "setup": {
+          "redirectUrl": "URL de redirection",
+          "redirectUrlHint": "Ajoutez-la comme URI de redirection autorisée dans l'app OAuth de votre fournisseur.",
+          "copy": "Copier",
+          "copied": "Copié",
+          "copyRedirectUrl": "Copier l'URL de redirection",
+          "copyError": "Impossible de copier dans le presse-papiers.",
+          "advanced": "Options avancées",
+          "pkce": "Utiliser PKCE",
+          "pkceHint": "Ajoute une clé de preuve à l'échange du code d'autorisation. Recommandé.",
+          "linkEmail": "Lier par e-mail vérifié",
+          "linkEmailHint": "Associe les personnes qui reviennent à un compte existant via leur e-mail vérifié.",
+          "secretExpiry": "Expiration du secret",
+          "secretExpiryHint": "Nous préviendrons les administrateurs avant cette date. Laissez vide s'il n'expire pas.",
+          "errors": {
+            "fieldRequired": "Requis pour l'activer.",
+            "setupIncomplete": "Renseignez les champs obligatoires avant d'activer ce fournisseur."
+          },
+          "testConnectionHint": "Vérifiez la configuration auprès de votre fournisseur avant d'activer.",
+          "testPassed": "Connexion vérifiée.",
+          "pkceLocked": "Activé (requis)"
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "Impossible de le désactiver pour l'instant",
+            "body": "{name} est la seule méthode que vos administrateurs utilisent pour se connecter. La désactiver les bloquerait tous.",
+            "hint": "Ajoutez ou activez une autre méthode qu'au moins un administrateur peut utiliser, puis réessayez."
+          },
+          "switch": {
+            "title": "Basculer {name} vers votre propre app ?",
+            "body": "Activer votre propre app {name} désactive {name} via Grengin. Un seul peut être actif à la fois.",
+            "hint": "Personne ne perd son compte. Les gens se connectent avec le même bouton.",
+            "confirm": "Basculer vers Direct"
+          }
+        },
+        "fields": {
+          "name": "nom",
+          "client_id": "ID client",
+          "client_secret": "Secret client",
+          "issuer_url": "URL de l'émetteur",
+          "redirect_url": "URL de redirection"
         }
       }
     },
@@ -528,6 +636,24 @@
       "deleting": "Suppression…",
       "manageScoping": "Modifier les départements",
       "manageDepartmentsTitle": "Gérer l’étendue des départements pour {user} dans le rôle {role}",
+      "manageScopeTitle": "Gérer la portée des départements",
+      "userLabel": "Utilisateur",
+      "roleLabel": "Rôle",
+      "scopeAppliesAll": "Ce rôle s’applique actuellement à l’ensemble des départements.",
+      "scopeAppliesCount": "Ce rôle s’applique à {count} départements.",
+      "addDepartmentsButton": "Ajouter des départements",
+      "searchStartTyping": "Commencez à saisir pour voir les départements correspondants.",
+      "searchResultCount": "{count} résultats",
+      "departmentAddedLabel": "Ajouté",
+      "addPanelClose": "Fermer",
+      "pendingAddLabel": "Ajouté",
+      "pendingRemoveLabel": "Sera supprimé",
+      "undoRemove": "Annuler",
+      "discardTitle": "Abandonner les modifications ?",
+      "discardConfirm": "Abandonner",
+      "keepEditing": "Continuer la modification",
+      "scopeSaved": "Portée des départements enregistrée",
+      "scopeSaveFailed": "Impossible d’enregistrer la portée des départements",
       "assignedDepartments": "Départements attribués",
       "assignedDepartmentsHint": "Chaque entrée représente un périmètre de département lié à ce rôle.",
       "loadingAssignedDepartments": "Chargement des départements attribués...",
@@ -586,7 +712,19 @@
       "usersStatLabel": "Utilisateurs",
       "showLess": "Afficher moins",
       "footerSummary": "{count} autorisations sélectionnées dans {categories} catégories",
-      "viewMatrix": "Matrice"
+      "viewMatrix": "Matrice",
+      "userRoleMemberNote": "Sur le rôle Utilisateur intégré, seules les fonctionnalités membre (comme le partage de conversations) peuvent être activées ou désactivées.",
+      "batchReasons": {
+        "not_allowed": "Vous ne pouvez pas modifier ce rôle pour cette personne.",
+        "role_not_found": "Ce rôle n'existe plus. Actualisez et réessayez.",
+        "department_not_found": "Ce département n'existe plus. Actualisez et réessayez.",
+        "assignment_not_found": "Cette attribution a déjà été supprimée. Actualisez et réessayez.",
+        "department_required": "Ce rôle nécessite un département. Choisissez-en un et réessayez.",
+        "scope_conflict": "Choisissez soit Tous les départements, soit des départements spécifiques.",
+        "added_and_removed": "La même modification a été à la fois ajoutée et supprimée. Vérifiez vos modifications et réessayez.",
+        "last_super_admin": "Vous ne pouvez pas supprimer le dernier super administrateur.",
+        "changed_meanwhile": "Ces rôles ont changé depuis que vous avez ouvert cette fenêtre. Actualisez et réessayez."
+      }
     },
     "mcpServers": {
       "title": "Serveurs MCP",
@@ -1297,6 +1435,17 @@
         "chat_share_updated": "Partage de conversation mis à jour",
         "chat_share_revoked": "Partage de conversation révoqué",
         "chat_share_forked": "Partage de conversation dupliqué"
+      },
+      "reasons": {
+        "own_roles": "Ne peut pas modifier ses propres rôles",
+        "role_not_assignable": "Non autorisé à attribuer ce rôle",
+        "connector_admin_only": "Réservé aux administrateurs de connecteurs",
+        "system_role_fixed": "Le rôle intégré ne peut pas être modifié",
+        "system_role_name_fixed": "Le nom du rôle intégré ne peut pas être modifié",
+        "member_features_only": "Seules les fonctionnalités membre peuvent être modifiées",
+        "missing_role_permissions": "Autorisations manquantes pour ce rôle",
+        "own_membership": "Ne peut pas modifier sa propre appartenance",
+        "leaves_top_level_team": "Laisserait l'équipe de premier niveau sans administrateur"
       }
     },
     "maintenance": {

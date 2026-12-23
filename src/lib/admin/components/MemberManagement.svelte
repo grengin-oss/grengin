@@ -17,13 +17,30 @@ SPDX-License-Identifier: Apache-2.0
   import Modal from "./Modal.svelte";
   import RolesBadgeList from "./RolesBadgeList.svelte";
   import { formatDate } from "$lib/utils/format.js";
-  
+  import { permissionsStore } from "$lib/features/auth/index.js";
+  import { PERMISSIONS } from "$lib/features/auth/permissions.js";
+
   interface Props {
     department: Department;
     canManage?: boolean;
   }
-  
+
   let { department, canManage = true }: Props = $props();
+
+  // doc 04 — removing members behaves differently for a Department Admin than for
+  // an org-wide manager (Super Admin / HR, who hold `users:manage` globally):
+  // the API moves a Department Admin's removed members up to the parent team, and
+  // Remove is not allowed from a top-level team. `canManageUsers` alone can't tell
+  // them apart (a Department Admin holds a scoped `users:manage`), so key off the
+  // global scope.
+  const isOrgWideManager = $derived(
+    permissionsStore.isPermissionGlobal(PERMISSIONS.users.manage),
+  );
+  const isDepartmentAdmin = $derived(canManage && !isOrgWideManager);
+  const isTopLevel = $derived(department.parent_id === null);
+  const canRemoveMembers = $derived(
+    canManage && !(isDepartmentAdmin && isTopLevel),
+  );
   
   let members = $state<User[]>([]);
   let loading = $state(false);
@@ -31,6 +48,8 @@ SPDX-License-Identifier: Apache-2.0
   let showAddMember = $state(false);
   let showRemoveConfirm = $state(false);
   let selectedMembers = $state<Set<string>>(new Set());
+  // Parent team name for the Department Admin "they'll move to …" confirmation.
+  let parentName = $state<string | null>(null);
   
   onMount(() => {
     loadMembers();
@@ -81,8 +100,19 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
   
-  function confirmRemoveMembers() {
+  async function confirmRemoveMembers() {
     if (selectedMembers.size === 0) return;
+    // For a Department Admin, the removed members move up to the parent team;
+    // resolve its name for the confirmation (best-effort).
+    parentName = null;
+    if (isDepartmentAdmin && department.parent_id) {
+      try {
+        const parent = await departmentsApi.getDepartment(department.parent_id);
+        parentName = parent.name;
+      } catch {
+        parentName = null;
+      }
+    }
     showRemoveConfirm = true;
   }
   
@@ -140,12 +170,12 @@ SPDX-License-Identifier: Apache-2.0
     </label>
 
     <div class="header-actions">
+      {#if canRemoveMembers && selectedMembers.size > 0}
+        <button type="button" class="btn-destructive" onclick={confirmRemoveMembers}>
+          {$_('admin.departments.removeMembers')} ({selectedMembers.size})
+        </button>
+      {/if}
       {#if canManage}
-        {#if selectedMembers.size > 0}
-          <button type="button" class="btn-destructive" onclick={confirmRemoveMembers}>
-            {$_('admin.departments.removeMembers')} ({selectedMembers.size})
-          </button>
-        {/if}
         <button type="button" class="btn-primary" onclick={() => (showAddMember = true)}>
           {$_('admin.departments.addMembers')}
         </button>
@@ -182,10 +212,10 @@ SPDX-License-Identifier: Apache-2.0
       <table>
         <thead>
           <tr>
-            {#if canManage}
+            {#if canRemoveMembers}
               <th class="checkbox-col">
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   checked={selectedMembers.size === members.length && members.length > 0}
                   onchange={toggleSelectAll}
                 />
@@ -200,10 +230,10 @@ SPDX-License-Identifier: Apache-2.0
         <tbody>
           {#each members as member (member.id)}
             <tr>
-              {#if canManage}
+              {#if canRemoveMembers}
                 <td class="checkbox-col">
-                  <input 
-                    type="checkbox" 
+                  <input
+                    type="checkbox"
                     checked={selectedMembers.has(member.id)}
                     onchange={() => toggleMemberSelection(member.id)}
                   />
@@ -239,8 +269,16 @@ SPDX-License-Identifier: Apache-2.0
     >
       <div class="remove-confirm">
         <p>{$_('admin.departments.removeMembersConfirmMessage', { values: { count: selectedMembers.size } })}</p>
-        <p class="warning">{$_('admin.departments.removeMembersConfirmWarning')}</p>
-        
+        <p class:warning={!isDepartmentAdmin}>
+          {#if isDepartmentAdmin}
+            {parentName
+              ? $_('admin.departments.membersMoveToParentNamed', { values: { parent: parentName } })
+              : $_('admin.departments.membersMoveToParent')}
+          {:else}
+            {$_('admin.departments.removeMembersConfirmWarning')}
+          {/if}
+        </p>
+
         <div class="modal-actions">
           <button class="btn-secondary" onclick={() => showRemoveConfirm = false}>
             {$_('common.cancel')}

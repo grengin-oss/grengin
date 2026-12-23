@@ -256,7 +256,7 @@ SPDX-License-Identifier: Apache-2.0
   .skill-emoji {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--gx-cx-tile-bg);
     display: flex;
     align-items: center;
@@ -276,7 +276,7 @@ SPDX-License-Identifier: Apache-2.0
   .skill-title {
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--gx-cx-ink);
   }
 
@@ -289,20 +289,20 @@ SPDX-License-Identifier: Apache-2.0
     white-space: nowrap;
   }
 
-  /* 44x26 track, 20px thumb (frame 2139:21082) — app.css's global button rule
-     would otherwise add padding, a blur and centering, so all three are reset
-     here. Shared geometry with the connector toggles in MessageInput. */
+  /* 36x20 track, 16px thumb — app.css's global button rule would otherwise add
+     padding, a blur and centering, so all three are reset here. Shared geometry
+     with the connector toggles in MessageInput. */
   .toggle {
-    width: 44px;
-    height: 26px;
-    min-width: 44px;
-    border-radius: 13px;
+    width: 36px;
+    height: 20px;
+    min-width: 36px;
+    border-radius: 10px;
     border: none;
     background: var(--gx-cx-toggle-off);
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 3px;
+    padding: 2px;
     box-sizing: border-box;
     flex-shrink: 0;
     cursor: pointer;
@@ -314,8 +314,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .toggle::after {
     content: "";
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: #fff;
   }

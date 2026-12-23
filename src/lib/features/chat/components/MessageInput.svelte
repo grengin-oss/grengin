@@ -32,10 +32,11 @@ SPDX-License-Identifier: Apache-2.0
   import { uploadDocument, type UploadedFile } from "../../../api/chatApi";
   import { ApiError } from "../../../api/client.js";
   import { loadDraft, saveDraft, clearDraft } from "../../../utils/drafts";
-  import type { MCPServer } from "../../../admin/types.js";
+  import type { ComposerConnector } from "../../../types/integrations.js";
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
-  import { startMcpAuthorization } from "../../../api/mcpAuthorize.js";
+  import { startMcpAuthorization, ConnectedElsewhere } from "../../../api/mcpAuthorize.js";
+  import { saveMcpCredentials } from "../../../api/integrations.js";
   import { toast } from "../../../components/Toaster.svelte";
   import { permissionsStore } from "../../auth/index.js";
   import { onboarding } from "../../onboarding/onboardingState.svelte.js";
@@ -75,12 +76,19 @@ SPDX-License-Identifier: Apache-2.0
     /** True once the registry has loaded and a valid model is confirmed; gates send. */
     modelReady?: boolean;
     modelsError?: string | null;
-    /** Connectors from GET /mcp-servers. `connected` is the per-user OAuth state. */
-    mcpServers?: (MCPServer & { connected?: boolean })[];
+    /** Retry loading the model registry after a failure (e.g. GET /models 503). */
+    onReloadModels?: () => void;
+    /** The composer's Tools feed. The main chat passes the backend-filtered
+        GET /mcp-servers?chat_tools=true rows (with `enabled_in_chat` and
+        `connection_state`); the project workspace passes the older unfiltered
+        /mcp-servers rows. */
+    mcpServers?: ComposerConnector[];
     selectedMcpServers?: string[];
     loadingMcpServers?: boolean;
     mcpServersError?: string | null;
     onMcpToggle?: (serverId: string) => void;
+    /** Reload the Tools feed after a reconnect or key save changes a connector. */
+    onReloadConnectors?: () => void;
     webSearchEnabled?: boolean;
     onWebSearchToggle?: () => void;
     conversationId?: string | null;
@@ -109,11 +117,13 @@ SPDX-License-Identifier: Apache-2.0
     loadingModels = false,
     modelReady = true,
     modelsError = null,
+    onReloadModels,
     mcpServers = [],
     selectedMcpServers = [],
     loadingMcpServers = false,
     mcpServersError = null,
     onMcpToggle,
+    onReloadConnectors,
     webSearchEnabled = false,
     onWebSearchToggle,
     conversationId = null,
@@ -503,12 +513,27 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ---- connectors ----
-  /** Per-user connection state from GET /mcp-servers (falls back to status). */
-  function isConnectorConnected(
-    server: MCPServer & { connected?: boolean },
-  ): boolean {
+  /** The connector's per-user connection currently works. Uses the chat_tools
+      `connection_state` when present, else the legacy `connected`/`status`. */
+  function isConnectorConnected(server: ComposerConnector): boolean {
+    if (server.connection_state !== undefined)
+      return server.connection_state === "connected";
     if (typeof server.connected === "boolean") return server.connected;
     return server.status === "connected";
+  }
+
+  /** The connector's sign-in or key stopped working; the user must reconnect. In
+      the chat_tools feed this is an explicit state; in the legacy feed it's any
+      connector that isn't connected. */
+  function needsReconnect(server: ComposerConnector): boolean {
+    if (server.connection_state !== undefined)
+      return server.connection_state === "needs_reconnect";
+    return !isConnectorConnected(server);
+  }
+
+  /** Whether this row comes from the chat_tools feed (has a chat on/off switch). */
+  function hasChatSwitch(server: ComposerConnector): boolean {
+    return server.connection_state !== undefined;
   }
 
   /** Which connector is mid-OAuth, so its Reconnect button shows a pending state. */
@@ -524,17 +549,25 @@ SPDX-License-Identifier: Apache-2.0
     return () => window.removeEventListener("pageshow", onPageShow);
   });
 
+  // An API-key connector whose key expired, awaiting a new key in the inline
+  // modal. OAuth connectors never set this (they reconnect via the broker).
+  let keyEntryServer = $state<ComposerConnector | null>(null);
+  let keyEntryValue = $state("");
+  let keyEntrySaving = $state(false);
+
   /**
-   * Resume the OAuth handshake for a disconnected connector, from the composer's
-   * Tools menu. Mirrors UserIntegrations' `handleConnect(..., reconnect)`: on
-   * success the page reloads back here; otherwise we redirect to the broker.
+   * Reconnect a connector whose sign-in or key stopped working, from the
+   * composer's Tools menu. OAuth connectors resume the existing installation via
+   * the broker (full-page redirect, as Settings does); API-key connectors — for
+   * which the authorize call 404s — collect a new key inline and POST it.
    */
-  async function handleReconnect(server: MCPServer & { connected?: boolean }) {
+  async function handleReconnect(server: ComposerConnector) {
     if (reconnectingId) return;
     reconnectingId = server.id;
     try {
       const authorization = await startMcpAuthorization(server.id, {
         reconnect: true,
+        connectorKey: server.integration?.plugin_id,
       });
       if (authorization?.connected) {
         toast.success(
@@ -543,6 +576,7 @@ SPDX-License-Identifier: Apache-2.0
           }),
         );
         reconnectingId = null;
+        onReloadConnectors?.();
       } else if (authorization) {
         sessionStorage.setItem("mcp_oauth_origin", "user");
         sessionStorage.setItem(
@@ -555,19 +589,80 @@ SPDX-License-Identifier: Apache-2.0
         reconnectingId = null;
       }
     } catch (error) {
-      const message =
+      reconnectingId = null;
+      // Already connected through another installation of the same connector.
+      if (error instanceof ConnectedElsewhere) {
+        toast.error(error.message);
+        return;
+      }
+      if (error instanceof ApiError) {
+        // 404 — not an OAuth connector. Collect a new API key inline instead.
+        if (error.status === 404) {
+          openKeyEntry(server);
+          return;
+        }
+        // 409 — the old connection's revocation is still finishing, or the
+        // connector was updated since the user connected. It stays listed as
+        // needs_reconnect; the user can retry shortly.
+        if (error.status === 409) {
+          toast.error($_("chat.messageInput.connectorReconnectConflict"));
+          return;
+        }
+        toast.error(
+          error.description ||
+            $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+        );
+        return;
+      }
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+      );
+    }
+  }
+
+  function openKeyEntry(server: ComposerConnector) {
+    keyEntryServer = server;
+    keyEntryValue = "";
+  }
+
+  function closeKeyEntry() {
+    keyEntryServer = null;
+    keyEntryValue = "";
+    keyEntrySaving = false;
+  }
+
+  async function submitKeyEntry() {
+    const server = keyEntryServer;
+    const key = keyEntryValue.trim();
+    if (!server || !key || keyEntrySaving) return;
+    keyEntrySaving = true;
+    try {
+      await saveMcpCredentials(server.id, key);
+      toast.success(
+        $_("chat.messageInput.connectorReconnected", {
+          values: { name: server.name },
+        }),
+      );
+      closeKeyEntry();
+      onReloadConnectors?.();
+    } catch (error) {
+      keyEntrySaving = false;
+      toast.error(
         error instanceof ApiError
           ? error.description ||
             $_("chat.messageInput.connectorReconnectFailed", {
               values: { name: server.name },
             })
-          : error instanceof Error
-            ? error.message
-            : $_("chat.messageInput.connectorReconnectFailed", {
-                values: { name: server.name },
-              });
-      toast.error(message);
-      reconnectingId = null;
+          : $_("chat.messageInput.connectorReconnectFailed", {
+              values: { name: server.name },
+            }),
+      );
     }
   }
 
@@ -2361,7 +2456,21 @@ SPDX-License-Identifier: Apache-2.0
                       <span>{$_("chat.messageInput.loadingModels")}</span>
                     </div>
                   {:else if modelsError}
-                    <div class="dropdown-error">{modelsError}</div>
+                    <div class="dropdown-error">
+                      <span>{modelsError}</span>
+                      {#if onReloadModels}
+                        <button
+                          class="dropdown-retry"
+                          type="button"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onReloadModels?.();
+                          }}
+                        >
+                          {$_("chat.messageInput.retryModels")}
+                        </button>
+                      {/if}
+                    </div>
                   {:else if textBrands.length === 0}
                     <div class="dropdown-empty">
                       {$_("chat.messageInput.noModels")}
@@ -2552,42 +2661,9 @@ SPDX-License-Identifier: Apache-2.0
               class="dropdown-panel tools-menu"
               class:dropdown-panel--hidden={openMenu !== "tools"}
             >
-              <div class="tools-menu__head">
-                <span class="tools-menu__title"
-                  >{$_("chat.messageInput.tools")}</span
-                >
-                <span class="tools-menu__sub"
-                  >{$_("chat.messageInput.toolsSubtitle")}</span
-                >
-              </div>
-
-              <div class="tools-skills-box">
-                <span class="tools-section-label"
-                  >{$_("chat.skills.label")}</span
-                >
-                <SkillPicker
-                  bind:this={skillPicker}
-                  {conversationId}
-                  bind:pendingSkillIds
-                  bind:selectedCount={activeSkillCount}
-                  bind:catalog={skillCatalog}
-                />
-              </div>
-
-              <!-- The design gives each section its own footer link
-                   (".tools-menu__footer"): skills here, connectors at the end. -->
-              <button
-                class="tools-menu__footer"
-                type="button"
-                onclick={(e) => {
-                  e.stopPropagation();
-                  closeMenus();
-                  navigate("/settings?tab=skills");
-                }}
-              >
-                {$_("chat.messageInput.manageSkills")}
-              </button>
-
+              <!-- Connectors first, then Skills, each a flat list divided by a
+                   hairline, closing with one "+ Manage Skills & Connectors"
+                   link (design: grengin-tools-picker, "Default" variant). -->
               <div class="tools-connectors">
                 <span class="tools-section-label"
                   >{$_("chat.messageInput.connectorsSection")}</span
@@ -2600,29 +2676,10 @@ SPDX-License-Identifier: Apache-2.0
                   <span class="cx-state cx-state--error">{mcpServersError}</span
                   >
                 {:else if mcpServers.length === 0}
-                  <div class="cx-empty">
-                    <span class="cx-empty__icon" aria-hidden="true">
-                      <svg
-                        width="20"
-                        height="20"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M9 2v6" />
-                        <path d="M15 2v6" />
-                        <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
-                        <path d="M12 17v5" />
-                      </svg>
-                    </span>
-                    <span class="cx-empty__title"
-                      >{$_("chat.messageInput.noConnectors")}</span
-                    >
+                  <span class="cx-state cx-state--empty">
+                    {$_("chat.messageInput.noConnectors")}
                     <button
-                      class="cx-empty__btn"
+                      class="cx-link"
                       type="button"
                       onclick={(e) => {
                         e.stopPropagation();
@@ -2632,11 +2689,15 @@ SPDX-License-Identifier: Apache-2.0
                     >
                       {$_("chat.messageInput.connectApps")}
                     </button>
-                  </div>
+                  </span>
                 {:else}
                   {#each mcpServers as server (server.id)}
-                    {@const on = selectedMcpServers.includes(server.id)}
+                    {@const chatSwitch = hasChatSwitch(server)}
+                    {@const on = chatSwitch
+                      ? !!server.enabled_in_chat
+                      : selectedMcpServers.includes(server.id)}
                     {@const connected = isConnectorConnected(server)}
+                    {@const needs = needsReconnect(server)}
                     <div class="connector-row">
                       <span class="connector-tile">
                         {#if server.icon}
@@ -2669,7 +2730,7 @@ SPDX-License-Identifier: Apache-2.0
                         <span class="connector-name" title={server.name}
                           >{server.name}</span
                         >
-                        {#if !connected}
+                        {#if needs}
                           <span class="connector-status connector-status--off">
                             <span
                               class="connector-dot"
@@ -2677,23 +2738,13 @@ SPDX-License-Identifier: Apache-2.0
                             ></span>
                             {reconnectingId === server.id
                               ? $_("chat.messageInput.connectorReconnecting")
-                              : $_("chat.messageInput.connectorDisconnected")}
+                              : chatSwitch
+                                ? $_("chat.messageInput.connectorNeedsReconnect")
+                                : $_("chat.messageInput.connectorDisconnected")}
                           </span>
                         {/if}
                       </span>
-                      {#if connected}
-                        <button
-                          type="button"
-                          class="toggle"
-                          class:toggle--on={on}
-                          aria-pressed={on}
-                          aria-label={server.name}
-                          onclick={(e) => {
-                            e.stopPropagation();
-                            onMcpToggle?.(server.id);
-                          }}
-                        ></button>
-                      {:else}
+                      {#if needs}
                         <button
                           type="button"
                           class="connector-reconnect"
@@ -2712,10 +2763,46 @@ SPDX-License-Identifier: Apache-2.0
                           {$_("chat.messageInput.connectorReconnect")}
                         </button>
                       {/if}
+                      <!-- The switch shows the user's chat preference. In the
+                           chat_tools feed it stays visible for needs-reconnect
+                           connectors too; in the legacy project feed it shows
+                           only for connected connectors (reconnect replaces it). -->
+                      {#if chatSwitch || connected}
+                        <button
+                          type="button"
+                          class="toggle"
+                          class:toggle--on={on}
+                          aria-pressed={on}
+                          aria-label={server.name}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            onMcpToggle?.(server.id);
+                          }}
+                        ></button>
+                      {/if}
                     </div>
                   {/each}
                 {/if}
               </div>
+
+              <div class="tp-divider" aria-hidden="true"></div>
+
+              <!-- Skills own their rows + inline empty state via SkillPicker,
+                   which keeps the Tools-chip badge count in sync. -->
+              <div class="tools-skills">
+                <span class="tools-section-label"
+                  >{$_("chat.skills.label")}</span
+                >
+                <SkillPicker
+                  bind:this={skillPicker}
+                  {conversationId}
+                  bind:pendingSkillIds
+                  bind:selectedCount={activeSkillCount}
+                  bind:catalog={skillCatalog}
+                />
+              </div>
+
+              <div class="tp-divider" aria-hidden="true"></div>
 
               <button
                 class="tools-menu__footer"
@@ -2726,7 +2813,7 @@ SPDX-License-Identifier: Apache-2.0
                   navigate("/settings?tab=integrations");
                 }}
               >
-                {$_("chat.messageInput.manageConnectors")}
+                {$_("chat.messageInput.manageSkillsConnectors")}
               </button>
             </div>
           </div>
@@ -2991,6 +3078,70 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   </div>
 </div>
+
+<!-- API-key reconnect: collect a new key for a connector whose key expired. -->
+{#if keyEntryServer}
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div
+    class="key-entry-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-label={$_("chat.messageInput.connectorKeyTitle", {
+      values: { name: keyEntryServer.name },
+    })}
+    onclick={closeKeyEntry}
+    onkeydown={(e) => e.key === "Escape" && closeKeyEntry()}
+    tabindex="-1"
+  >
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="key-entry-dialog"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <h2 class="key-entry-title">
+        {$_("chat.messageInput.connectorKeyTitle", {
+          values: { name: keyEntryServer.name },
+        })}
+      </h2>
+      <p class="key-entry-desc">
+        {$_("chat.messageInput.connectorKeyDescription")}
+      </p>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        class="key-entry-input"
+        type="password"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        autofocus
+        placeholder={$_("chat.messageInput.connectorKeyPlaceholder")}
+        bind:value={keyEntryValue}
+        onkeydown={(e) => e.key === "Enter" && submitKeyEntry()}
+      />
+      <div class="key-entry-actions">
+        <button
+          type="button"
+          class="key-entry-cancel"
+          onclick={closeKeyEntry}
+          disabled={keyEntrySaving}
+        >
+          {$_("common.cancel")}
+        </button>
+        <button
+          type="button"
+          class="key-entry-save"
+          onclick={submitKeyEntry}
+          disabled={keyEntrySaving || keyEntryValue.trim().length === 0}
+        >
+          {keyEntrySaving
+            ? $_("chat.messageInput.connectorKeySaving")
+            : $_("chat.messageInput.connectorKeySave")}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <!-- File Preview Modal -->
 {#if showFilePreview && currentPreviewFile}
@@ -3594,22 +3745,22 @@ SPDX-License-Identifier: Apache-2.0
     background: var(--gx-cx-warn-dot);
   }
 
-  /* Active-tools count pill (design: "Tools [2]"). */
+  /* Active-tools count pill (design: "Tools [2]") — a slim 14px pill. */
   .chip__count {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 17px;
-    height: 17px;
+    min-width: 19px;
+    height: 14px;
     padding: 0 5px;
     margin-left: 2px;
-    border-radius: 9px;
+    border-radius: 100px;
     background: var(--gx-tools-badge);
     color: #fff;
-    font-family: var(--gx-font);
+    font-family: var(--gx-font-display);
     font-weight: 600;
-    font-size: 11px;
-    line-height: 1;
+    font-size: 10px;
+    line-height: 14px;
   }
 
   .chip:hover {
@@ -3857,57 +4008,35 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-danger);
   }
 
-  /* Empty state for a section with no connectors (design: centred icon, title
-     and a "Connect apps" button). */
-  .cx-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 12px;
-    text-align: center;
-  }
-  .cx-empty__icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--gx-cx-tile-bg);
-    color: var(--gx-cx-sub);
-  }
-  .cx-empty__title {
-    font-family: var(--gx-font);
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--gx-cx-ink);
-  }
-  .cx-empty__btn {
+  /* Inline empty state: "No connectors yet. Connect apps" — the action reads
+     as an inline link (design: grengin-tools-picker, ".tp-empty"), matching
+     the skills empty state. */
+  .cx-state--empty {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 34px;
-    padding: 0 16px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .cx-link {
+    padding: 0;
     border: none;
-    border-radius: 9px;
-    background: var(--gx-tools-badge);
-    color: #fff;
-    font-family: var(--gx-font);
+    background: none;
+    font: inherit;
     font-weight: 600;
-    font-size: 13px;
+    color: var(--gx-cx-footer-link);
     cursor: pointer;
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    transition: filter 120ms ease;
+    text-decoration: none;
   }
-  .cx-empty__btn:hover {
-    filter: brightness(1.05);
+  .cx-link:hover {
+    text-decoration: underline;
   }
-  .cx-empty__btn:focus-visible {
-    outline: 2px solid var(--gx-tools-badge);
+  .cx-link:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
     outline-offset: 2px;
+    border-radius: 3px;
   }
 
   /* ---- attach menu ---- */
@@ -4336,61 +4465,41 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /* ---- tools menu ---- */
-  /* Real orgs can have many skills and connectors, so each list scrolls inside
-     its own box: the head and the "Manage connectors" footer stay put instead
-     of scrolling out of the panel. */
+  /* Slim, flat layout (design: grengin-tools-picker): CONNECTORS and SKILLS
+     sit directly in the panel, parted by hairlines, with a single centred
+     "+ Manage Skills & Connectors" link. No header, no filled box. The panel
+     never scrolls as a whole — the connectors list takes the leftover height
+     and scrolls alone, keeping the skills rows and footer always reachable. */
   .tools-menu {
-    width: 356px;
+    width: 340px;
     max-height: min(560px, var(--dropdown-max-h, calc(100vh - 140px)));
-    /* The panel itself never scrolls: the connectors list takes whatever
-       height is left and scrolls alone, so the last row and the footer are
-       always reachable (two nested scrollers clipped the list before). */
+    gap: 0;
     overflow: hidden;
   }
 
-  .tools-menu__head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-bottom: 4px;
+  /* A single hairline divides the two sections and fences off the footer. */
+  .tp-divider {
+    height: 1px;
+    background: var(--gx-cx-panel-ring);
+    margin: 12px 0;
     flex-shrink: 0;
-  }
-
-  .tools-menu__title {
-    font-family: var(--gx-font);
-    font-weight: 700;
-    font-size: 14px;
-    color: var(--gx-cx-ink);
-  }
-
-  .tools-menu__sub {
-    font-family: var(--gx-font);
-    font-size: 12px;
-    color: var(--gx-cx-sub);
-  }
-
-  .tools-skills-box {
-    max-height: 200px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: 14px;
-    background: var(--gx-cx-box-bg);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 13px;
-    /* May shrink when space is tight, but always keeps one full skill row. */
-    flex: 0 1 auto;
-    min-height: 96px;
   }
 
   .tools-section-label {
     font-family: var(--gx-font);
     font-weight: 600;
     font-size: 11px;
-    letter-spacing: 0.8px;
+    letter-spacing: 1px;
+    line-height: 14px;
     color: var(--gx-cx-sub);
     text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .tools-skills {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     flex-shrink: 0;
   }
 
@@ -4398,9 +4507,8 @@ SPDX-License-Identifier: Apache-2.0
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 6px 4px 6px 0;
     flex: 1 1 auto;
-    min-height: 96px;
+    min-height: 60px;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -4416,7 +4524,7 @@ SPDX-License-Identifier: Apache-2.0
   .connector-tile {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--gx-cx-tile-bg);
     color: var(--gx-cx-tile-icon);
     display: inline-flex;
@@ -4443,7 +4551,7 @@ SPDX-License-Identifier: Apache-2.0
   .connector-name {
     font-family: var(--gx-font);
     font-weight: 600;
-    font-size: 15px;
+    font-size: 13px;
     color: var(--gx-cx-ink);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4510,18 +4618,18 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  /* 44x26 track / 20px thumb (frame 2139:21082) — same switch the skills rows use. */
+  /* 36x20 track / 16px thumb — same compact switch the skills rows use. */
   .toggle {
-    width: 44px;
-    height: 26px;
-    min-width: 44px;
-    border-radius: 13px;
+    width: 36px;
+    height: 20px;
+    min-width: 36px;
+    border-radius: 10px;
     border: none;
     background: var(--gx-cx-toggle-off);
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    padding: 3px;
+    padding: 2px;
     box-sizing: border-box;
     flex-shrink: 0;
     cursor: pointer;
@@ -4531,8 +4639,8 @@ SPDX-License-Identifier: Apache-2.0
 
   .toggle::after {
     content: "";
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     background: #fff;
   }
@@ -4745,6 +4853,23 @@ SPDX-License-Identifier: Apache-2.0
 
   .dropdown-error {
     color: var(--brand-red);
+    flex-direction: column;
+  }
+
+  .dropdown-retry {
+    appearance: none;
+    border: 1px solid var(--glass-stroke-dark);
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--gx-font);
+    font-size: 0.8125rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .dropdown-retry:hover {
+    background: var(--glass-stroke-dark);
   }
 
   .loading-spinner {
@@ -5106,6 +5231,102 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     justify-content: center;
     z-index: 1000;
+  }
+
+  .key-entry-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1100;
+  }
+
+  .key-entry-dialog {
+    background: var(--bg-primary, var(--surface-elevated));
+    border: 1px solid var(--glass-stroke-dark, var(--glass-stroke-light));
+    border-radius: var(--radius-lg, 0.75rem);
+    box-shadow: var(--glass-shadow-emphasis);
+    width: min(90vw, 26rem);
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .key-entry-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+  }
+
+  .key-entry-desc {
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .key-entry-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--glass-stroke-light);
+    border-radius: 0.5rem;
+    background: var(--surface-subtle, transparent);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+  }
+
+  .key-entry-input:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 1px;
+  }
+
+  .key-entry-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .key-entry-cancel,
+  .key-entry-save {
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  .key-entry-cancel {
+    background: transparent;
+    border-color: var(--glass-stroke-light);
+    color: var(--text-secondary);
+  }
+
+  .key-entry-cancel:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+
+  .key-entry-save {
+    background: var(--brand);
+    color: white;
+  }
+
+  .key-entry-save:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+
+  .key-entry-cancel:disabled,
+  .key-entry-save:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   .preview-modal {

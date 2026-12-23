@@ -132,7 +132,12 @@
       "addRoleGlobalAria": "Adicionar função {role} globalmente",
       "addRoleScopedAria": "Adicionar função {role} com escopo de departamento",
       "departmentResultsLabel": "Resultados da busca por departamentos",
-      "roleOptionsLabel": "Funções para adicionar"
+      "roleOptionsLabel": "Funções para adicionar",
+      "pendingAddTag": "Será adicionado",
+      "pendingRemoveTag": "Será removido",
+      "tooManyRoleChanges": "Você pode alterar no máximo 100 perfis por vez. Salve em lotes menores.",
+      "undoRemoveRoleAria": "Desfazer a remoção de {role}",
+      "undoAddRoleAria": "Desfazer a adição de {role}"
     },
     "departments": {
       "title": "Departamentos",
@@ -304,7 +309,10 @@
       "removeAdminConfirmTitle": "Remover Acesso de Admin",
       "removeAdminConfirmMessage": "Tem a certeza que deseja remover o acesso de admin de {name}?",
       "removeAdminConfirmWarning": "Esta pessoa deixará de poder gerir este departamento.",
-      "prompts": "Instruções"
+      "prompts": "Instruções",
+      "membersMoveToParent": "Eles serão movidos para a equipe superior.",
+      "membersMoveToParentNamed": "Eles serão movidos para {parent}.",
+      "budgetAvailableTooltip": "Inclui os gastos das subequipes."
     },
     "settings": {
       "title": "Autenticação",
@@ -332,7 +340,12 @@
           "validating": "A validar…",
           "configure": "Configurar",
           "saveEnable": "Guardar e ativar",
-          "close": "Fechar"
+          "close": "Fechar",
+          "browseProviders": "Explorar provedores",
+          "finishSetup": "Concluir configuração",
+          "saveDraft": "Salvar como rascunho",
+          "testConnection": "Testar conexão",
+          "testing": "Testando…"
         },
         "messages": {
           "loading": "A carregar fornecedores OAuth...",
@@ -375,8 +388,14 @@
             "clientId": "O ID de aplicação (cliente) emitido pelo seu fornecedor de identidade.",
             "clientSecretAzure": "Encontra-se no Azure Portal → Registos de aplicações → a sua aplicação → Certificados e segredos → gere um novo segredo de cliente.",
             "clientSecret": "O segredo de cliente gerado para esta aplicação pelo seu fornecedor de identidade.",
-            "tenantId": "O ID de diretório (inquilino) do seu inquilino do Microsoft Entra ID."
-          }
+            "tenantId": "O ID de diretório (inquilino) do seu inquilino do Microsoft Entra ID.",
+            "name": "Exibido para as pessoas na tela de login.",
+            "issuerUrl": "Uma URL de realm (https://id.example.com/realms/acme) ou a URL de descoberta."
+          },
+          "name": "Nome de exibição",
+          "namePlaceholder": "ex.: SSO da empresa",
+          "issuerUrl": "URL do emissor",
+          "issuerUrlPlaceholder": "Insira a URL do emissor ou de descoberta"
         },
         "validation": {
           "clientIdRequired": "O ID do cliente é obrigatório",
@@ -384,7 +403,8 @@
           "clientSecretRequired": "O segredo do cliente é obrigatório",
           "clientSecretInvalid": "O segredo do cliente contém caracteres inválidos",
           "tenantIdRequired": "O ID do tenant é obrigatório",
-          "tenantIdInvalid": "O ID do tenant contém caracteres inválidos"
+          "tenantIdInvalid": "O ID do tenant contém caracteres inválidos",
+          "issuerUrlRequired": "A URL do emissor é obrigatória"
         },
         "aria": {
           "toggleProviderStatus": "Alternar estado do fornecedor {name}",
@@ -405,7 +425,8 @@
         "card": {
           "allowedDomains": "Domínios permitidos",
           "allDomains": "Todos os domínios",
-          "unrestricted": "Sem restrição — qualquer usuário pode entrar"
+          "unrestricted": "Sem restrição — qualquer usuário pode entrar",
+          "yourApp": "Seu aplicativo"
         },
         "descriptions": {
           "azure": "Microsoft Entra ID — entre com contas corporativas ou de estudante",
@@ -451,6 +472,93 @@
             "fieldConflict": "Este campo não pode ser alterado enquanto o fornecedor usa o proxy da Grengin.",
             "generic": "Não foi possível alterar a definição do proxy da Grengin. Tente novamente."
           }
+        },
+        "status": {
+          "active": "Ativo",
+          "disabled": "Desativado",
+          "notset": "Não configurado",
+          "draft": "Rascunho",
+          "ready": "Pronto para ativar",
+          "missingFields": "Faltando: {fields}"
+        },
+        "sections": {
+          "viaGrengin": "Via Grengin",
+          "viaGrenginMeta": "Disponível em workspaces do grengin.com",
+          "viaGrenginDesc": "O Grengin executa o aplicativo de login para você. Nada a configurar, sem ID de cliente nem segredo.",
+          "direct": "Direto",
+          "directDesc": "Faça login com o próprio aplicativo da sua organização. Você o cria no provedor e cola as credenciais aqui."
+        },
+        "health": {
+          "setup_incomplete": "Conclua a configuração para ativar este provedor.",
+          "provider_unavailable": "Não é possível iniciar o login para este provedor. Verifique a URL do emissor e teste a conexão.",
+          "client_secret_expired": "O segredo do cliente expirou. Crie um novo segredo e cole-o aqui.",
+          "client_secret_expiring": "O segredo do cliente expira em {date}.",
+          "client_credentials_rejected": "O provedor rejeitou o ID de cliente ou o segredo.",
+          "client_not_authorized": "O aplicativo do provedor não tem permissão para fazer login de usuários. Verifique os tipos de concessão.",
+          "redirect_uri_mismatch": "Adicione esta URL de redirecionamento ao aplicativo do provedor: {redirect_url}.",
+          "provider_unreachable": "O Grengin não conseguiu alcançar o provedor no último login.",
+          "provider_error": "O provedor retornou um erro no último login.",
+          "token_verification_failed": "Os tokens de login do provedor não foram verificados. Verifique o emissor."
+        },
+        "browse": {
+          "title": "Explorar provedores",
+          "subtitle": "Escolha como as pessoas vão fazer login. Você pode adicionar mais de um.",
+          "searchPlaceholder": "Buscar provedores",
+          "filterLabel": "Filtrar provedores",
+          "filterAll": "Todos",
+          "viaReady": "Pronto com um clique. O Grengin executa o aplicativo.",
+          "directSetup": "Use o próprio aplicativo da sua organização. Cerca de 10 minutos para configurar.",
+          "add": "Adicionar",
+          "added": "Adicionado",
+          "addProvider": "Adicionar {name}",
+          "comingSoon": "Em breve",
+          "resultCount": "{count} resultados",
+          "noResults": "Nenhum provedor corresponde à sua busca.",
+          "cantFind": "Não encontra seu provedor? Use OpenID Connect — a maioria é compatível.",
+          "addedToast": "{name} adicionado. Conclua a configuração para ativá-lo.",
+          "addError": "Não foi possível adicionar {name}."
+        },
+        "setup": {
+          "redirectUrl": "URL de redirecionamento",
+          "redirectUrlHint": "Adicione-a como URI de redirecionamento autorizada no app OAuth do seu provedor.",
+          "copy": "Copiar",
+          "copied": "Copiado",
+          "copyRedirectUrl": "Copiar URL de redirecionamento",
+          "copyError": "Não foi possível copiar para a área de transferência.",
+          "advanced": "Opções avançadas",
+          "pkce": "Usar PKCE",
+          "pkceHint": "Adiciona uma chave de prova à troca do código de autorização. Recomendado.",
+          "linkEmail": "Vincular por e-mail verificado",
+          "linkEmailHint": "Associa quem retorna a uma conta existente pelo e-mail verificado.",
+          "secretExpiry": "Expiração do segredo",
+          "secretExpiryHint": "Avisaremos os administradores antes desta data. Deixe vazio se não expirar.",
+          "errors": {
+            "fieldRequired": "Necessário para ativar.",
+            "setupIncomplete": "Preencha os campos obrigatórios antes de ativar este provedor."
+          },
+          "testConnectionHint": "Verifique a configuração com seu provedor antes de ativar.",
+          "testPassed": "Conexão verificada.",
+          "pkceLocked": "Ativado (obrigatório)"
+        },
+        "dialogs": {
+          "lockout": {
+            "title": "Ainda não é possível desativar",
+            "body": "{name} é o único método que seus administradores usam para entrar. Desativá-lo deixaria todos de fora.",
+            "hint": "Adicione ou ative outro método que pelo menos um administrador possa usar e tente novamente."
+          },
+          "switch": {
+            "title": "Trocar {name} para o seu próprio app?",
+            "body": "Ativar o seu próprio app {name} desativa o {name} via Grengin. Só um pode ficar ativo por vez.",
+            "hint": "Ninguém perde a conta. As pessoas continuam entrando com o mesmo botão.",
+            "confirm": "Trocar para Direto"
+          }
+        },
+        "fields": {
+          "name": "nome",
+          "client_id": "ID do cliente",
+          "client_secret": "Segredo do cliente",
+          "issuer_url": "URL do emissor",
+          "redirect_url": "URL de redirecionamento"
         }
       }
     },
@@ -528,6 +636,24 @@
       "deleting": "Excluindo…",
       "manageScoping": "Editar departamentos",
       "manageDepartmentsTitle": "Gerenciar o escopo de departamentos para {user} no papel {role}",
+      "manageScopeTitle": "Gerenciar escopo de departamentos",
+      "userLabel": "Usuário",
+      "roleLabel": "Função",
+      "scopeAppliesAll": "Atualmente esta função se aplica a todos os departamentos.",
+      "scopeAppliesCount": "Esta função se aplica a {count} departamentos.",
+      "addDepartmentsButton": "Adicionar departamentos",
+      "searchStartTyping": "Comece a digitar para ver os departamentos correspondentes.",
+      "searchResultCount": "{count} resultados",
+      "departmentAddedLabel": "Adicionado",
+      "addPanelClose": "Fechar",
+      "pendingAddLabel": "Adicionado",
+      "pendingRemoveLabel": "Será removido",
+      "undoRemove": "Desfazer",
+      "discardTitle": "Descartar alterações?",
+      "discardConfirm": "Descartar",
+      "keepEditing": "Continuar editando",
+      "scopeSaved": "Escopo de departamentos salvo",
+      "scopeSaveFailed": "Não foi possível salvar o escopo de departamentos",
       "assignedDepartments": "Departamentos atribuídos",
       "assignedDepartmentsHint": "Cada entrada representa um escopo de departamento vinculado a esta função.",
       "loadingAssignedDepartments": "Carregando departamentos atribuídos...",
@@ -586,7 +712,19 @@
       "usersStatLabel": "Usuários",
       "showLess": "Mostrar menos",
       "footerSummary": "{count} permissões selecionadas em {categories} categorias",
-      "viewMatrix": "Matriz"
+      "viewMatrix": "Matriz",
+      "userRoleMemberNote": "No perfil Usuário integrado, apenas os recursos de membro (como compartilhar conversas) podem ser ativados ou desativados.",
+      "batchReasons": {
+        "not_allowed": "Você não pode alterar este perfil para esta pessoa.",
+        "role_not_found": "Esse perfil não existe mais. Atualize e tente novamente.",
+        "department_not_found": "Esse departamento não existe mais. Atualize e tente novamente.",
+        "assignment_not_found": "Essa atribuição já foi removida. Atualize e tente novamente.",
+        "department_required": "Este perfil precisa de um departamento. Escolha um e tente novamente.",
+        "scope_conflict": "Escolha Todos os departamentos ou departamentos específicos.",
+        "added_and_removed": "A mesma alteração foi adicionada e removida. Revise suas alterações e tente novamente.",
+        "last_super_admin": "Você não pode remover o último Superadministrador.",
+        "changed_meanwhile": "Esses perfis mudaram desde que você abriu isto. Atualize e tente novamente."
+      }
     },
     "mcpServers": {
       "title": "Servidores MCP",
@@ -1212,6 +1350,17 @@
         "chat_share_updated": "Compartilhamento de chat atualizado",
         "chat_share_revoked": "Compartilhamento de chat revogado",
         "chat_share_forked": "Compartilhamento de chat bifurcado"
+      },
+      "reasons": {
+        "own_roles": "Não pode alterar os próprios perfis",
+        "role_not_assignable": "Sem permissão para atribuir este perfil",
+        "connector_admin_only": "Apenas administradores de conectores",
+        "system_role_fixed": "O perfil integrado não pode ser alterado",
+        "system_role_name_fixed": "O nome do perfil integrado não pode ser alterado",
+        "member_features_only": "Apenas os recursos de membro podem ser alterados",
+        "missing_role_permissions": "Permissões ausentes para este perfil",
+        "own_membership": "Não pode alterar a própria associação",
+        "leaves_top_level_team": "Deixaria a equipe de nível superior sem administrador"
       }
     },
     "promptEffectiveness": {
