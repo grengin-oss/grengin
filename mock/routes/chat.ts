@@ -485,6 +485,34 @@ router.post(['/chat/stream', '/chat/stream/:conversationId'], requireAuth, async
   // edited straight away (ENGG-459).
   res.write(`event: message_start\ndata: ${JSON.stringify({ message_id: assistantMsgId, user_message_id: userMsgId })}\n\n`)
 
+  // ── Provider-error demo ───────────────────────────────────────────────
+  // Type a keyword to reproduce an upstream model-provider failure exactly as
+  // the real backend emits it. Lets the FE's generic provider-error messaging
+  // be tested.
+  {
+    const emitProviderError = (provider: string, code: string) => {
+      const message = `provider plugin request failed (${code})`
+      // Mirror the real backend: stable description_key, the failure code inside
+      // params.message, provider in params, and external_code null.
+      res.write(`event: ai_error\ndata: ${JSON.stringify({
+        detail: {
+          type: 'rich', code: 4006,
+          description: `Error from ${provider}: ${message}`,
+          solution: 'Verify the selected model is available and your API key is valid.',
+          description_key: 'error.llm.stream_provider_error.description',
+          solution_key: 'error.llm.stream_provider_error.solution',
+          params: { app: 'grengin', message, provider },
+          external_code: null,
+        },
+      })}\n\n`)
+      res.end()
+    }
+    const lower = userMessageContent.toLowerCase()
+    if (lower.includes('providerpayment')) return emitProviderError('openrouter', 'payment_required')
+    if (lower.includes('providerhttp')) return emitProviderError('openai', 'http_status')
+    if (lower.includes('providerratelimit')) return emitProviderError('openai', 'rate_limit')
+  }
+
   // ── Tool-calling demo (ENGG-531) ──────────────────────────────────────
   // Type "tools demo" to stream a realistic many-tools turn so the tool
   // timeline UI can be exercised without a real MCP backend. Each tool goes

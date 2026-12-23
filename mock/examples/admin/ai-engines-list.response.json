@@ -1,1 +1,147 @@
-[]
+[
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "openai",
+    "display_name": "OpenAI",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "sk-…A1b2",
+    "api_key_last_validated_at": "2026-12-20T10:00:00Z",
+    "whitelisted_models": ["gpt-5", "gpt-5-mini", "gpt-4.1"],
+    "default_model": "gpt-5",
+    "is_default": true,
+    "updated_at": "2026-12-20T10:00:00Z",
+    "balance": {
+      "engine_key": "openai",
+      "status": "available",
+      "balances": [
+        { "currency": "USD", "available_micros": 412570000, "granted_micros": 1000000000 }
+      ],
+      "can_use": true,
+      "top_up_url": "https://platform.openai.com/settings/organization/billing",
+      "checked_at": "2026-12-22T13:10:27.665889493Z"
+    }
+  },
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "anthropic",
+    "display_name": "Anthropic",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "sk-…Zx9y",
+    "api_key_last_validated_at": "2026-12-19T08:30:00Z",
+    "whitelisted_models": ["claude-opus-4-8", "claude-sonnet-4-5"],
+    "default_model": "claude-sonnet-4-5",
+    "is_default": false,
+    "updated_at": "2026-12-19T08:30:00Z",
+    "balance": {
+      "engine_key": "anthropic",
+      "status": "low",
+      "balances": [
+        { "currency": "USD", "available_micros": 18200000, "granted_micros": 500000000 }
+      ],
+      "can_use": true,
+      "top_up_url": "https://console.anthropic.com/settings/billing",
+      "checked_at": "2026-12-22T13:10:27.665889493Z"
+    }
+  },
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "openrouter",
+    "display_name": "OpenRouter",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "sk-o…36f6",
+    "api_key_last_validated_at": "2026-12-18T14:10:00Z",
+    "whitelisted_models": ["google/gemini-4-carbon"],
+    "default_model": "google/gemini-4-carbon",
+    "is_default": false,
+    "updated_at": "2026-12-18T14:10:00Z",
+    "balance": {
+      "engine_key": "openrouter",
+      "status": "available",
+      "balances": [
+        { "currency": "USD", "available_micros": -204164 }
+      ],
+      "can_use": false,
+      "top_up_url": "https://openrouter.ai/settings/credits",
+      "checked_at": "2026-12-22T13:10:27.665889493Z"
+    }
+  },
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "deepseek",
+    "display_name": "DeepSeek",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "sk-a…488e",
+    "api_key_last_validated_at": "2026-12-18T14:10:00Z",
+    "whitelisted_models": ["deepseek-chat"],
+    "default_model": "deepseek-chat",
+    "is_default": false,
+    "updated_at": "2026-12-18T14:10:00Z",
+    "balance": {
+      "engine_key": "deepseek",
+      "status": "available",
+      "balances": [
+        { "currency": "USD", "available_micros": 7670000, "granted_micros": 0 }
+      ],
+      "can_use": true,
+      "top_up_url": "https://platform.deepseek.com/top_up",
+      "checked_at": "2026-12-22T13:10:27.665889493Z"
+    }
+  },
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "nvidia",
+    "display_name": "NVIDIA",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "nvap…BtwC",
+    "api_key_last_validated_at": "2026-12-17T16:20:00Z",
+    "whitelisted_models": ["nvidia/nemotron-3-ultra-550b-a55b"],
+    "default_model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "is_default": false,
+    "updated_at": "2026-12-17T16:20:00Z",
+    "balance": {
+      "engine_key": "nvidia",
+      "status": "unsupported",
+      "balances": [],
+      "checked_at": "2026-12-22T13:10:27.339536088Z"
+    }
+  },
+  {
+    "icon": null,
+    "icon_dark": null,
+    "engine_key": "kimi",
+    "display_name": "Kimi",
+    "is_enabled": true,
+    "api_key_configured": true,
+    "api_key_status": "valid",
+    "api_key_preview": "sk-k…ilyy",
+    "api_key_last_validated_at": "2026-12-17T16:20:00Z",
+    "whitelisted_models": ["kimi-k3"],
+    "default_model": "kimi-k3",
+    "is_default": false,
+    "updated_at": "2026-12-17T16:20:00Z",
+    "balance": {
+      "engine_key": "kimi",
+      "status": "available",
+      "balances": [
+        { "currency": "USD", "available_micros": 21478380, "granted_micros": 3236000 }
+      ],
+      "can_use": true,
+      "checked_at": "2026-12-22T13:10:27.670452144Z"
+    }
+  }
+]

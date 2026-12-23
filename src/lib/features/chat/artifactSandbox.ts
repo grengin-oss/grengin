@@ -108,3 +108,47 @@ export function buildArtifactDocument(html: string): string {
   const doctype = html.match(LEADING_DOCTYPE)?.[0] ?? '';
   return doctype + PREAMBLE + html.slice(doctype.length);
 }
+
+/** jsDelivr `/npm/` base — already an allowed CDN host, so drawing a chart adds
+ *  no new dependency and needs no CSP change. */
+const CDN = 'https://cdn.jsdelivr.net/npm';
+
+/**
+ * Build the HTML page that draws a Flint chart (ENGG-569 §9) from its JSON chart
+ * description. The page compiles the JSON into a Vega-Lite spec with
+ * `flint-chart` (pinned to 1.2.1 — the version the server validates against) and
+ * renders it with `vega-embed`. It reports its own height to the parent via
+ * `postMessage` so the embedding iframe can size to the drawing.
+ *
+ * Wrap the result with {@link buildArtifactDocument} before putting it in the
+ * sandboxed iframe, so the chart runs behind the artifact CSP and storage shim.
+ */
+export function flintChartDocument(chartJson: string): string {
+  // Escape "<" so a "</script>" inside the data can't close the data tag early.
+  const safe = chartJson.replace(/</g, '\\u003c');
+  return `<!doctype html>
+<html><body>
+<div id="chart">Drawing chart…</div>
+<script type="application/json" id="input">${safe}</script>
+<script type="module">
+  const root = document.getElementById('chart');
+  const reportSize = () => parent.postMessage(
+    { type: 'grengin-flint-chart-size', height: document.documentElement.scrollHeight }, '*');
+  new ResizeObserver(reportSize).observe(document.body);
+  try {
+    const input = JSON.parse(document.getElementById('input').textContent);
+    const width = Math.max(320, Math.min(960, root.clientWidth - 32));
+    input.chart_spec.baseSize ??= { width, height: Math.round(width * 0.55) };
+    input.chart_spec.canvasSize ??= input.chart_spec.baseSize;
+    const [{ assembleVegaLite }, { default: embed }] = await Promise.all([
+      import('${CDN}/flint-chart@1.2.1/+esm'),
+      import('${CDN}/vega-embed@7.4.0/+esm'),
+    ]);
+    root.textContent = '';
+    await embed(root, assembleVegaLite(input), { actions: false, renderer: 'svg' });
+  } catch (error) {
+    root.textContent = 'This chart could not be drawn: ' + (error?.message ?? error);
+  }
+</script>
+</body></html>`;
+}

@@ -32,6 +32,10 @@
       "not_configured": {
         "description": "LLM 프로바이더 `{provider}` 가 제대로 구성되지 않았습니다",
         "solution": "프로바이더 설정을 구성하거나 관리자에게 문의하세요"
+      },
+      "stream_provider_error": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}에 문제가 발생하여 요청을 완료할 수 없습니다.",
+        "solution": "일반적으로 일시적인 문제입니다. 다시 시도하거나 다른 모델로 전환하세요."
       }
     },
     "db": {
@@ -171,6 +175,48 @@
     "department_model_not_allowed": {
       "description": "소속 팀은 {provider}의 {model}을(를) 사용할 수 없습니다.",
       "solution": "다른 모델을 선택하거나 관리자에게 이 모델을 팀에서 사용할 수 있도록 요청하세요."
+    },
+    "provider": {
+      "payment_required": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}의 결제가 설정되지 않았거나 크레딧이 모두 소진되어 요청을 완료할 수 없습니다.",
+        "solution": "이는 제공업체 측 문제입니다. 다른 모델을 사용하거나 관리자에게 제공업체의 결제 및 크레딧 확인을 요청하세요."
+      },
+      "rate_limited": {
+        "description": "현재 {named, select, yes {{provider}} other {AI 제공업체}}에 요청이 너무 많이 몰려 요청을 완료할 수 없습니다.",
+        "solution": "잠시 후 다시 시도하거나 다른 모델로 전환하세요."
+      },
+      "timeout": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}의 응답이 너무 오래 걸려 요청을 완료할 수 없습니다.",
+        "solution": "다시 시도하세요. 계속 발생하면 다른 모델로 전환하세요."
+      },
+      "unavailable": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}을(를) 일시적으로 사용할 수 없어 요청을 완료할 수 없습니다.",
+        "solution": "잠시 후 다시 시도하거나 다른 모델로 전환하세요."
+      },
+      "unauthorized": {
+        "description": "인증 문제로 {named, select, yes {{provider}} other {AI 제공업체}}이(가) 요청을 거부하여 요청을 완료할 수 없습니다.",
+        "solution": "관리자에게 제공업체의 API 키 확인을 요청하거나 다른 모델을 사용해 보세요."
+      },
+      "model_unavailable": {
+        "description": "선택한 모델을 현재 {named, select, yes {{provider}} other {AI 제공업체}}에서 사용할 수 없어 요청을 완료할 수 없습니다.",
+        "solution": "다른 모델을 선택한 후 다시 시도하세요."
+      },
+      "content_filter": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}이(가) 콘텐츠 정책에 따라 차단하여 요청을 완료할 수 없습니다.",
+        "solution": "콘텐츠 정책에 맞게 요청을 다시 표현해 보세요."
+      },
+      "context_length": {
+        "description": "내용이 너무 길어 {named, select, yes {{provider}} other {AI 제공업체}}이(가) 처리할 수 없어 요청을 완료할 수 없습니다.",
+        "solution": "새 채팅을 시작하거나 메시지를 줄인 후 다시 시도하세요."
+      },
+      "bad_request": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}이(가) 처리하지 못해 요청을 완료할 수 없습니다.",
+        "solution": "다시 시도하거나 다른 모델로 전환하세요."
+      },
+      "provider_error": {
+        "description": "{named, select, yes {{provider}} other {AI 제공업체}}에 문제가 발생하여 요청을 완료할 수 없습니다.",
+        "solution": "일반적으로 일시적인 문제입니다. 다시 시도하거나 다른 모델로 전환하세요."
+      }
     }
   }
 }

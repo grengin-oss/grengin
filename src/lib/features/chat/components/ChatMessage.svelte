@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
   import {
     findModel,
     isImageModel,
+    isGrenginEngineModel,
     type ProviderInfo,
   } from "../../../api/models";
 
@@ -55,6 +56,8 @@ SPDX-License-Identifier: Apache-2.0
   import { get } from "svelte/store";
   import WebSearch from "./WebSearch.svelte";
   import ToolCallTimeline from "./ToolCallTimeline.svelte";
+  import RunJsStep from "./RunJsStep.svelte";
+  import FlintChart from "./FlintChart.svelte";
   import McpOAuthPrompt from "./McpOAuthPrompt.svelte";
   import MessageVersions from "./MessageVersions.svelte";
   import {
@@ -167,6 +170,16 @@ SPDX-License-Identifier: Apache-2.0
     isImageModel(findModel(providers ?? [], message.model)?.model),
   );
 
+  /**
+   * This turn ran on a model served *through Grengin* (the built-in AI-Credits
+   * engine), as opposed to a direct provider connection. The avatar keeps the
+   * model/vendor mark as its main icon and adds a small Grengin badge in the
+   * corner, so a reader can tell at a glance that Grengin brokered the call.
+   */
+  const isThroughGrengin = $derived(
+    isGrenginEngineModel(findModel(providers ?? [], message.model)?.model),
+  );
+
   // Find the provider that matches the message's model
   const messageProvider = $derived(
     providers?.find((provider) =>
@@ -253,6 +266,46 @@ SPDX-License-Identifier: Apache-2.0
   );
 
   let hasPreviewableContent = $derived(artifactContents.length > 0);
+
+  // Flint charts (ENGG-569 §9) are drawn inline in the message; every other
+  // artifact keeps its card that opens the side-panel preview.
+  const chartArtifacts = $derived(
+    artifactContents.filter((a) => a.type === "flint-chart"),
+  );
+  const cardArtifacts = $derived(
+    artifactContents.filter((a) => a.type !== "flint-chart"),
+  );
+
+  // ── Code-interpreter runs (ENGG-569) ──
+  // Code runs (`kind: "code"`) are lifted out of the generic MCP timeline and
+  // rendered with their own step component. A run may be a `run_js` execution
+  // (which can produce downloadable files) or a `validate_flint_chart` check.
+  const codeCalls = $derived(
+    (message.toolCalls ?? []).filter((tc) => tc.kind === "code"),
+  );
+  const codeResults = $derived(
+    ((message.toolsResults as ToolResult[]) ?? []).filter(
+      (tr) => tr.kind === "code",
+    ),
+  );
+  const codeResultById = $derived(
+    new Map(codeResults.map((tr) => [tr.tool_id, tr])),
+  );
+
+  // A file rewritten by a later run in the same reply keeps its file_id; only
+  // the LAST step that wrote it should offer the download (ENGG-569 §6). Map
+  // each file_id to the tool_id of the last code step (in order) that produced
+  // it, so each step can tell whether it is that last writer.
+  const latestFileWriter = $derived.by<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const call of codeCalls) {
+      const run = codeResultById.get(call.tool_id)?.code_run;
+      for (const file of run?.files ?? []) {
+        map[file.file_id] = call.tool_id;
+      }
+    }
+    return map;
+  });
 
   // Connect card in chat (ENGG-511). The backend marks a reply that should offer
   // connectors with `[[connect-card:<kind>]]`; the sentinel is stripped from the
@@ -860,6 +913,19 @@ SPDX-License-Identifier: Apache-2.0
       {providerLetter}
     {/if}
 
+    <!--
+      "Through Grengin" badge — a model served by the built-in Grengin engine
+      keeps its vendor mark as the big icon and gets the small Grengin logo in
+      the corner. Rendered as an <img> (not inline SVG) so the tile's
+      `brightness(0) invert(1)` glyph-whitening rule leaves the brand green mark
+      untouched. Decorative: the turn's model is already the tile's label.
+    -->
+    {#if isThroughGrengin}
+      <span class="conv-ai-badge" aria-hidden="true">
+        <img src="/grengin-icon.svg" alt="" class="conv-ai-badge__img" />
+      </span>
+    {/if}
+
     {#if modelDisplayName}
       <span class="model-tip" role="tooltip">
         <span class="model-tip__name">{modelDisplayName}</span>
@@ -1453,11 +1519,17 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     {/if}
 
-    {#if hasPreviewableContent}
-      {#each artifactContents as artifact, i}
+    {#if chartArtifacts.length > 0}
+      {#each chartArtifacts as chart (chart.id ?? chart.title)}
+        <FlintChart artifact={chart} />
+      {/each}
+    {/if}
+
+    {#if cardArtifacts.length > 0}
+      {#each cardArtifacts as artifact, i}
         <button
           class="artifact-card"
-          onclick={() => onShowArtifact?.(artifactContents, i)}
+          onclick={() => onShowArtifact?.(cardArtifacts, i)}
         >
           <div class="artifact-card-icon">
             {#if artifact.type === "markdown"}
@@ -1567,15 +1639,29 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     {/if}
 
-    <!-- MCP tool call timeline (non-web-search, non-artifact tools) -->
-    {#if message.toolCalls && message.toolCalls.some((tc) => tc.kind !== "web_search" && tc.tool_name !== "create_artifact")}
+    <!-- Code-interpreter run steps (ENGG-569) — own component, not the timeline -->
+    {#if codeCalls.length > 0}
+      <div class="tool-calls-container run-steps">
+        {#each codeCalls as call (call.tool_id)}
+          <RunJsStep
+            {call}
+            result={codeResultById.get(call.tool_id)}
+            latestWriter={latestFileWriter}
+            isGenerating={!!message.isStreaming}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    <!-- MCP tool call timeline (non-web-search, non-artifact, non-code tools) -->
+    {#if message.toolCalls && message.toolCalls.some((tc) => tc.kind !== "web_search" && tc.kind !== "code" && tc.tool_name !== "create_artifact")}
       <div class="tool-calls-container">
         <ToolCallTimeline
           toolCalls={message.toolCalls.filter(
-            (tc) => tc.tool_name !== "create_artifact",
+            (tc) => tc.kind !== "code" && tc.tool_name !== "create_artifact",
           )}
           toolResults={((message.toolsResults as ToolResult[]) || []).filter(
-            (tr) => tr.tool_name !== "create_artifact",
+            (tr) => tr.kind !== "code" && tr.tool_name !== "create_artifact",
           )}
         />
       </div>
@@ -1947,6 +2033,7 @@ SPDX-License-Identifier: Apache-2.0
      tile stays dark in both themes, so one white glyph colour works for both and
      no theme-conditional filter is needed. */
   .conv-ai-logo {
+    position: relative;
     width: 36px;
     height: 36px;
     border-radius: 8px;
@@ -1984,6 +2071,35 @@ SPDX-License-Identifier: Apache-2.0
   .conv-ai-logo .provider-icon-img {
     width: 36px;
     height: 36px;
+    display: block;
+    object-fit: contain;
+  }
+
+  /* "Through Grengin" corner badge — a small brand chip overhanging the
+     bottom-inline-end corner of the vendor tile. A white rounded-square chip
+     (matching the Grengin mark's own geometry, so its corner detail isn't
+     clipped) with a page-coloured ring lifts the green mark clear of the dark
+     tile and reads the same in both themes. It is scoped away from
+     `.conv-ai-logo :global(svg)` (that rule whitens the vendor glyph) by being
+     an <img>. */
+  .conv-ai-badge {
+    position: absolute;
+    bottom: -3px;
+    inset-inline-end: -3px;
+    width: 17px;
+    height: 17px;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: 0 0 0 1.5px var(--gx-page, var(--bg-primary, #fff));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .conv-ai-badge__img {
+    width: 13px;
+    height: 13px;
     display: block;
     object-fit: contain;
   }
@@ -2246,6 +2362,8 @@ SPDX-License-Identifier: Apache-2.0
     gap: var(--space-xs);
     flex: 1;
     min-width: 0;
+    /* Anchor for the absolutely-positioned action row (see below). */
+    position: relative;
   }
 
   /* User bubble — chat-empty-state.html ".bubble--user": 12px radius,
@@ -2962,32 +3080,44 @@ SPDX-License-Identifier: Apache-2.0
   /* ==========================================================================
      ENGG-510 — action row below the bubble
      A left-aligned (AI) / right-aligned (user) row of ghost icon buttons plus a
-     relative timestamp, sitting directly under the message bubble. It always
-     reserves its height and only fades its opacity, so revealing it on hover
-     never shifts the surrounding layout.
-     ========================================================================== */
+     relative timestamp, sitting directly under the message bubble.
+
+     It is taken OUT of layout flow (absolutely positioned just below the
+     bubble) so a hidden row reserves no height — otherwise every message, user
+     and assistant, padded the transcript with ~32px of empty space and the gap
+     between turns looked doubled. The row floats into the 32px inter-message
+     gap that already exists, so revealing it on hover adds no space and shifts
+     nothing. It stays a DOM descendant of `.message`, so `.message:hover` still
+     reveals it and the pointer can travel from bubble to buttons without the
+     hover dropping. `--always` rows (last AI answer, read-aloud) float into the
+     transcript's bottom padding. */
   .msg-action-row {
+    position: absolute;
+    top: 100%;
     display: flex;
     flex-direction: row;
     align-items: center;
     gap: 2px;
-    /* Reserve the row height up front so hover reveal is pure opacity. */
     min-height: 30px;
-    margin-top: 2px;
+    width: max-content;
+    max-width: 100%;
+    /* Contiguous with the bubble so travelling to the buttons keeps :hover. */
+    padding-top: 2px;
     opacity: 0;
     transition: opacity 0.16s ease;
     pointer-events: none;
+    z-index: 1;
   }
 
   .msg-action-row--assistant {
-    align-self: flex-start;
+    inset-inline-start: 0;
     justify-content: flex-start;
     /* Line the copy icon up with the bubble's text, past its 12px inset. */
     padding-inline-start: 4px;
   }
 
   .msg-action-row--user {
-    align-self: flex-end;
+    inset-inline-end: 0;
     justify-content: flex-end;
     padding-inline-end: 2px;
   }

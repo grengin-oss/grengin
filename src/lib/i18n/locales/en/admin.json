@@ -2041,6 +2041,22 @@
       "connectFirst": "Add an API key before enabling this engine.",
       "noKeyDescription": "Add an API key to enable {name} models for your workspace."
     },
+    "balance": {
+      "title": "Balance",
+      "unlimited": "Unlimited",
+      "unavailable": "Unavailable",
+      "topUp": "Top up",
+      "checkedAt": "Checked {time}",
+      "more": "+{count} more",
+      "status": {
+        "available": "Available",
+        "low": "Low",
+        "exhausted": "Depleted",
+        "unavailable": "Unavailable",
+        "error": "Check failed",
+        "insufficient": "Insufficient"
+      }
+    },
     "configure": {
       "title": "Configure {name}",
       "subtitle": "API key, model whitelist & defaults"

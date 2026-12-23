@@ -1949,6 +1949,22 @@
       "connectFirst": "أضف مفتاح API قبل تفعيل هذا المحرك.",
       "noKeyDescription": "أضف مفتاح API لتفعيل نماذج {name} في مساحة عملك."
     },
+    "balance": {
+      "title": "الرصيد",
+      "unlimited": "غير محدود",
+      "unavailable": "غير متاح",
+      "topUp": "شحن الرصيد",
+      "checkedAt": "تم الفحص {time}",
+      "more": "+{count} أخرى",
+      "status": {
+        "available": "متاح",
+        "low": "منخفض",
+        "exhausted": "نفد",
+        "unavailable": "غير متاح",
+        "error": "فشل الفحص",
+        "insufficient": "غير كافٍ"
+      }
+    },
     "configure": {
       "title": "تهيئة {name}",
       "subtitle": "مفتاح API وقائمة النماذج المسموح بها والإعدادات الافتراضية"

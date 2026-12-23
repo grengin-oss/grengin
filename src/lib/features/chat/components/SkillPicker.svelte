@@ -86,18 +86,23 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   /*
-   * The built-in "artifacts" skill is deliberately absent from this menu: it
-   * gates platform behaviour rather than being a per-conversation choice, and
-   * offering it beside ordinary skills confused users. It is filtered out of
-   * BOTH lists below — the catalog (so no row renders) and the conversation's
-   * linked set (so the Tools chip does not badge a skill with no visible row
-   * on a conversation that already has it linked server-side).
+   * Built-in skills are deliberately absent from this menu: they are always
+   * active and gate platform behaviour (artifacts, and now the code-interpreter
+   * and chart skills — ENGG-569) rather than being a per-conversation choice.
+   * There is nothing to pick, and attaching one returns 404. Every skill with
+   * `is_builtin: true` is filtered out of BOTH lists below — the catalog (so no
+   * row renders) and the conversation's linked set (so the Tools chip does not
+   * badge a skill with no visible row on a conversation that already has it
+   * linked server-side). `isArtifactsSkill` is kept as a belt-and-braces guard
+   * for the local mock, which seeds the artifacts skill without the flag.
    */
   async function loadAvailable() {
     loading = true;
     try {
       const res = await listSkills({ is_active: true });
-      available = (res.skills ?? []).filter((skill) => !isArtifactsSkill(skill));
+      available = (res.skills ?? []).filter(
+        (skill) => !skill.is_builtin && !isArtifactsSkill(skill),
+      );
     } catch {
       available = [];
     } finally {
@@ -113,7 +118,7 @@ SPDX-License-Identifier: Apache-2.0
     try {
       const links = await listConversationSkills(conversationId);
       linkedIds = links
-        .filter((l) => !isArtifactsSkill(l.skill))
+        .filter((l) => !l.skill.is_builtin && !isArtifactsSkill(l.skill))
         .map((l) => l.skill.id);
     } catch {
       linkedIds = [];

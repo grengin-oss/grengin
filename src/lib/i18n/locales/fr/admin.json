@@ -1949,6 +1949,22 @@
       "connectFirst": "Ajoutez une clé API avant d’activer ce moteur.",
       "noKeyDescription": "Ajoutez une clé API pour activer les modèles {name} dans votre espace de travail."
     },
+    "balance": {
+      "title": "Solde",
+      "unlimited": "Illimité",
+      "unavailable": "Indisponible",
+      "topUp": "Recharger",
+      "checkedAt": "Vérifié {time}",
+      "more": "+{count} de plus",
+      "status": {
+        "available": "Disponible",
+        "low": "Faible",
+        "exhausted": "Épuisé",
+        "unavailable": "Indisponible",
+        "error": "Échec de la vérification",
+        "insufficient": "Insuffisant"
+      }
+    },
     "configure": {
       "title": "Configurer {name}",
       "subtitle": "Clé API, liste blanche de modèles et valeurs par défaut"
