@@ -5,26 +5,36 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import { _ } from "svelte-i18n";
+  import type { MyBudgetStatus } from "../../../api/budget";
 
-  // Presentational: tracks this conversation's spend and context window usage.
+  // Presentational: the composer's "Context & Usage" meter. Shows this session's spend, how full the
+  // selected model's context window is right now, and — when the user's department has a budget — how
+  // much of that budget is left for the period. A single trigger pill opens the detailed popover.
   let {
     conversationCost = 0,
     conversationTokens = 0,
     contextWindow = 0,
+    contextTokens = 0,
     modelName = "",
+    budget = null,
+    onNewChat,
   }: {
+    /** Cumulative USD spent this session. */
     conversationCost?: number;
+    /** Cumulative tokens spent this session (input + output across every turn). */
     conversationTokens?: number;
+    /** The selected model's context-window size, 0 when it reports none. */
     contextWindow?: number;
+    /** How full the context window is right now (the latest turn's input + output tokens). */
+    contextTokens?: number;
     modelName?: string;
+    budget?: MyBudgetStatus | null;
+    /** Start a fresh chat — drives the context section's "Start a new chat" action. */
+    onNewChat?: () => void;
   } = $props();
 
   let open = $state(false);
   let wrapperEl: HTMLDivElement | undefined = $state(undefined);
-
-  // Circumference of the trigger's progress ring (r = 8.5)
-  const RING_R = 8.5;
-  const RING_C = 2 * Math.PI * RING_R;
 
   function money(n: number): string {
     if (!n || n <= 0) return "$0.00";
@@ -33,6 +43,7 @@ SPDX-License-Identifier: Apache-2.0
     return `$${n.toFixed(2)}`;
   }
 
+  // Compact token count for the trigger pill (e.g. "10k", "1.2M").
   function formatTokens(n: number): string {
     if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
     if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
@@ -40,26 +51,85 @@ SPDX-License-Identifier: Apache-2.0
     return `${n}`;
   }
 
-  // Context-window usage for this chat: how full the selected model's context
-  // window is getting. Shown when the model reports a window and tokens are spent.
-  const ctxPct = $derived.by(() => {
-    if (!contextWindow || contextWindow <= 0 || conversationTokens <= 0)
-      return null;
-    return Math.min(100, (conversationTokens / contextWindow) * 100);
+  // Full, grouped count for the popover (e.g. "106,000").
+  function formatCount(n: number): string {
+    return Math.max(0, Math.round(n)).toLocaleString();
+  }
+
+  function formatResetDate(iso?: string): string {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  // ── Context window: how full the model's working memory is for this chat ──
+  const hasContext = $derived(contextWindow > 0 && contextTokens > 0);
+
+  const ctxPct = $derived.by<number | null>(() => {
+    if (!hasContext) return null;
+    return Math.min(100, (contextTokens / contextWindow) * 100);
   });
 
   const remainingTokens = $derived(
-    contextWindow > conversationTokens ? contextWindow - conversationTokens : 0,
+    contextWindow > contextTokens ? contextWindow - contextTokens : 0,
   );
 
+  // healthy → neutral "n% used"; warning → "Getting full"; critical → "Full".
   const ctxLevel = $derived.by<"healthy" | "warning" | "critical">(() => {
     if (ctxPct === null) return "healthy";
-    if (ctxPct >= 90) return "critical";
+    if (ctxPct >= 100 || remainingTokens <= 0) return "critical";
     if (ctxPct >= 75) return "warning";
     return "healthy";
   });
 
-  const showConv = $derived(conversationCost > 0 || conversationTokens > 0);
+  // ── Department budget for the period, when one is configured ──
+  const budgetConfigured = $derived(budget?.configured === true);
+  const budgetBlocked = $derived(budget?.blocked === true);
+
+  const budgetPct = $derived.by<number | null>(() => {
+    if (!budgetConfigured) return null;
+    if (typeof budget?.used_ratio === "number") {
+      return Math.min(100, Math.max(0, budget.used_ratio * 100));
+    }
+    const limit = budget?.limit ?? 0;
+    const spent = budget?.spent ?? 0;
+    return limit > 0 ? Math.min(100, (spent / limit) * 100) : null;
+  });
+
+  // Graded the same way the backend grades it (`status`), so the meter, the pill
+  // and the budget banner never disagree.
+  const budgetLevel = $derived.by<"healthy" | "warning" | "critical">(() => {
+    if (!budgetConfigured) return "healthy";
+    if (budgetBlocked || budget?.status === "exhausted") return "critical";
+    if (budget?.status === "low") return "warning";
+    return "healthy";
+  });
+
+  // ── Trigger pill ──
+  // Lead with the budget when it is the salient thing — nearing/at the limit, or before any spend —
+  // otherwise lead with this chat's cost, tokens and context fill.
+  const noSpend = $derived(conversationCost <= 0 && conversationTokens <= 0);
+  const budgetFirst = $derived(
+    budgetConfigured &&
+      budgetPct !== null &&
+      (budgetBlocked || budgetLevel !== "healthy" || noSpend),
+  );
+
+  // The pill reflects whichever is more urgent: context fill or budget use.
+  const triggerLevel = $derived.by<"healthy" | "warning" | "critical">(() => {
+    const rank = { healthy: 0, warning: 1, critical: 2 } as const;
+    return rank[budgetLevel] >= rank[ctxLevel] ? budgetLevel : ctxLevel;
+  });
+
+  const showMeter = $derived(
+    conversationCost > 0 || conversationTokens > 0 || budgetConfigured,
+  );
+
+  function handleNewChat() {
+    open = false;
+    onNewChat?.();
+  }
 
   // Close on outside click / Escape while open.
   $effect(() => {
@@ -79,13 +149,33 @@ SPDX-License-Identifier: Apache-2.0
   });
 </script>
 
-{#if showConv}
+{#snippet warnIcon()}
+  <svg class="badge-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 3.5 22 20H2L12 3.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+    <path d="M12 10v4M12 17.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+{/snippet}
+
+{#snippet fullIcon()}
+  <svg class="badge-icon" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="4" y="4" width="16" height="16" rx="3.5" />
+  </svg>
+{/snippet}
+
+{#snippet checkIcon()}
+  <svg class="badge-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M5 12.5 10 17.5 19.5 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+{/snippet}
+
+{#if showMeter}
   <div class="usage" bind:this={wrapperEl}>
+    <!-- ── Trigger pill ── -->
     <button
       class="usage-trigger"
       class:active={open}
-      class:warning={ctxLevel === "warning"}
-      class:critical={ctxLevel === "critical"}
+      class:warning={triggerLevel === "warning"}
+      class:critical={triggerLevel === "critical"}
       type="button"
       aria-expanded={open}
       aria-label={$_("chat.usage.title")}
@@ -95,60 +185,31 @@ SPDX-License-Identifier: Apache-2.0
         open = !open;
       }}
     >
-      {#if ctxPct !== null}
-        <!-- Radial progress ring -->
-        <svg
-          class="usage-ring"
-          width="18"
-          height="18"
-          viewBox="0 0 22 22"
-          aria-hidden="true"
-        >
-          <circle
-            class="usage-ring-track"
-            cx="11"
-            cy="11"
-            r={RING_R}
-            fill="none"
-            stroke-width="2.6"
-          />
-          <circle
-            class="usage-ring-fill"
-            class:warn={ctxLevel === "warning"}
-            class:over={ctxLevel === "critical"}
-            cx="11"
-            cy="11"
-            r={RING_R}
-            fill="none"
-            stroke-width="2.6"
-            stroke-linecap="round"
-            stroke-dasharray={RING_C}
-            stroke-dashoffset={RING_C * (1 - (ctxPct ?? 0) / 100)}
-            transform="rotate(-90 11 11)"
-          />
+      {#if budgetBlocked}
+        <!-- Department budget reached: new messages are paused -->
+        <svg class="trigger-glyph" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2" />
         </svg>
-        <span class="trigger-label">{$_("chat.usage.contextWindow")}</span>
+        <span class="trigger-val over">{$_("chat.usage.limitReached")}</span>
+      {:else if budgetFirst && budgetPct !== null}
+        <!-- Department budget usage leads the pill -->
+        <svg class="trigger-glyph" width="16" height="10" viewBox="0 0 16 10" fill="none" aria-hidden="true">
+          <rect x="0.5" y="3" width="15" height="4" rx="2" fill="currentColor" opacity="0.18" />
+          <rect x="0.5" y="3" width={Math.max(2, (budgetPct / 100) * 15)} height="4" rx="2" fill="currentColor" />
+        </svg>
+        <span class="trigger-label">{budget?.department_name}</span>
+        <span class="trigger-sep">·</span>
         <span
           class="trigger-val"
-          class:warn={ctxLevel === "warning"}
-          class:over={ctxLevel === "critical"}
+          class:warn={budgetLevel === "warning"}
+          class:over={budgetLevel === "critical"}
         >
-          {Math.round(ctxPct)}%
+          {$_("chat.usage.ofLimit", { values: { percent: Math.round(budgetPct) } })}
         </span>
-        {#if conversationCost > 0}
-          <span class="trigger-sep">·</span>
-          <span class="trigger-cost">{money(conversationCost)}</span>
-        {/if}
       {:else}
-        <!-- No context window reported: show spend and token pill -->
-        <svg
-          class="usage-coin"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
+        <!-- Spend, tokens, and (when known) how full the context window is -->
+        <svg class="trigger-glyph coin" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
           <path
             d="M12 7.5v9M9.7 9.2c0-1 1-1.7 2.3-1.7s2.3.7 2.3 1.6c0 2.3-4.6 1.2-4.6 3.6 0 1 1 1.7 2.3 1.7s2.3-.7 2.3-1.6"
@@ -157,10 +218,26 @@ SPDX-License-Identifier: Apache-2.0
             stroke-linecap="round"
           />
         </svg>
+        {#if triggerLevel !== "healthy"}
+          <svg class="trigger-glyph warn-tri" width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3.5 22 20H2L12 3.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            <path d="M12 10v4M12 17.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        {/if}
         <span class="trigger-cost">{money(conversationCost)}</span>
         {#if conversationTokens > 0}
           <span class="trigger-sep">·</span>
           <span class="trigger-tokens">{formatTokens(conversationTokens)}</span>
+        {/if}
+        {#if ctxPct !== null}
+          <span class="trigger-div" aria-hidden="true"></span>
+          <span
+            class="trigger-val"
+            class:warn={ctxLevel === "warning"}
+            class:over={ctxLevel === "critical"}
+          >
+            {$_("chat.usage.percentContext", { values: { percent: Math.round(ctxPct) } })}
+          </span>
         {/if}
       {/if}
     </button>
@@ -174,149 +251,132 @@ SPDX-License-Identifier: Apache-2.0
       >
         <!-- Header -->
         <div class="pop-header">
-          <div class="pop-header-title-group">
-            <div class="pop-icon-badge" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" />
-              </svg>
-            </div>
-            <div class="pop-title-wrap">
-              <h4 class="pop-title">{$_("chat.usage.title")}</h4>
-            </div>
-          </div>
-          <button
-            class="pop-close-btn"
-            type="button"
-            aria-label="Close"
-            onclick={() => (open = false)}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M18 6L6 18M6 6l12 12"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
+          <span class="pop-icon-badge" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <path d="M4 7h7M15 7h5M4 17h5M13 17h7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <circle cx="13" cy="7" r="2.4" stroke="currentColor" stroke-width="2" />
+              <circle cx="11" cy="17" r="2.4" stroke="currentColor" stroke-width="2" />
             </svg>
-          </button>
+          </span>
+          <h4 class="pop-title">{$_("chat.usage.title")}</h4>
+        </div>
+
+        <!-- Session cost & total tokens -->
+        <div class="metrics-row">
+          <div class="metric-card">
+            <span class="metric-label">{$_("chat.usage.sessionCost")}</span>
+            <span class="metric-val">{money(conversationCost)}</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">{$_("chat.usage.totalTokens")}</span>
+            <span class="metric-val">{formatCount(conversationTokens)}</span>
+          </div>
         </div>
 
         {#if ctxPct !== null}
-          <!-- Context Window (Model Memory) Section -->
-          <div class="pop-section">
+          <div class="divider" role="separator"></div>
+
+          <!-- Context window -->
+          <section class="pop-section">
             <div class="section-header">
-              <span class="section-title">{$_("chat.usage.modelMemory")}</span>
-              <span class="status-badge status-badge--{ctxLevel}">
-                <span class="status-dot"></span>
-                {#if ctxLevel === "critical"}
-                  {$_("chat.usage.nearLimit")} ({Math.round(ctxPct)}%)
-                {:else if ctxLevel === "warning"}
-                  {$_("chat.usage.fillingUp")} ({Math.round(ctxPct)}%)
-                {:else}
-                  {$_("chat.usage.optimal")} ({Math.round(ctxPct)}%)
-                {/if}
+              <span class="section-title">
+                {$_("chat.usage.contextWindow")}{#if modelName}{" · "}{modelName}{/if}
               </span>
-            </div>
-
-            <!-- Progress bar -->
-            <div class="context-bar-wrap">
-              <div class="context-bar-track">
-                <div
-                  class="context-bar-fill context-bar-fill--{ctxLevel}"
-                  style:width="{Math.min(100, Math.max(ctxPct, 3))}%"
-                ></div>
-              </div>
-            </div>
-
-            <!-- 3 Stat Tiles -->
-            <div class="stat-pills-row">
-              <div class="stat-pill">
-                <span class="stat-pill-label">{$_("chat.usage.used")}</span>
-                <span class="stat-pill-val">{formatTokens(conversationTokens)}</span>
-              </div>
-              <div class="stat-pill">
-                <span class="stat-pill-label">{$_("chat.usage.remaining")}</span>
-                <span class="stat-pill-val stat-pill-val--accent">
-                  {formatTokens(remainingTokens)}
+              {#if ctxLevel === "critical"}
+                <span class="badge badge--crit">{@render fullIcon()}{$_("chat.usage.nearLimit")}</span>
+              {:else if ctxLevel === "warning"}
+                <span class="badge badge--warn">{@render warnIcon()}{$_("chat.usage.fillingUp")}</span>
+              {:else}
+                <span class="badge badge--info">
+                  {$_("chat.usage.percentUsed", { values: { percent: Math.round(ctxPct) } })}
                 </span>
-              </div>
-              <div class="stat-pill">
-                <span class="stat-pill-label">{$_("chat.usage.capacity")}</span>
-                <span class="stat-pill-val">{formatTokens(contextWindow)}</span>
-              </div>
+              {/if}
             </div>
-          </div>
+
+            <p class="big-line">
+              <span class="big-num">{formatCount(contextTokens)}</span>
+              <span class="big-of">{$_("chat.usage.ofTokens", { values: { total: formatCount(contextWindow) } })}</span>
+            </p>
+
+            <div class="bar-track">
+              <div
+                class="bar-fill bar-fill--{ctxLevel}"
+                style:width="{Math.min(100, Math.max(ctxPct, 3))}%"
+              ></div>
+            </div>
+
+            <div class="meta-line">
+              <span class="meta-left">{$_("chat.usage.leftThisPeriod", { values: { amount: formatCount(remainingTokens) } })}</span>
+              <span class="meta-right">{$_("chat.usage.newChatStartsAt")}</span>
+            </div>
+
+            {#if ctxLevel !== "healthy"}
+              <p class="ctx-guidance">
+                {ctxLevel === "critical" ? $_("chat.usage.criticalDesc") : $_("chat.usage.warningDesc")}
+              </p>
+              <button class="new-chat-link" type="button" onclick={handleNewChat}>
+                {$_("chat.usage.startNewChat")}
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            {/if}
+          </section>
         {/if}
 
-        <!-- Spend & Tokens Metrics Grid -->
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-icon metric-icon--cost" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-                <path
-                  d="M12 6.5v11M9.5 8.7c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.1c0 2.8-5 1.5-5 4.3 0 1.1 1.1 2.1 2.5 2.1s2.5-1 2.5-2.1"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </div>
-            <div class="metric-content">
-              <span class="metric-label">{$_("chat.usage.sessionCost")}</span>
-              <span class="metric-val">{money(conversationCost)}</span>
-            </div>
-          </div>
+        {#if budgetConfigured && budgetPct !== null}
+          <div class="divider" role="separator"></div>
 
-          <div class="metric-card">
-            <div class="metric-icon metric-icon--tokens" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+          <!-- Department budget -->
+          <section class="pop-section">
+            <div class="section-header">
+              <span class="section-title">
+                {$_("chat.usage.deptBudget", {
+                  values: { department: budget?.department_name ?? "", period: budget?.period ?? "" },
+                })}
+              </span>
+              {#if budgetLevel === "critical"}
+                <span class="badge badge--crit">{@render fullIcon()}{$_("chat.usage.limitReached")}</span>
+              {:else if budgetLevel === "warning"}
+                <span class="badge badge--warn">{@render warnIcon()}{$_("chat.usage.almostLimit")}</span>
+              {:else}
+                <span class="badge badge--ok">{@render checkIcon()}{$_("chat.usage.onTrack")}</span>
+              {/if}
             </div>
-            <div class="metric-content">
-              <span class="metric-label">{$_("chat.usage.totalTokens")}</span>
-              <span class="metric-val">{conversationTokens.toLocaleString()}</span>
-            </div>
-          </div>
-        </div>
 
-        <!-- Educational / Informative Guidance Note -->
-        <div class="info-callout info-callout--{ctxLevel}">
-          <span class="callout-icon" aria-hidden="true">
-            {#if ctxLevel === "critical"}
-              ⚠️
-            {:else if ctxLevel === "warning"}
-              ℹ️
-            {:else}
-              💡
-            {/if}
-          </span>
-          <p class="callout-text">
-            {#if ctxLevel === "critical"}
-              {$_("chat.usage.criticalDesc")}
-            {:else if ctxLevel === "warning"}
-              {$_("chat.usage.warningDesc")}
-            {:else if ctxPct !== null}
-              {$_("chat.usage.optimalDesc")}
-            {:else}
-              {$_("chat.usage.unspecifiedDesc")}
-            {/if}
+            <p class="big-line">
+              <span class="big-num">{money(budget?.spent ?? 0)}</span>
+              <span class="big-of">{$_("chat.usage.ofValue", { values: { value: money(budget?.limit ?? 0) } })}</span>
+            </p>
+
+            <div class="bar-track">
+              <div
+                class="bar-fill bar-fill--budget-{budgetLevel}"
+                style:width="{Math.min(100, Math.max(budgetPct, 3))}%"
+              ></div>
+            </div>
+
+            <div class="meta-line">
+              <span
+                class="meta-left"
+                class:meta-warn={budgetLevel === "warning"}
+                class:meta-over={budgetLevel === "critical"}
+              >
+                {$_("chat.usage.leftThisPeriod", { values: { amount: money(budget?.remaining ?? 0) } })}
+              </span>
+              {#if budget?.period_end}
+                <span class="meta-right">{$_("chat.usage.resets", { values: { date: formatResetDate(budget.period_end) } })}</span>
+              {/if}
+            </div>
+          </section>
+        {/if}
+
+        {#if ctxPct === null}
+          <!-- No context window reported: explain the gap (and who shares the budget) -->
+          <p class="pop-note">
+            {#if budgetConfigured}{$_("chat.usage.sharedBy", { values: { department: budget?.department_name ?? "" } })}{" "}{/if}{$_("chat.usage.unspecifiedDesc")}
           </p>
-        </div>
+        {/if}
       </div>
     {/if}
   </div>
@@ -328,13 +388,13 @@ SPDX-License-Identifier: Apache-2.0
     display: inline-flex;
   }
 
-  /* ── Sleek Trigger Pill ── */
+  /* ── Trigger pill ── */
   .usage-trigger {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     height: 28px;
-    padding: 0 10px;
+    padding: 0 11px;
     border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.08));
     border-radius: 9999px;
     background: var(--surface-card-interactive, var(--surface-card, #ffffff));
@@ -365,16 +425,17 @@ SPDX-License-Identifier: Apache-2.0
   .usage-trigger.active {
     color: var(--text-primary, #0f172a);
     border-color: var(--brand, #4079c5);
-    background: var(--surface-card-interactive, #ffffff);
     box-shadow: 0 0 0 2px rgba(64, 121, 197, 0.15);
   }
 
   .usage-trigger.warning {
-    border-color: rgba(245, 158, 11, 0.4);
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.08);
   }
 
   .usage-trigger.critical {
     border-color: rgba(239, 68, 68, 0.5);
+    background: rgba(239, 68, 68, 0.07);
     animation: triggerPulse 2s infinite ease-in-out;
   }
 
@@ -388,37 +449,22 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  .usage-ring {
+  .trigger-glyph {
     display: block;
     flex-shrink: 0;
-    width: 18px;
-    height: 18px;
   }
 
-  .usage-ring-track {
-    stroke: var(--surface-border, rgba(0, 0, 0, 0.1));
-  }
-
-  .usage-ring-fill {
-    stroke: #10b981;
-    transition:
-      stroke-dashoffset 0.35s ease,
-      stroke 0.2s ease;
-  }
-
-  .usage-ring-fill.warn {
-    stroke: #f59e0b;
-  }
-
-  .usage-ring-fill.over {
-    stroke: #ef4444;
-  }
-
-  .usage-coin {
-    display: block;
-    flex-shrink: 0;
+  .trigger-glyph.coin {
     color: var(--brand, #4079c5);
     opacity: 0.9;
+  }
+
+  .trigger-glyph.warn-tri {
+    color: #d97706;
+  }
+
+  .usage-trigger.critical .trigger-glyph.warn-tri {
+    color: #dc2626;
   }
 
   .trigger-label {
@@ -447,6 +493,13 @@ SPDX-License-Identifier: Apache-2.0
     margin: 0 -1px;
   }
 
+  .trigger-div {
+    width: 1px;
+    height: 13px;
+    background: var(--surface-border, rgba(0, 0, 0, 0.18));
+    margin: 0 2px;
+  }
+
   .trigger-cost,
   .trigger-tokens {
     font-variant-numeric: tabular-nums;
@@ -454,13 +507,13 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--text-secondary, #64748b);
   }
 
-  /* ── Popover Dialog ── */
+  /* ── Popover ── */
   .usage-pop {
     position: absolute;
     bottom: calc(100% + 10px);
     right: 0;
     z-index: 70;
-    width: 326px;
+    width: 320px;
     max-width: calc(100vw - 32px);
     padding: 16px;
     border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.1));
@@ -469,7 +522,6 @@ SPDX-License-Identifier: Apache-2.0
     box-shadow:
       0 16px 40px -8px rgba(0, 0, 0, 0.2),
       0 4px 12px rgba(0, 0, 0, 0.06);
-    backdrop-filter: blur(16px);
     text-align: left;
     display: flex;
     flex-direction: column;
@@ -489,19 +541,10 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  /* Popover Header */
   .pop-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .pop-header-title-group {
-    display: flex;
-    align-items: center;
     gap: 10px;
-    min-width: 0;
   }
 
   .pop-icon-badge {
@@ -516,48 +559,61 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  .pop-title-wrap {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
   .pop-title {
     margin: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     line-height: 1.2;
     color: var(--text-primary, #0f172a);
     letter-spacing: -0.01em;
   }
 
-  .pop-close-btn {
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary, #64748b);
+  .divider {
+    height: 1px;
+    background: var(--surface-border, rgba(0, 0, 0, 0.08));
+    margin: 0 -16px;
+  }
+
+  /* Session cost & total tokens */
+  .metrics-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .metric-card {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition:
-      background-color 0.12s ease,
-      color 0.12s ease;
-    flex-shrink: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.08));
+    border-radius: 10px;
+    background: var(--surface-muted, rgba(0, 0, 0, 0.015));
   }
 
-  .pop-close-btn:hover {
-    background: rgba(0, 0, 0, 0.05);
+  .metric-label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-secondary, #64748b);
+    line-height: 1.1;
+  }
+
+  .metric-val {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--text-primary, #0f172a);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  /* Context Section */
+  /* Section (context window / budget) */
   .pop-section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
 
   .section-header {
@@ -568,54 +624,79 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .section-title {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--text-secondary, #64748b);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: var(--text-primary, #0f172a);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .status-badge {
+  .badge {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 2px 7px;
+    gap: 4px;
+    padding: 3px 8px;
     border-radius: 9999px;
     font-size: 11px;
     font-weight: 600;
     line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
     font-variant-numeric: tabular-nums;
   }
 
-  .status-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
+  .badge-icon {
+    display: block;
+    flex-shrink: 0;
   }
 
-  .status-badge--healthy {
-    background: rgba(16, 185, 129, 0.12);
+  .badge--info {
+    background: rgba(64, 121, 197, 0.12);
+    color: var(--brand, #3a6fc4);
+  }
+
+  .badge--ok {
+    background: rgba(16, 185, 129, 0.13);
     color: #059669;
   }
 
-  .status-badge--warning {
-    background: rgba(245, 158, 11, 0.14);
-    color: #d97706;
+  .badge--warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
   }
 
-  .status-badge--critical {
+  .badge--crit {
     background: rgba(239, 68, 68, 0.14);
     color: #dc2626;
   }
 
-  /* Progress Bar */
-  .context-bar-wrap {
-    width: 100%;
-    padding: 2px 0;
+  .big-line {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
   }
 
-  .context-bar-track {
+  .big-num {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary, #0f172a);
+  }
+
+  .big-of {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary, #64748b);
+  }
+
+  /* Progress bar */
+  .bar-track {
     width: 100%;
     height: 8px;
     border-radius: 9999px;
@@ -623,165 +704,86 @@ SPDX-License-Identifier: Apache-2.0
     overflow: hidden;
   }
 
-  .context-bar-fill {
+  .bar-fill {
     height: 100%;
     border-radius: 9999px;
     transition: width 0.35s ease;
   }
 
-  .context-bar-fill--healthy {
-    background: linear-gradient(90deg, #10b981 0%, #06b6d4 100%);
+  .bar-fill--healthy,
+  .bar-fill--budget-healthy {
+    background: var(--brand, #4079c5);
   }
 
-  .context-bar-fill--warning {
-    background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+  .bar-fill--warning,
+  .bar-fill--budget-warning {
+    background: #f59e0b;
   }
 
-  .context-bar-fill--critical {
-    background: linear-gradient(90deg, #ef4444 0%, #be123c 100%);
+  .bar-fill--critical,
+  .bar-fill--budget-critical {
+    background: #ef4444;
   }
 
-  /* Stat Pills Row */
-  .stat-pills-row {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 2px;
-  }
-
-  .stat-pill {
+  .meta-line {
     display: flex;
-    flex-direction: column;
-    padding: 6px 8px;
-    background: rgba(0, 0, 0, 0.025);
-    border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.06));
-    border-radius: 8px;
-  }
-
-  .stat-pill-label {
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--text-secondary, #64748b);
-    line-height: 1;
-    margin-bottom: 4px;
-  }
-
-  .stat-pill-val {
-    font-size: 12.5px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary, #0f172a);
-    line-height: 1.1;
-  }
-
-  .stat-pill-val--accent {
-    color: var(--brand, #4079c5);
-  }
-
-  /* Metrics Grid (Cost & Tokens) */
-  .metrics-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    align-items: baseline;
+    justify-content: space-between;
     gap: 8px;
   }
 
-  .metric-card {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: rgba(0, 0, 0, 0.025);
-    border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.06));
-  }
-
-  .metric-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .metric-icon--cost {
-    background: rgba(16, 185, 129, 0.12);
-    color: #10b981;
-  }
-
-  .metric-icon--tokens {
-    background: rgba(99, 102, 241, 0.12);
-    color: #6366f1;
-  }
-
-  .metric-content {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .metric-label {
-    font-size: 10.5px;
+  .meta-left,
+  .meta-right {
+    font-size: 11.5px;
     font-weight: 500;
-    color: var(--text-secondary, #64748b);
-    line-height: 1.1;
-    margin-bottom: 2px;
-  }
-
-  .metric-val {
-    font-size: 14px;
-    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary, #0f172a);
-    line-height: 1.2;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: var(--text-secondary, #64748b);
   }
 
-  /* Info Callout */
-  .info-callout {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 11px;
+  .meta-left.meta-warn {
+    color: #d97706;
+    font-weight: 600;
+  }
+
+  .meta-left.meta-over {
+    color: #dc2626;
+    font-weight: 600;
+  }
+
+  .ctx-guidance {
+    margin: 2px 0 0;
+    font-size: 11.5px;
     line-height: 1.45;
+    color: var(--text-secondary, #64748b);
   }
 
-  .info-callout--healthy {
-    background: rgba(16, 185, 129, 0.07);
-    color: var(--text-secondary, #475569);
-    border: 1px solid rgba(16, 185, 129, 0.15);
-  }
-
-  .info-callout--warning {
-    background: rgba(245, 158, 11, 0.08);
-    color: #92400e;
-    border: 1px solid rgba(245, 158, 11, 0.2);
-  }
-
-  .info-callout--critical {
-    background: rgba(239, 68, 68, 0.08);
-    color: #991b1b;
-    border: 1px solid rgba(239, 68, 68, 0.2);
-  }
-
-  .callout-icon {
-    flex-shrink: 0;
+  .new-chat-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--brand, #4079c5);
     font-size: 12px;
-    line-height: 1.2;
-    margin-top: 1px;
+    font-weight: 700;
+    cursor: pointer;
   }
 
-  .callout-text {
+  .new-chat-link:hover {
+    text-decoration: underline;
+  }
+
+  .pop-note {
     margin: 0;
+    font-size: 11px;
     font-weight: 450;
+    line-height: 1.45;
+    color: var(--text-secondary, #64748b);
   }
 
-  /* ── Dark Theme Refinements ── */
+  /* ── Dark theme ── */
   :global(.dark) .usage-trigger,
   :global([data-theme="dark"]) .usage-trigger {
     background: var(--surface-card, #12141a);
@@ -796,12 +798,6 @@ SPDX-License-Identifier: Apache-2.0
     color: #ffffff;
   }
 
-  :global(.dark) .usage-trigger.active,
-  :global([data-theme="dark"]) .usage-trigger.active {
-    border-color: var(--brand, #60a5fa);
-    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
-  }
-
   :global(.dark) .usage-pop,
   :global([data-theme="dark"]) .usage-pop {
     background: var(--surface-card-interactive, #181b22);
@@ -809,56 +805,40 @@ SPDX-License-Identifier: Apache-2.0
     box-shadow: 0 20px 48px -8px rgba(0, 0, 0, 0.6);
   }
 
-  :global(.dark) .pop-close-btn:hover,
-  :global([data-theme="dark"]) .pop-close-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-  }
-
-  :global(.dark) .stat-pill,
-  :global([data-theme="dark"]) .stat-pill,
   :global(.dark) .metric-card,
   :global([data-theme="dark"]) .metric-card {
     background: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.08);
   }
 
-  :global(.dark) .status-badge--healthy,
-  :global([data-theme="dark"]) .status-badge--healthy {
-    background: rgba(16, 185, 129, 0.18);
+  :global(.dark) .divider,
+  :global([data-theme="dark"]) .divider,
+  :global(.dark) .bar-track,
+  :global([data-theme="dark"]) .bar-track {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  :global(.dark) .badge--info,
+  :global([data-theme="dark"]) .badge--info {
+    background: rgba(96, 165, 250, 0.2);
+    color: #93c5fd;
+  }
+
+  :global(.dark) .badge--ok,
+  :global([data-theme="dark"]) .badge--ok {
+    background: rgba(16, 185, 129, 0.2);
     color: #34d399;
   }
 
-  :global(.dark) .status-badge--warning,
-  :global([data-theme="dark"]) .status-badge--warning {
+  :global(.dark) .badge--warn,
+  :global([data-theme="dark"]) .badge--warn {
     background: rgba(245, 158, 11, 0.2);
     color: #fbbf24;
   }
 
-  :global(.dark) .status-badge--critical,
-  :global([data-theme="dark"]) .status-badge--critical {
+  :global(.dark) .badge--crit,
+  :global([data-theme="dark"]) .badge--crit {
     background: rgba(239, 68, 68, 0.2);
     color: #f87171;
-  }
-
-  :global(.dark) .info-callout--healthy,
-  :global([data-theme="dark"]) .info-callout--healthy {
-    background: rgba(16, 185, 129, 0.1);
-    color: #a7f3d0;
-    border-color: rgba(16, 185, 129, 0.2);
-  }
-
-  :global(.dark) .info-callout--warning,
-  :global([data-theme="dark"]) .info-callout--warning {
-    background: rgba(245, 158, 11, 0.1);
-    color: #fde68a;
-    border-color: rgba(245, 158, 11, 0.22);
-  }
-
-  :global(.dark) .info-callout--critical,
-  :global([data-theme="dark"]) .info-callout--critical {
-    background: rgba(239, 68, 68, 0.1);
-    color: #fecdd3;
-    border-color: rgba(239, 68, 68, 0.22);
   }
 </style>

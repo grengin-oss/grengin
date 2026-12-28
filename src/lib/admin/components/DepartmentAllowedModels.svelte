@@ -184,75 +184,94 @@ SPDX-License-Identifier: Apache-2.0
 </div>
 
 {#if showEditModal}
-  <Modal isOpen={showEditModal} onclose={cancelEditing} title={$_('admin.departments.allowedModels.editModalTitle')}>
-    <div class="models-edit-modal">
-      <div class="modal-top-row">
-        <p class="section-description">{$_('admin.departments.allowedModels.hintUncheckedAllowsAll')}</p>
-        <div class="bulk-actions">
-          <button type="button" class="btn-bulk-action" onclick={selectAllModels} disabled={isSubmitting || isLoadingModels}>
+  <Modal
+    isOpen={showEditModal}
+    onclose={cancelEditing}
+    title={$_('admin.departments.allowedModels.editModalTitle')}
+    subtitle={department.name}
+    variant="organization"
+  >
+    {#snippet headerIcon()}
+      <span class="am-hicon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3 4 7l8 4 8-4-8-4Z" />
+          <path d="M4 12l8 4 8-4" />
+          <path d="M4 16.5l8 4 8-4" />
+        </svg>
+      </span>
+    {/snippet}
+
+    <div class="am-form">
+      <div class="am-top">
+        <p class="am-hint">{$_('admin.departments.allowedModels.hintUncheckedAllowsAll')}</p>
+        <div class="am-bulk">
+          <button type="button" class="am-chip-btn" onclick={selectAllModels} disabled={isSubmitting || isLoadingModels}>
             {$_('admin.departments.allowedModels.selectAll')}
           </button>
-          <button type="button" class="btn-bulk-action danger" onclick={clearAllModels} disabled={isSubmitting || isLoadingModels}>
+          <button type="button" class="am-chip-btn am-chip-btn--danger" onclick={clearAllModels} disabled={isSubmitting || isLoadingModels}>
             {$_('admin.departments.allowedModels.clear')}
           </button>
         </div>
       </div>
-      <div class="models-edit-body">
+
+      <div class="am-list">
         {#if isLoadingModels}
-          <div class="models-loading">
+          <div class="am-state">
             <LoadingSpinner size="md" text={$_('admin.departments.allowedModels.loadingModelsCatalog')} />
           </div>
         {:else if modelsResponse?.providers?.length}
-          <div class="providers-list">
-            {#each modelsResponse.providers as provider}
-              <div class="provider-group">
-                <div class="provider-header">
-                  <div class="provider-name">{provider.name}</div>
-                  <div class="provider-actions">
-                    <button
-                      type="button"
-                      class="btn-link-action"
-                      onclick={() => selectAllForProvider(provider.key)}
-                      disabled={isSubmitting}
-                    >
-                      {$_('admin.departments.allowedModels.selectAll')}
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-link-action"
-                      onclick={() => clearAllForProvider(provider.key)}
-                      disabled={isSubmitting}
-                    >
-                      {$_('admin.departments.allowedModels.clear')}
-                    </button>
-                  </div>
-                </div>
-                <div class="model-chips">
-                  {#each provider.models as model}
-                    <label class="model-chip">
-                      <input
-                        type="checkbox"
-                        checked={isAllowedModel(provider.key, model.key)}
-                        onchange={() => toggleAllowedModel(provider.key, model.key)}
-                        disabled={isSubmitting}
-                      />
-                      <span>{model.name}</span>
-                    </label>
-                  {/each}
+          {#each modelsResponse.providers as provider}
+            <div class="am-provider">
+              <div class="am-provider__head">
+                <span class="am-provider__name">{provider.name}</span>
+                <div class="am-provider__actions">
+                  <button
+                    type="button"
+                    class="am-link"
+                    onclick={() => selectAllForProvider(provider.key)}
+                    disabled={isSubmitting}
+                  >
+                    {$_('admin.departments.allowedModels.selectAll')}
+                  </button>
+                  <span class="am-link__sep" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    class="am-link"
+                    onclick={() => clearAllForProvider(provider.key)}
+                    disabled={isSubmitting}
+                  >
+                    {$_('admin.departments.allowedModels.clear')}
+                  </button>
                 </div>
               </div>
-            {/each}
-          </div>
+              <div class="am-chips">
+                {#each provider.models as model}
+                  <label class="am-chip" class:am-chip--on={isAllowedModel(provider.key, model.key)}>
+                    <input
+                      type="checkbox"
+                      checked={isAllowedModel(provider.key, model.key)}
+                      onchange={() => toggleAllowedModel(provider.key, model.key)}
+                      disabled={isSubmitting}
+                    />
+                    <span class="am-chip__box" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    </span>
+                    <span class="am-chip__label">{model.name}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
+          {/each}
         {:else}
-          <div class="models-empty">{$_('admin.departments.allowedModels.noModelsAvailable')}</div>
+          <div class="am-empty">{$_('admin.departments.allowedModels.noModelsAvailable')}</div>
         {/if}
       </div>
 
-      <div class="form-actions">
-        <button type="button" class="btn-secondary" onclick={cancelEditing} disabled={isSubmitting}>
+      <div class="am-actions">
+        <button type="button" class="am-btn am-btn--ghost" onclick={cancelEditing} disabled={isSubmitting}>
           {$_('common.cancel')}
         </button>
-        <button type="button" class="btn-primary" onclick={saveAllowedModels} disabled={isSubmitting}>
+        <button type="button" class="am-btn am-btn--primary" onclick={saveAllowedModels} disabled={isSubmitting}>
           {isSubmitting ? $_('admin.common.saving') : $_('common.save')}
         </button>
       </div>
@@ -280,8 +299,7 @@ SPDX-License-Identifier: Apache-2.0
     font-family: var(--gx-font);
   }
 
-  .section-header,
-  .form-actions {
+  .section-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -296,7 +314,6 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-slate-900);
   }
 
-  .section-description,
   .models-summary {
     color: var(--gx-slate-500);
     font-size: 13px;
@@ -305,123 +322,11 @@ SPDX-License-Identifier: Apache-2.0
     margin: 0;
   }
 
-  .modal-top-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .bulk-actions,
-  .provider-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .providers-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin: 12px 0;
-  }
-
-  .provider-group {
-    padding: 12px;
-    background: var(--button-bg);
-    border-radius: var(--radius-sm);
-  }
-
-  .provider-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  .provider-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
-  }
-
-  .model-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .model-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 11px;
-    border-radius: var(--radius-sm);
-    background: var(--btn-quaternary);
-    border: 1px solid var(--button-border);
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--text-primary);
-    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-  }
-
-  .model-chip:hover {
-    background: var(--button-bg);
-    border-color: var(--glass-stroke-light);
-    transform: translateY(-1px);
-  }
-
-  .model-chip:has(input:checked) {
-    background: color-mix(in oklab, var(--brand) 12%, var(--btn-quaternary));
-    border-color: color-mix(in oklab, var(--brand) 35%, transparent);
-  }
-
-  .model-chip:has(input:focus-visible) {
-    outline: 2px solid var(--brand);
-    outline-offset: 1px;
-  }
-
-  .model-chip input {
-    width: 14px;
-    height: 14px;
-    accent-color: var(--brand);
-    margin: 0;
-    flex-shrink: 0;
-  }
-
-  .model-chip span {
-    line-height: 1.2;
-  }
-
-  .models-loading,
-  .models-empty {
-    padding: 16px;
-    text-align: center;
-    color: var(--text-secondary);
-    font-size: 13px;
-  }
-
   .models-loading-state {
     padding: 12px 0;
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-
-  .models-edit-modal {
-    max-height: min(70vh, 640px);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .models-edit-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin-top: 12px;
-    padding-right: 4px;
   }
 
   .allowed-models-list {
@@ -462,33 +367,6 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 12px;
   }
 
-  .btn-secondary,
-  .btn-primary {
-    padding: 8px 16px;
-    border-radius: var(--radius-sm);
-    font-size: 14px;
-    font-weight: 500;
-    border: none;
-    cursor: pointer;
-  }
-
-  .form-actions {
-    justify-content: flex-end;
-    border-top: 1px solid var(--glass-stroke-dark);
-    background: var(--btn-secondary);
-    position: sticky;
-    padding: 12px;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
-    bottom: 0;
-    z-index: 1;
-  }
-
-  .btn-secondary {
-    background: var(--button-bg);
-    color: var(--text-primary);
-    border: 1px solid var(--button-border);
-  }
-
   /* Card header action follows the Organization design's secondary button. */
   .section-header .btn-secondary {
     height: 33px;
@@ -503,6 +381,7 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 13px;
     font-weight: 600;
     color: var(--gx-slate-500);
+    cursor: pointer;
     transition: background-color 120ms ease;
   }
 
@@ -511,67 +390,293 @@ SPDX-License-Identifier: Apache-2.0
     transform: none;
   }
 
-  .btn-primary {
-    background: var(--brand);
-    color: white;
+  /* ===== Edit allowed models modal (redesigned — Organization card) ===== */
+  .am-hicon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gx-org-primary-100);
+    color: var(--gx-org-primary-500);
+    flex-shrink: 0;
   }
 
-  .btn-link-action {
-    border: none;
+  .am-hicon svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .am-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-family: var(--gx-font);
+    min-height: 0;
+  }
+
+  .am-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .am-hint {
+    margin: 0;
+    flex: 1;
+    min-width: 150px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--gx-slate-500);
+  }
+
+  .am-bulk {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .am-chip-btn {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gx-slate-500);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
+  }
+
+  .am-chip-btn:hover:not(:disabled) {
+    background: var(--gx-org-track);
+  }
+
+  .am-chip-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .am-chip-btn--danger {
+    color: var(--gx-org-danger);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklch, var(--gx-org-danger) 32%, var(--gx-hair));
+  }
+
+  .am-chip-btn--danger:hover:not(:disabled) {
+    background: var(--gx-org-danger-bg);
+  }
+
+  .am-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: min(48vh, 420px);
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 2px 4px;
+  }
+
+  .am-provider {
+    border-radius: 12px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    padding: 12px;
+  }
+
+  .am-provider__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .am-provider__name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gx-slate-900);
+  }
+
+  .am-provider__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .am-link {
+    border: 0;
     background: transparent;
-    color: var(--brand);
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
     font-size: 12px;
     font-weight: 600;
-    cursor: pointer;
-    padding: 0.25rem 0.5rem;
-    border-radius: var(--radius-sm);
+    color: var(--gx-org-brand);
   }
 
-  .btn-link-action:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--brand) 12%, transparent);
+  .am-link:hover:not(:disabled) {
+    text-decoration: underline;
   }
 
-  .btn-link-action:disabled {
+  .am-link:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
 
-  .btn-bulk-action {
-    border: 1px solid var(--button-border);
-    background: var(--button-bg);
-    color: var(--text-primary);
-    font-size: 12px;
+  .am-link__sep {
+    width: 1px;
+    height: 12px;
+    background: var(--gx-hair);
+  }
+
+  .am-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .am-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 11px 7px 9px;
+    border-radius: 9px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--gx-slate-900);
+    transition:
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .am-chip:hover {
+    background: var(--gx-org-track);
+  }
+
+  .am-chip input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .am-chip__box {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1.5px var(--gx-hair);
+    color: #fff;
+    transition:
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .am-chip__box svg {
+    width: 11px;
+    height: 11px;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .am-chip--on {
+    background: color-mix(in oklch, var(--gx-org-brand) 8%, var(--gx-card));
+    box-shadow: inset 0 0 0 1.5px var(--gx-org-brand);
+  }
+
+  .am-chip--on .am-chip__box {
+    background: var(--gx-org-brand);
+    box-shadow: inset 0 0 0 1.5px var(--gx-org-brand);
+  }
+
+  .am-chip--on .am-chip__box svg {
+    opacity: 1;
+  }
+
+  .am-chip:has(input:focus-visible) {
+    outline: 2px solid var(--gx-org-brand);
+    outline-offset: 2px;
+  }
+
+  .am-state,
+  .am-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--gx-slate-500);
+    font-size: 13px;
+  }
+
+  .am-empty {
+    border-radius: 12px;
+    background: var(--gx-org-track);
+  }
+
+  .am-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 2px -24px 0;
+    padding: 18px 24px 0;
+    border-top: 1px solid var(--gx-hair);
+  }
+
+  .am-btn {
+    height: 38px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    transition: all 0.2s ease;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
   }
 
-  .btn-bulk-action:hover:not(:disabled) {
-    border-color: var(--glass-stroke-light);
-    background: var(--btn-tertiary);
-  }
-
-  .btn-bulk-action.danger {
-    color: #f87171;
-    background: var(--button-bg);
-    border-color: color-mix(in oklab, var(--brand-red) 50%, var(--button-border));
-  }
-
-  .btn-bulk-action.danger:hover:not(:disabled) {
-    color: #fca5a5;
-    background: color-mix(in oklab, var(--brand-red) 24%, var(--button-bg));
-    border-color: color-mix(in oklab, var(--brand-red) 70%, var(--button-border));
-  }
-
-  .btn-bulk-action.danger:focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--brand-red) 60%, white);
-    outline-offset: 1px;
-  }
-
-  .btn-bulk-action:disabled {
-    opacity: 0.5;
+  .am-btn:disabled {
+    opacity: 0.6;
     cursor: not-allowed;
+  }
+
+  .am-btn--ghost {
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    color: var(--gx-slate-500);
+  }
+
+  .am-btn--ghost:hover:not(:disabled) {
+    background: var(--gx-org-track);
+  }
+
+  .am-btn--primary {
+    background: var(--gx-org-brand);
+    color: #fff;
+  }
+
+  .am-btn--primary:hover:not(:disabled) {
+    background: var(--gx-org-brand-hover);
   }
 </style>

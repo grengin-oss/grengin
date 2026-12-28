@@ -20,6 +20,12 @@ export interface ModelInfo {
   engine?: string;
   comment?: string | null;
   context_window?: number;
+  /**
+   * Max prompt size the model accepts — the context-window ceiling the usage
+   * meter measures against. grengin-api's /models reports this (not
+   * `context_window`), so the meter falls back to it.
+   */
+  max_input_tokens?: number;
   max_output_tokens?: number;
   supports_streaming?: boolean;
   supports_tools?: boolean;

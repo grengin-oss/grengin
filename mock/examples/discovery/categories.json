@@ -36,6 +36,7 @@
     "deepseek": "independent",
     "gemini": "frontier",
     "glm": "independent",
+    "grengin": "aggregator",
     "groq": "fast-inference",
     "kimi": "independent",
     "minimax": "independent",

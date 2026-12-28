@@ -13,6 +13,14 @@ SPDX-License-Identifier: Apache-2.0
   import { onMount } from "svelte";
   import LoadingSpinner from "../components/LoadingSpinner.svelte";
   import { getAnalyticsOverview } from "../../api/admin/analytics.js";
+  import {
+    getGrenginStatus,
+    type GrenginStatus,
+  } from "../../api/admin/AiEngines.js";
+  import {
+    getMonthlyBudgetSummary,
+    type MonthlyBudgetSummary,
+  } from "../../api/budget.js";
   import type { AnalyticsOverview } from "../types.js";
   import { toast } from "../../components/Toaster.svelte";
   import { ApiError } from "../../api/client.js";
@@ -26,6 +34,112 @@ SPDX-License-Identifier: Apache-2.0
   // `system:maintain`. Gate the card on the same permission so Finance Admin /
   // Observer don't land on a "Failed to fetch system metrics" page.
   let canMaintainSystem = $derived(permissionsStore.canMaintainSystem());
+
+  // ENGG-570 — Credit balance (Grengin workspace) and this month's department
+  // budget. Each is gated on its own permission and fetched independently of the
+  // analytics overview; a card that errors or has nothing to show stays hidden
+  // rather than drawing a false $0.00 (the backend sends null, never zero, for
+  // amounts it does not know).
+  let canViewCredit = $derived(permissionsStore.canViewAiEngines());
+  let canViewBudget = $derived(permissionsStore.canViewBudgetForDepartment(""));
+
+  let grenginStatus = $state<GrenginStatus | null>(null);
+  let budgetSummary = $state<MonthlyBudgetSummary | null>(null);
+  let creditInfoOpen = $state(false);
+  let creditInfoWrapper: HTMLSpanElement | undefined = $state(undefined);
+
+  /** 1e-6 USD → dollars. */
+  function microsToUsd(micros: number): number {
+    return micros / 1_000_000;
+  }
+
+  function formatShortDate(iso?: string | null): string {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  // Credit balance card: the current spendable balance, and — when the service
+  // reports a larger total — how much has been purchased, so the bar reads as
+  // "credit remaining of credit bought". Hidden when the workspace is not
+  // connected to Grengin or no balance is known.
+  const creditView = $derived.by(() => {
+    const g = grenginStatus;
+    if (!g || g.connection_state !== "connected") return null;
+    const availableMicros = g.available_microdollars ?? g.balance_microdollars;
+    if (availableMicros == null) return null;
+    const available = microsToUsd(availableMicros);
+    const purchased =
+      g.balance_microdollars != null && g.balance_microdollars > availableMicros
+        ? microsToUsd(g.balance_microdollars)
+        : null;
+    const low =
+      g.low_balance_microdollars != null &&
+      availableMicros <= g.low_balance_microdollars;
+    const pct =
+      purchased && purchased > 0
+        ? Math.min(100, Math.max(0, (available / purchased) * 100))
+        : null;
+    return { available, purchased, low, pct, topUpUrl: g.top_up_url };
+  });
+
+  // Department budget card: monthly budgets only. Hidden when no department runs
+  // a monthly budget (department_count === 0), which the backend distinguishes
+  // from a real zero spend.
+  const budgetView = $derived.by(() => {
+    const b = budgetSummary;
+    if (!b || b.department_count <= 0) return null;
+    const pct = Math.min(100, Math.max(0, (b.used_ratio ?? 0) * 100));
+    return {
+      used: b.total_used,
+      allocated: b.total_allocated,
+      pct,
+      count: b.department_count,
+      resetDate: b.period_end,
+    };
+  });
+
+  async function fetchCreditBalance() {
+    if (!canViewCredit) return;
+    try {
+      grenginStatus = await getGrenginStatus();
+    } catch (err) {
+      // A workspace without Grengin, or a permission gap, simply hides the card.
+      grenginStatus = null;
+      console.error("Credit balance fetch error:", err);
+    }
+  }
+
+  async function fetchBudgetSummary() {
+    if (!canViewBudget) return;
+    try {
+      budgetSummary = await getMonthlyBudgetSummary();
+    } catch (err) {
+      budgetSummary = null;
+      console.error("Department budget fetch error:", err);
+    }
+  }
+
+  // Close the credit-expiry tooltip on outside click or Escape, so it works with
+  // mouse, touch and keyboard alike.
+  $effect(() => {
+    if (!creditInfoOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (creditInfoWrapper && !creditInfoWrapper.contains(e.target as Node)) {
+        creditInfoOpen = false;
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") creditInfoOpen = false;
+    };
+    document.addEventListener("click", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  });
 
   $effect(() => {
     setPageTitle($_("sidebar.adminPanel"));
@@ -160,6 +274,8 @@ SPDX-License-Identifier: Apache-2.0
 
   onMount(() => {
     fetchOverview();
+    fetchCreditBalance();
+    fetchBudgetSummary();
   });
 </script>
 
@@ -221,6 +337,172 @@ SPDX-License-Identifier: Apache-2.0
         <span>{$_("adminOverview.viewFullReport")}</span>
       </Link>
     </div>
+
+    <!-- ============ Credit balance & department budget (ENGG-570) ============ -->
+    {#if creditView || budgetView}
+      <div class="finance-row">
+        {#if creditView}
+          <section
+            class="finance-card"
+            aria-labelledby="credit-balance-title"
+          >
+            <div class="finance-card__head">
+              <span class="finance-card__label" id="credit-balance-title">
+                {$_("adminOverview.creditBalance.title")}
+              </span>
+              {#if creditView.low}
+                <span class="finance-badge finance-badge--low">
+                  {$_("adminOverview.creditBalance.low")}
+                </span>
+              {:else}
+                <span class="finance-badge finance-badge--ok">
+                  {$_("adminOverview.creditBalance.neverExpires")}
+                </span>
+              {/if}
+            </div>
+
+            <div class="finance-value-row">
+              <span class="finance-value">{formatCurrency(creditView.available)}</span>
+              <span class="credit-info" bind:this={creditInfoWrapper}>
+                <button
+                  type="button"
+                  class="credit-info__btn"
+                  aria-label={$_("adminOverview.creditBalance.infoLabel")}
+                  aria-expanded={creditInfoOpen}
+                  onclick={(e) => {
+                    e.stopPropagation();
+                    creditInfoOpen = !creditInfoOpen;
+                  }}
+                >
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+                    <path
+                      d="M12 11v5"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                    <circle cx="12" cy="7.75" r="1.1" fill="currentColor" />
+                  </svg>
+                </button>
+                {#if creditInfoOpen}
+                  <span class="credit-info__pop" role="tooltip">
+                    {$_("adminOverview.creditBalance.infoText")}
+                  </span>
+                {/if}
+              </span>
+            </div>
+            {#if creditView.purchased !== null}
+              <span class="finance-sub">
+                {$_("adminOverview.creditBalance.ofPurchased", {
+                  values: { amount: formatCurrency(creditView.purchased) },
+                })}
+              </span>
+            {/if}
+
+            {#if creditView.pct !== null}
+              <div class="finance-bar" aria-hidden="true">
+                <div
+                  class="finance-bar__fill"
+                  class:finance-bar__fill--low={creditView.low}
+                  style:width="{Math.max(creditView.pct, 3)}%"
+                ></div>
+              </div>
+            {/if}
+
+            <div class="finance-card__foot">
+              <span class="finance-foot-note">
+                {$_("adminOverview.creditBalance.topUpHint")}
+              </span>
+              {#if creditView.topUpUrl}
+                <a
+                  class="finance-action"
+                  href={creditView.topUpUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {$_("adminOverview.creditBalance.topUp")}
+                </a>
+              {/if}
+            </div>
+          </section>
+        {/if}
+
+        {#if budgetView}
+          <section
+            class="finance-card"
+            aria-labelledby="dept-budget-title"
+          >
+            <div class="finance-card__head">
+              <span class="finance-card__label" id="dept-budget-title">
+                {$_("adminOverview.deptBudget.title")}
+              </span>
+              {#if budgetView.resetDate}
+                <span class="finance-badge finance-badge--info">
+                  {$_("adminOverview.deptBudget.resets", {
+                    values: { date: formatShortDate(budgetView.resetDate) },
+                  })}
+                </span>
+              {/if}
+            </div>
+
+            <div class="finance-value-row">
+              <span class="finance-value">{formatCurrency(budgetView.used)}</span>
+              <span class="finance-sub finance-sub--inline">
+                {$_("adminOverview.deptBudget.ofValue", {
+                  values: { amount: formatCurrency(budgetView.allocated) },
+                })}
+              </span>
+            </div>
+            <span class="finance-sub">
+              {$_("adminOverview.deptBudget.usedCount", {
+                values: {
+                  percent: Math.round(budgetView.pct),
+                  count: budgetView.count,
+                },
+              })}
+            </span>
+
+            <div class="finance-bar" aria-hidden="true">
+              <div
+                class="finance-bar__fill"
+                style:width="{Math.max(budgetView.pct, 3)}%"
+              ></div>
+            </div>
+
+            <div class="finance-card__foot">
+              <span class="finance-foot-note">
+                {$_("adminOverview.deptBudget.resetsMonthly")}
+              </span>
+              <Link to="/admin/departments" class="finance-link">
+                {$_("adminOverview.deptBudget.manage")}
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M5 12h14M13 6l6 6-6 6"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </Link>
+            </div>
+          </section>
+        {/if}
+      </div>
+    {/if}
 
     <!-- ===================== Quick Stats ===================== -->
     <section class="section" aria-labelledby="quick-stats-title">
@@ -653,6 +935,238 @@ SPDX-License-Identifier: Apache-2.0
     outline-offset: 2px;
   }
 
+  /* ---------------- credit balance & department budget (ENGG-570) ---------- */
+  .finance-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .finance-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 16px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-an-ring);
+    padding: 20px;
+  }
+
+  .finance-card__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .finance-card__label {
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gx-an-sub);
+  }
+
+  .finance-badge {
+    border-radius: 9999px;
+    padding: 3px 10px;
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .finance-badge--ok {
+    background: var(--gx-an-badge-up-bg);
+    color: var(--gx-an-badge-up-fg);
+  }
+
+  .finance-badge--low {
+    background: var(--gx-an-badge-down-bg);
+    color: var(--gx-an-badge-down-fg);
+  }
+
+  .finance-badge--info {
+    background: var(--gx-org-kpi-icon-bg);
+    color: var(--gx-org-brand);
+  }
+
+  .finance-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .finance-value {
+    font-family: var(--gx-font-display);
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1;
+    color: var(--gx-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .finance-sub {
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--gx-an-sub);
+  }
+
+  .finance-sub--inline {
+    font-size: 13px;
+  }
+
+  .finance-bar {
+    width: 100%;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--gx-module-bg);
+    overflow: hidden;
+  }
+
+  .finance-bar__fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: var(--gx-org-brand);
+    transition: width 0.35s ease;
+  }
+
+  .finance-bar__fill--low {
+    background: var(--gx-an-badge-down-fg);
+  }
+
+  .finance-card__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 2px;
+  }
+
+  .finance-foot-note {
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--gx-slate-400);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .finance-action {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 8px;
+    background: var(--gx-org-brand);
+    color: #fff;
+    font-weight: 600;
+    font-size: 12px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: filter 120ms ease;
+  }
+
+  .finance-action::before {
+    content: "+";
+    font-weight: 600;
+    margin-inline-end: 2px;
+  }
+
+  .finance-action:hover {
+    filter: brightness(1.08);
+    color: #fff;
+  }
+
+  .finance-action:focus-visible {
+    outline: 2px solid var(--gx-an-blue);
+    outline-offset: 2px;
+  }
+
+  .overview-page :global(.finance-link) {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--gx-org-brand);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .overview-page :global(.finance-link:hover) {
+    text-decoration: underline;
+  }
+
+  .overview-page :global(.finance-link:focus-visible) {
+    outline: 2px solid var(--gx-an-blue);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  :global([dir="rtl"] .finance-link svg) {
+    transform: rotate(180deg);
+  }
+
+  /* Credit-expiry info button + tooltip (mouse, touch and keyboard). */
+  .credit-info {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .credit-info__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: var(--gx-an-sub);
+    cursor: pointer;
+    transition: color 120ms ease;
+  }
+
+  .credit-info__btn:hover {
+    color: var(--gx-org-brand);
+  }
+
+  .credit-info__btn:focus-visible {
+    outline: 2px solid var(--gx-an-blue);
+    outline-offset: 2px;
+  }
+
+  .credit-info__pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    inset-inline-start: 0;
+    z-index: 30;
+    width: 240px;
+    max-width: 70vw;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--gx-card);
+    box-shadow:
+      inset 0 0 0 1px var(--gx-an-ring),
+      0 12px 32px -8px rgba(0, 0, 0, 0.25);
+    font-weight: 400;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--gx-an-sub);
+    text-align: start;
+  }
+
   /* ---------------- sections ---------------- */
   .section {
     display: flex;
@@ -963,7 +1477,8 @@ SPDX-License-Identifier: Apache-2.0
     }
 
     .stats-row,
-    .links-grid {
+    .links-grid,
+    .finance-row {
       grid-template-columns: minmax(0, 1fr);
     }
 

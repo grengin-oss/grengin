@@ -95,6 +95,13 @@ export interface ChatMessage {
    * it is never persisted by the client, so a reloaded conversation has none.
    */
   thinking?: string;
+  /**
+   * Token accounting for this message, as GET /chat/{id} returns it. The most
+   * recent message's `input_tokens + output_tokens` approximates how full the
+   * model's context window is right now (what the next prompt carries), which
+   * the usage meter shows separately from the session's cumulative total.
+   */
+  usage?: { input_tokens?: number; output_tokens?: number } | null;
   /** The user stopped this response before it finished. */
   cancelled?: boolean;
   /**

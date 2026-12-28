@@ -59,8 +59,27 @@ router.get('/me/rate-limit', requireAuth, (req, res) => {
   res.json(rateLimitExample)
 })
 
-router.get('/me/budget', requireAuth, (req, res) => {
-  res.json(budgetExample)
+// `GET /me/budget` — the signed-in user's own department budget for the composer's usage meter.
+// Dates are recomputed to the current month so "Resets {date}" stays sensible in the running mock.
+router.get('/me/budget', requireAuth, (_req, res) => {
+  const now = new Date()
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  res.json({
+    ...budgetExample,
+    period_start: start.toISOString(),
+    period_end: end.toISOString(),
+  })
+})
+
+// `POST /me/budget/raise-request` — ping the budget admins. Deduplicated per period on the server;
+// the mock always reports a fresh request to two admins.
+router.post('/me/budget/raise-request', requireAuth, (_req, res) => {
+  res.json({
+    department_id: budgetExample.department_id,
+    notified: 2,
+    already_requested: false,
+  })
 })
 
 // `GET /me/usage` (doc 05 / PR #169). Any signed-in user sees their own usage.
