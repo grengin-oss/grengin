@@ -48,6 +48,7 @@ SPDX-License-Identifier: Apache-2.0
     path: string;
     letter: string;
     color: string;
+    favicon: string;
     href: string;
   }
 
@@ -73,8 +74,19 @@ SPDX-License-Identifier: Apache-2.0
       path,
       letter,
       color: AVATAR_COLORS[hash % AVATAR_COLORS.length],
+      favicon: `https://www.google.com/s2/favicons?domain=${hostname}&sz=64`,
       href: result.url,
     };
+  }
+
+  // Track favicons that failed to load, keyed by result index, so we can
+  // fall back to the colored letter avatar for just those sources.
+  let failedFavicons = $state<Record<number, boolean>>({});
+
+  function markFaviconFailed(index: number) {
+    if (!failedFavicons[index]) {
+      failedFavicons = { ...failedFavicons, [index]: true };
+    }
   }
 
   const parsedResults = $derived(allResults.map(parse));
@@ -230,9 +242,19 @@ SPDX-License-Identifier: Apache-2.0
               >
                 <span
                   class="source-favicon"
-                  style={`background:${result.color}`}
+                  class:favicon-failed={failedFavicons[result.index]}
+                  style={`--fallback-color:${result.color}`}
                 >
-                  {result.letter}
+                  {#if failedFavicons[result.index]}
+                    {result.letter}
+                  {:else}
+                    <img
+                      src={result.favicon}
+                      alt=""
+                      loading="lazy"
+                      onerror={() => markFaviconFailed(result.index)}
+                    />
+                  {/if}
                 </span>
                 <span class="source-text">
                   <span class="source-host">{result.hostname}</span><span
@@ -465,6 +487,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .source-favicon {
+    position: relative;
     flex-shrink: 0;
     width: 1.75rem;
     height: 1.75rem;
@@ -472,6 +495,21 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     justify-content: center;
     border-radius: 0.5rem;
+    background: var(--surface-subtle);
+    border: 1px solid var(--glass-stroke-light);
+    overflow: hidden;
+  }
+
+  .source-favicon img {
+    width: 1.125rem;
+    height: 1.125rem;
+    object-fit: contain;
+  }
+
+  /* Colored letter avatar, shown only when the favicon image fails to load. */
+  .source-favicon.favicon-failed {
+    background: var(--fallback-color, var(--brand, #4079c5));
+    border-color: transparent;
     color: #fff;
     font-size: 0.8125rem;
     font-weight: 700;
