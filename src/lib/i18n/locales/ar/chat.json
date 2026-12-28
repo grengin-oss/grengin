@@ -226,7 +226,12 @@
     "toolCalls": {
       "searching": "جارٍ البحث على الويب",
       "searchedTheWeb": "تم البحث على الويب",
-      "results": "نتائج"
+      "results": "نتائج",
+      "filterPlaceholder": "تصفية المصادر حسب الموقع أو العنوان",
+      "showingOfResults": "عرض {shown} من {total}",
+      "showMore": "عرض {count} إضافية",
+      "remaining": "{count} متبقية",
+      "noMatches": "لا توجد مصادر تطابق عامل التصفية"
     },
     "toolExecution": {
       "timeline": "الجدول الزمني لتنفيذ الأداة",

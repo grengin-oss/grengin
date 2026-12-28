@@ -238,7 +238,12 @@
     "toolCalls": {
       "searching": "Searching the web",
       "searchedTheWeb": "Searched the web",
-      "results": "results"
+      "results": "results",
+      "filterPlaceholder": "Filter sources by site or address",
+      "showingOfResults": "Showing {shown} of {total}",
+      "showMore": "Show {count} more",
+      "remaining": "{count} remaining",
+      "noMatches": "No sources match your filter"
     },
     "toolExecution": {
       "timeline": "Tool execution timeline",

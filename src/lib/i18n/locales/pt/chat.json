@@ -226,7 +226,12 @@
     "toolCalls": {
       "searching": "Pesquisando na web",
       "searchedTheWeb": "Pesquisou na web",
-      "results": "resultados"
+      "results": "resultados",
+      "filterPlaceholder": "Filtrar fontes por site ou endereço",
+      "showingOfResults": "Mostrando {shown} de {total}",
+      "showMore": "Mostrar mais {count}",
+      "remaining": "{count} restantes",
+      "noMatches": "Nenhuma fonte corresponde ao seu filtro"
     },
     "toolExecution": {
       "timeline": "Linha temporal de execução de ferramentas",

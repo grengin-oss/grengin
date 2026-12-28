@@ -226,7 +226,12 @@
     "toolCalls": {
       "searching": "웹 검색 중",
       "searchedTheWeb": "웹을 검색했습니다",
-      "results": "개 결과"
+      "results": "개 결과",
+      "filterPlaceholder": "사이트 또는 주소로 출처 필터링",
+      "showingOfResults": "{total}개 중 {shown}개 표시",
+      "showMore": "{count}개 더 보기",
+      "remaining": "{count}개 남음",
+      "noMatches": "필터와 일치하는 출처가 없습니다"
     },
     "toolExecution": {
       "timeline": "Turu siljaeng taimlain",

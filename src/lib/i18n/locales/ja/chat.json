@@ -226,7 +226,12 @@
     "toolCalls": {
       "searching": "ウェブを検索中",
       "searchedTheWeb": "ウェブを検索しました",
-      "results": "件の結果"
+      "results": "件の結果",
+      "filterPlaceholder": "サイトまたはアドレスでソースを絞り込む",
+      "showingOfResults": "{total} 件中 {shown} 件を表示",
+      "showMore": "さらに {count} 件を表示",
+      "remaining": "残り {count} 件",
+      "noMatches": "フィルターに一致するソースがありません"
     },
     "toolExecution": {
       "timeline": "ツール実行のタイムライン",

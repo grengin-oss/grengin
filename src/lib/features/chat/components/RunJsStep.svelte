@@ -10,11 +10,13 @@ SPDX-License-Identifier: Apache-2.0
   (tool_call → tool_status → tool_result), matched by `tool_id`, and is marked
   by `kind: "code"`. This component renders ONE such run:
 
-    - a collapsed row: the tool title, the run's purpose, its state/duration and
-      the file download buttons (kept visible while collapsed — they are what the
-      user asked for);
+    - a collapsed row: the tool title, the run's purpose and its state/duration;
     - an expanded panel: the code, console logs, the exported result, any error,
       the packages it loaded and the raw stats/limits.
+
+  Any files the run produced are NOT shown here — ChatMessage renders them as
+  download cards below the answer (ENGG-569 §6), so the download sits with the
+  response rather than inside this step.
 
   Everything the model or a package produced (code, logs, errors, result, file
   names) is UNTRUSTED text and is rendered with `{value}`; the only `{@html}` is
@@ -22,27 +24,18 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 <script lang="ts">
-  import type { ToolCall, ToolResult, GeneratedFile, CodeRunOutcome, ToolCallState } from "../../../types/toolCall";
+  import type { ToolCall, ToolResult, CodeRunOutcome, ToolCallState } from "../../../types/toolCall";
   import { highlightCode } from "../../../utils/markdown";
-  import { downloadFile } from "../../../api/fileApi";
-  import { toast } from "../../../components/Toaster.svelte";
 
   interface Props {
     call: ToolCall;
     result?: ToolResult;
-    /**
-     * For every file_id written in this reply, the tool_id of the LAST code step
-     * that wrote it. A file rewritten by a later run keeps its file_id, so an
-     * earlier step must not also offer the download (ENGG-569 §6); it shows
-     * "updated in a later step" instead. Built by ChatMessage across all steps.
-     */
-    latestWriter?: Record<string, string>;
     /** The message is still generating — used to tell a run in progress (no
      *  result yet) from a stopped one after a reload. */
     isGenerating?: boolean;
   }
 
-  let { call, result, latestWriter = {}, isGenerating = false }: Props = $props();
+  let { call, result, isGenerating = false }: Props = $props();
 
   // A validate_flint_chart step shows as "Check chart" and carries the chart
   // JSON under input.value.chart rather than code under input.value.code.
@@ -55,7 +48,6 @@ SPDX-License-Identifier: Apache-2.0
   const title = $derived(
     call.tool?.title ?? (isChartCheck ? "Check chart" : "Run code"),
   );
-  const files = $derived<GeneratedFile[]>(codeRun?.files ?? []);
 
   // The source to show: a chart check carries `chart`, everything else `code`.
   const sourceCode = $derived(
@@ -182,46 +174,10 @@ SPDX-License-Identifier: Apache-2.0
   function resultJson(value: unknown): string {
     return safeJson(value) ?? String(value);
   }
-
-  // ── File download (ENGG-569 §6) ──
-  let busyFileId = $state<string | null>(null);
-
-  // A file this step wrote that a LATER step rewrote: don't offer the download
-  // here (the later step offers the same file_id).
-  function isSuperseded(file: GeneratedFile): boolean {
-    const latest = latestWriter[file.file_id];
-    return !!latest && latest !== call.tool_id;
-  }
-
-  async function save(file: GeneratedFile) {
-    if (busyFileId) return;
-    busyFileId = file.file_id;
-    try {
-      const url = await downloadFile(file.file_id); // GET /files/{file_id}/download
-      if (!url) {
-        toast.error(`Could not download ${file.name}`);
-        return;
-      }
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = file.name; // without this the browser uses a random name
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } finally {
-      busyFileId = null;
-    }
-  }
-
-  function fileExtLabel(name: string): string {
-    const m = /\.([a-z0-9]+)$/i.exec(name);
-    return m ? m[1].toUpperCase() : "FILE";
-  }
 </script>
 
 <div class="run-step" class:run-step--err={isError} class:run-step--run={isRunning}>
-  <!-- Collapsed row: title · purpose · state · duration · file buttons -->
+  <!-- Collapsed row: title · purpose · state · duration -->
   <div class="run-head">
     <button type="button" class="run-toggle" onclick={toggle} aria-expanded={expanded}>
       <span class="run-icon" aria-hidden="true">
@@ -248,34 +204,6 @@ SPDX-License-Identifier: Apache-2.0
 
       <svg class="run-chev" class:run-chev--open={expanded} width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
     </button>
-
-    <!-- File download buttons stay visible even while the step is collapsed. -->
-    {#if files.length > 0}
-      <div class="run-files">
-        {#each files as file (file.file_id)}
-          {#if isSuperseded(file)}
-            <span class="run-file run-file--stale" title={file.name}>
-              <span class="run-file__ext">{fileExtLabel(file.name)}</span>
-              <span class="run-file__name">{file.name}</span>
-              <span class="run-file__note">updated in a later step</span>
-            </span>
-          {:else}
-            <button
-              type="button"
-              class="run-file run-file--dl"
-              onclick={() => save(file)}
-              disabled={busyFileId === file.file_id}
-              title={`Download ${file.name}${file.size ? " · " + formatBytes(file.size) : ""}`}
-            >
-              <span class="run-file__ext">{fileExtLabel(file.name)}</span>
-              <span class="run-file__name">{file.name}</span>
-              {#if file.size}<span class="run-file__size">{formatBytes(file.size)}</span>{/if}
-              <svg class="run-file__dlicon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
-            </button>
-          {/if}
-        {/each}
-      </div>
-    {/if}
   </div>
 
   {#if expanded}
@@ -481,86 +409,6 @@ SPDX-License-Identifier: Apache-2.0
   }
   .run-chev--open {
     transform: rotate(180deg);
-  }
-
-  /* ── File buttons ── */
-  .run-files {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    width: 100%;
-    padding: 0 4px 2px;
-  }
-
-  .run-file {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    max-width: 100%;
-    padding: 5px 9px;
-    border-radius: 8px;
-    border: 1px solid var(--surface-border, rgba(0, 0, 0, 0.1));
-    background: var(--gx-card, #fff);
-    font-size: 12px;
-    color: var(--text-primary, #0f172a);
-  }
-
-  .run-file--dl {
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  .run-file--dl:hover:not(:disabled) {
-    border-color: var(--brand, #4079c5);
-    background: var(--btn-tertiary, rgba(64, 121, 197, 0.08));
-  }
-  .run-file--dl:disabled {
-    opacity: 0.55;
-    cursor: wait;
-  }
-
-  .run-file--stale {
-    opacity: 0.6;
-  }
-
-  .run-file__ext {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 30px;
-    padding: 2px 5px;
-    border-radius: 5px;
-    background: var(--btn-tertiary, rgba(0, 0, 0, 0.06));
-    color: var(--text-secondary, #64748b);
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    flex-shrink: 0;
-  }
-
-  .run-file__name {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-
-  .run-file__size {
-    color: var(--text-tertiary, #94a3b8);
-    font-size: 11px;
-    flex-shrink: 0;
-  }
-
-  .run-file__note {
-    color: var(--text-tertiary, #94a3b8);
-    font-size: 11px;
-    font-style: italic;
-    flex-shrink: 0;
-  }
-
-  .run-file__dlicon {
-    color: var(--text-secondary, #64748b);
-    flex-shrink: 0;
   }
 
   /* ── Expanded body ── */

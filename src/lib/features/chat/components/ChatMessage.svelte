@@ -5,7 +5,7 @@ SPDX-License-Identifier: Apache-2.0
 
 <script lang="ts">
   import type { ChatMessage, McpAuthRequest } from "../../../types/chat";
-  import type { ToolResult } from "../../../types/toolCall";
+  import type { ToolResult, GeneratedFile } from "../../../types/toolCall";
   import { renderMarkdown, copyToClipboard } from "../../../utils/markdown";
   import ConnectorConnectCard from "./ConnectorConnectCard.svelte";
   import { iconUrl } from "../../../api/admin/connectors";
@@ -306,6 +306,42 @@ SPDX-License-Identifier: Apache-2.0
     }
     return map;
   });
+
+  // The files a code run produced, shown as download cards BELOW the answer
+  // (ENGG-569 §6). One card per file: a file rewritten by a later run keeps its
+  // file_id, so only the last writer's version is listed. The card appears once
+  // the run has produced the file — i.e. when it is ready to download.
+  const downloadableFiles = $derived.by<GeneratedFile[]>(() => {
+    const out: GeneratedFile[] = [];
+    for (const [fileId, toolId] of Object.entries(latestFileWriter)) {
+      const file = codeResultById
+        .get(toolId)
+        ?.code_run?.files?.find((f) => f.file_id === fileId);
+      if (file) out.push(file);
+    }
+    return out;
+  });
+
+  // Download a generated file by its name (forces the real filename rather than
+  // a random one the browser would otherwise pick).
+  let busyFileId = $state<string | null>(null);
+  async function saveGeneratedFile(file: GeneratedFile) {
+    if (busyFileId) return;
+    busyFileId = file.file_id;
+    try {
+      const url = await downloadFile(file.file_id);
+      if (!url) return;
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = file.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      busyFileId = null;
+    }
+  }
 
   // Connect card in chat (ENGG-511). The backend marks a reply that should offer
   // connectors with `[[connect-card:<kind>]]`; the sentinel is stripped from the
@@ -1588,6 +1624,63 @@ SPDX-License-Identifier: Apache-2.0
     {/if}
 
     <!--
+      Files a code run produced (Word, PDF, Excel, …), shown BELOW the answer as
+      download cards that reuse the artifact preview card. They appear only once
+      the file is ready to download (ENGG-569 §6).
+    -->
+    {#if downloadableFiles.length > 0}
+      {#each downloadableFiles as file (file.file_id)}
+        <button
+          class="artifact-card"
+          onclick={() => saveGeneratedFile(file)}
+          disabled={busyFileId === file.file_id}
+        >
+          <div class="artifact-card-icon">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path
+                d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
+              />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+          </div>
+          <div class="artifact-card-info">
+            <span class="artifact-card-title">{file.name}</span>
+            <span class="artifact-card-hint"
+              >{$_("chat.message.downloadFile")}{#if file.size} ·
+                {formatFileSize(file.size)}{/if}</span
+            >
+          </div>
+          {#if busyFileId === file.file_id}
+            <span class="artifact-card-spinner" aria-hidden="true"></span>
+          {:else}
+            <svg
+              class="artifact-card-arrow"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          {/if}
+        </button>
+      {/each}
+    {/if}
+
+    <!--
       Generated images are lifted out into the design's ".msg-stack" above;
       anything else the model returns keeps the ".attachment-grid" cards.
     -->
@@ -1646,7 +1739,6 @@ SPDX-License-Identifier: Apache-2.0
           <RunJsStep
             {call}
             result={codeResultById.get(call.tool_id)}
-            latestWriter={latestFileWriter}
             isGenerating={!!message.isStreaming}
           />
         {/each}
@@ -3353,6 +3445,22 @@ SPDX-License-Identifier: Apache-2.0
 
   .artifact-card:hover .artifact-card-arrow {
     opacity: 1;
+  }
+
+  /* Download card busy state — spinner reuses the shared `spin` keyframe. */
+  .artifact-card:disabled {
+    cursor: wait;
+  }
+
+  .artifact-card-spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    opacity: 0.5;
+    flex-shrink: 0;
+    animation: spin 0.8s linear infinite;
   }
 
   /* Generated image: image + hover/focus download action */
