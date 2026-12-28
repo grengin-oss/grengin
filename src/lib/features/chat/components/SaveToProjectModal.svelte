@@ -527,12 +527,12 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .btn-primary {
-    background: var(--gx-tx-chip-icon-fg);
+    background: var(--gx-cta);
     color: #fff;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: var(--gx-ac-cta-hover);
+    background: var(--gx-cta-hover);
   }
 
   .btn-cancel:focus-visible,

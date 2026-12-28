@@ -24,6 +24,7 @@ SPDX-License-Identifier: Apache-2.0
   import CreateProjectModal from "./CreateProjectModal.svelte";
   import AddMemberModal from "./AddMemberModal.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import { categoryColors } from "./categoryColors";
   import { getChatMcpServers } from "../../api/chatApi";
   import { resolveDefaultModel } from "../../features/chat/modelPreferences";
   import MessageInput from "../../features/chat/components/MessageInput.svelte";
@@ -41,7 +42,6 @@ SPDX-License-Identifier: Apache-2.0
     ProjectSource,
     ProjectChat,
     SourceProcessingStatus,
-    ProjectCategory,
     ProjectMember,
     ProjectMemberSearchResult,
     ProjectArtifact,
@@ -130,19 +130,6 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  /* Solid pastel tints matching the Grengin "Projects" mock. */
-  const categoryColors: Record<ProjectCategory, { bg: string; text: string }> =
-    {
-      research: { bg: "#e4edfb", text: "#2f5aa6" },
-      planning: { bg: "#fde6d6", text: "#9a4107" },
-      code: { bg: "#ece7fb", text: "#5b3da6" },
-      meetings: { bg: "#d9f1e7", text: "#0f6b45" },
-      onboarding: { bg: "#e6e8fb", text: "#3f43a6" },
-      brainstorms: { bg: "#fce4ef", text: "#a1204f" },
-      writing: { bg: "#fdf1cc", text: "#7a5300" },
-      design: { bg: "#ddf4f8", text: "#0b6477" },
-    };
-
   interface McpTool {
     name: string;
     description: string;
@@ -158,6 +145,8 @@ SPDX-License-Identifier: Apache-2.0
   let loadingTools = $state(false);
   let expandedServerId = $state<string | null>(null);
   let selectedMcpServers = $state<string[]>([]);
+  // Skills switched on in this page's composer; the new chat takes them over.
+  let pendingSkillIds = $state<string[]>([]);
   let webSearchEnabled = $state(false);
 
   // Models state
@@ -689,7 +678,7 @@ SPDX-License-Identifier: Apache-2.0
   });
 </script>
 
-<div class="project-detail">
+<div class="project-detail projects-theme">
   {#if loading}
     <div class="loading-state">
       <div class="loading-spinner"></div>
@@ -931,8 +920,12 @@ SPDX-License-Identifier: Apache-2.0
                 selectedMcpServers.length > 0
                   ? `&mcpServers=${encodeURIComponent(selectedMcpServers.join(","))}`
                   : "";
+              const skillsParam =
+                pendingSkillIds.length > 0
+                  ? `&skills=${encodeURIComponent(pendingSkillIds.join(","))}`
+                  : "";
               navigate(
-                `/?projectId=${id}&message=${encodeURIComponent(message)}&model=${encodeURIComponent(selectedModel)}&provider=${encodeURIComponent(selectedProvider)}&webSearch=${webSearchSupported && webSearchEnabled}${mcpParam}`,
+                `/?projectId=${id}&message=${encodeURIComponent(message)}&model=${encodeURIComponent(selectedModel)}&provider=${encodeURIComponent(selectedProvider)}&webSearch=${webSearchSupported && webSearchEnabled}${mcpParam}${skillsParam}`,
               );
             }}
             placeholder={$_("chat.messageInput.placeholderWithModel", {
@@ -954,6 +947,7 @@ SPDX-License-Identifier: Apache-2.0
             {specialties}
             {priceTiers}
             {globalAttachments}
+            bind:pendingSkillIds
             {loadingModels}
             {modelsError}
           />
@@ -2345,52 +2339,37 @@ SPDX-License-Identifier: Apache-2.0
 
 <style>
   /* ===== Grengin "Projects" mock — Project detail =====
-     Mock tokens, plus a compatibility layer that remaps the app's generic
-     tokens to the mock's light palette so every existing tab/panel renders
-     coherently without rewriting each rule. */
+     Colours and fonts come from .projects-theme in app.css (light and dark).
+     The compatibility layer below points the app's generic tokens at them so
+     every tab/panel renders coherently without rewriting each rule. */
   .project-detail {
-    --ink: #0f1e3f;
-    --ink-2: #1f2937;
-    --muted: #566380;
-    --grey-500: #6b7281;
-    --line: #dde4f1;
-    --primary: #427ac6;
-    --primary-ink: #3d66ad;
-    --tint: #eff4fc;
-    --tint-2: #eaf0fb;
-    --chip: #f0f4fb;
-    --page: #f8fafc;
-    --font-ui: "Inter", system-ui, sans-serif;
-    --font-display: "Figtree", "Inter", system-ui, sans-serif;
-
-    /* Compatibility layer → mock light palette */
     --gx-font: var(--font-ui);
-    --gx-card: #ffffff;
+    --gx-card: var(--surface);
     --gx-hair: var(--line);
-    --gx-hair-strong: #cdd6e8;
+    --gx-hair-strong: var(--line-strong);
     --gx-org-ink: var(--ink);
     --gx-org-primary-500: var(--primary-ink);
     --gx-slate-500: var(--muted);
-    --gx-slate-400: #8a93a5;
+    --gx-slate-400: var(--muted-2);
     --gx-an-sub: var(--muted);
     --gx-fill-soft: var(--chip);
     --gx-ring-soft: var(--tint-2);
     --gx-rule-cool: var(--tint);
-    --gx-row-hover: #f3f6fb;
+    --gx-row-hover: var(--row-hover);
     --gx-tx-chip-icon-fg: var(--primary-ink);
-    --gx-ac-cta-hover: #345a9b;
-    --gx-org-danger: #c0392b;
-    --gx-org-danger-bg: #fdecea;
+    --gx-ac-cta-hover: var(--cta-hover);
+    --gx-org-danger: var(--danger);
+    --gx-org-danger-bg: var(--danger-bg);
     --brand: var(--primary);
     --brand-rgb: 66, 122, 198;
-    --brand-hover: #345a9b;
+    --brand-hover: var(--cta-hover);
     --text-primary: var(--ink);
     --text-secondary: var(--muted);
     --glass-stroke-dark: var(--line);
-    --glass-stroke-light: #e7edf6;
+    --glass-stroke-light: var(--line-soft);
     --btn-tertiary: var(--chip);
     --btn-secondary: var(--tint);
-    --btn-quaternary: #e3e8f2;
+    --btn-quaternary: var(--track);
 
     display: flex;
     flex-direction: column;
@@ -2796,7 +2775,7 @@ SPDX-License-Identifier: Apache-2.0
     padding: 10px 16px;
     border: none;
     border-radius: 8px;
-    background: var(--gx-org-primary-500);
+    background: var(--cta);
     color: #fff;
     font: inherit;
     font-size: 14px;
@@ -3110,15 +3089,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .artifact-tag {
-    background: rgba(236, 72, 153, 0.12);
-    color: #ec4899;
-    border: 1px solid rgba(236, 72, 153, 0.25);
+    background: var(--cat-brainstorms-bg);
+    color: var(--cat-brainstorms-text);
+    border: 1px solid var(--cat-brainstorms-border);
   }
 
   .uploaded-tag {
-    background: rgba(59, 130, 246, 0.12);
-    color: #3b82f6;
-    border: 1px solid rgba(59, 130, 246, 0.25);
+    background: var(--cat-research-bg);
+    color: var(--cat-research-text);
+    border: 1px solid var(--cat-research-border);
   }
 
   .status-tag.tag {
@@ -3134,9 +3113,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .status-pending {
-    background: rgba(245, 158, 11, 0.12);
-    color: #d97706;
-    border: 1px solid rgba(245, 158, 11, 0.25);
+    background: var(--cat-planning-bg);
+    color: var(--cat-planning-text);
+    border: 1px solid var(--cat-planning-border);
   }
 
   .source-error {
@@ -3586,9 +3565,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .char-count-badge.warn {
-    color: #eab308;
-    background: rgba(234, 179, 8, 0.1);
-    border-color: rgba(234, 179, 8, 0.25);
+    color: var(--cat-writing-text);
+    background: var(--cat-writing-bg);
+    border-color: var(--cat-writing-border);
   }
 
   .save-instructions-btn {
@@ -3692,7 +3671,7 @@ SPDX-License-Identifier: Apache-2.0
     padding: 10px 16px;
     border: 0;
     border-radius: 10px;
-    background: var(--gx-tx-chip-icon-fg);
+    background: var(--cta);
     color: #fff;
     font-family: var(--gx-font);
     font-weight: 600;
@@ -4129,15 +4108,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .owner-tag {
-    background: rgba(234, 179, 8, 0.12);
-    color: #eab308;
-    border: 1px solid rgba(234, 179, 8, 0.25);
+    background: var(--cat-writing-bg);
+    color: var(--cat-writing-text);
+    border: 1px solid var(--cat-writing-border);
   }
 
   .member-tag {
-    background: rgba(59, 130, 246, 0.12);
-    color: #3b82f6;
-    border: 1px solid rgba(59, 130, 246, 0.25);
+    background: var(--cat-research-bg);
+    color: var(--cat-research-text);
+    border: 1px solid var(--cat-research-border);
   }
 
   .member-joined {
@@ -4329,7 +4308,7 @@ SPDX-License-Identifier: Apache-2.0
     padding: 24px 28px 20px;
     border: 1px solid var(--line);
     border-radius: 20px;
-    background: #fff;
+    background: var(--surface);
     overflow: hidden;
   }
 
@@ -4406,7 +4385,7 @@ SPDX-License-Identifier: Apache-2.0
     padding: 0 16px;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: #fff;
+    background: var(--surface);
     color: var(--ink);
     font-size: 14px;
     font-weight: 600;
@@ -4417,13 +4396,13 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .project-detail .header-action-btn:hover:not(:disabled) {
-    background: #f7f9fd;
+    background: var(--surface-hover);
     border-color: var(--line);
   }
 
   .project-detail .header-actions .header-action-btn:last-child {
-    background: var(--primary-ink);
-    border-color: var(--primary-ink);
+    background: var(--cta);
+    border-color: var(--cta);
     color: #fff;
   }
 
@@ -4434,7 +4413,7 @@ SPDX-License-Identifier: Apache-2.0
   .project-detail
     .header-actions
     .header-action-btn:last-child:hover:not(:disabled) {
-    background: #345a9b;
+    background: var(--cta-hover);
   }
 
   /* Full-width stats band flush to the card edges */
@@ -4445,7 +4424,7 @@ SPDX-License-Identifier: Apache-2.0
     margin: 20px -28px -20px;
     padding: 16px 28px;
     border-top: 1px solid var(--line);
-    background: #f6f8fd;
+    background: var(--surface-band);
   }
 
   .project-detail .stat {
@@ -4499,7 +4478,7 @@ SPDX-License-Identifier: Apache-2.0
     gap: 4px;
     padding: 5px;
     border-radius: 14px;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
   }
 
@@ -4513,7 +4492,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .project-detail .ptab:hover {
-    background: #f4f7fc;
+    background: var(--row-hover);
     color: var(--ink);
   }
 
@@ -4551,7 +4530,7 @@ SPDX-License-Identifier: Apache-2.0
 
   /* Empty states → mock dashed card */
   .project-detail .glass-empty-card {
-    background: #fff;
+    background: var(--surface);
     border: 1px dashed var(--line);
     border-radius: 20px;
     padding: 48px 24px;
@@ -4582,19 +4561,27 @@ SPDX-License-Identifier: Apache-2.0
 
   .project-detail .empty-action-btn,
   .project-detail .btn-primary {
-    background: var(--primary-ink);
+    background: var(--cta);
     color: #fff;
     border-radius: 10px;
   }
 
   .project-detail .empty-action-btn:hover,
   .project-detail .btn-primary:hover {
-    background: #345a9b;
+    background: var(--cta-hover);
+  }
+
+  /* These two are filled with --brand, which turns pale in dark mode. */
+  @media (prefers-color-scheme: dark) {
+    .save-instructions-btn,
+    .member-add-btn {
+      background: var(--cta);
+    }
   }
 
   /* ===== Setup rail ===== */
   .rail {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 20px;
     padding: 22px;
@@ -4688,7 +4675,7 @@ SPDX-License-Identifier: Apache-2.0
     margin-top: 7px;
     min-height: 36px;
     padding: 9px 14px;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 10px;
     font-size: 13px;
@@ -4698,13 +4685,13 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .step .btn-sm:hover {
-    background: #f7f9fd;
+    background: var(--surface-hover);
   }
 
   .step.done .btn-sm {
-    color: #0b6477;
-    border-color: #bfe6ee;
-    background: #eefafc;
+    color: var(--done-ink);
+    border-color: var(--done-line);
+    background: var(--done-bg);
   }
 
   /* Green "done" check pinned to the right edge of a completed step card. */

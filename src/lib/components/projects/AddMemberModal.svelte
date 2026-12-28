@@ -139,9 +139,9 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .role-btn.active {
-    border-color: var(--brand);
+    border-color: var(--gx-tx-chip-icon-fg);
     background: rgb(var(--brand-rgb) / 0.1);
-    color: var(--brand);
+    color: var(--gx-tx-chip-icon-fg);
     font-weight: 600;
   }
 </style>

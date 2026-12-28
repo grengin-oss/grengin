@@ -47,7 +47,14 @@ SPDX-License-Identifier: Apache-2.0
     type TriggerKind,
     type ComposerSuggestion,
   } from "../composerTriggers";
-  import type { SkillCatalogEntry } from "../../../types/skill.js";
+  import {
+    hasMoreRows,
+    initialToolRowLimits,
+    loadMoreRows,
+    visibleRows,
+    type ToolSection,
+  } from "../toolRows";
+  import type { PendingSkillLinks, SkillCatalogEntry } from "../../../types/skill.js";
   import {
     providerIconSvg,
     providerIconUrl,
@@ -93,6 +100,8 @@ SPDX-License-Identifier: Apache-2.0
     onWebSearchToggle?: () => void;
     conversationId?: string | null;
     pendingSkillIds?: string[];
+    /** Skill links being created for a just-started conversation. */
+    pendingSkillLinks?: PendingSkillLinks | null;
     /** True when the selected model generates images (drives the composer hint & badge). */
     imageModelSelected?: boolean;
     /** A response is generating and can be stopped: the send button becomes Stop. */
@@ -128,6 +137,7 @@ SPDX-License-Identifier: Apache-2.0
     onWebSearchToggle,
     conversationId = null,
     pendingSkillIds = $bindable([]),
+    pendingSkillLinks = null,
     imageModelSelected = false,
     canStop = false,
     stopping = false,
@@ -239,7 +249,10 @@ SPDX-License-Identifier: Apache-2.0
     );
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const availableAbove = rect.top - PANEL_GUTTER;
+    // On mobile the top bar overlays the page, so the space starts below it.
+    const topBarBottom =
+      document.querySelector(".mobile-header")?.getBoundingClientRect().bottom ?? 0;
+    const availableAbove = rect.top - Math.max(0, topBarBottom) - PANEL_GUTTER;
     const availableBelow = window.innerHeight - rect.bottom - PANEL_GUTTER;
 
     // When space above is tight and there is more room below (e.g. empty chat state),
@@ -254,9 +267,9 @@ SPDX-License-Identifier: Apache-2.0
     anchor.style.setProperty("--dropdown-max-h", maxH);
     composerRoot?.style.setProperty("--dropdown-max-h", maxH);
 
-    // Keep the wider model picker inside the viewport, including when its
-    // trigger is inset by the attachment button on narrow screens.
-    const picker = anchor.querySelector<HTMLElement>(".model-picker");
+    // Keep the wider panels inside the viewport, including when their trigger
+    // is inset by the buttons before it on narrow screens.
+    const picker = anchor.querySelector<HTMLElement>(".model-picker, .tools-menu");
     if (picker) {
       picker.style.left = "0px";
       const panelRect = picker.getBoundingClientRect();
@@ -282,6 +295,26 @@ SPDX-License-Identifier: Apache-2.0
       window.removeEventListener("scroll", onReposition, true);
     };
   });
+
+  // The Tools menu lists a few connectors and skills at a time; each section has
+  // its own "Load more", and both start over when the menu closes.
+  let toolRowLimits = $state(initialToolRowLimits());
+
+  $effect(() => {
+    if (openMenu !== "tools") toolRowLimits = initialToolRowLimits();
+  });
+
+  async function loadMoreTools(section: ToolSection, button: HTMLElement) {
+    const list = button.parentElement;
+    const firstNew = toolRowLimits[section];
+    toolRowLimits = loadMoreRows(toolRowLimits, section);
+    await tick();
+    // The button leaves with the last page, so hand focus to the first new row.
+    list
+      ?.querySelectorAll(".connector-row, .tools-skill-row")
+      [firstNew]?.querySelector<HTMLElement>("button")
+      ?.focus();
+  }
 
   function toggleMenu(menu: ComposerMenu) {
     openMenu = openMenu === menu ? null : menu;
@@ -1695,6 +1728,24 @@ SPDX-License-Identifier: Apache-2.0
   });
 </script>
 
+{#snippet loadMoreButton(section: ToolSection, total: number)}
+  {#if hasMoreRows(total, toolRowLimits[section])}
+    <!-- stopPropagation: the last page removes this button, and the outside-click
+         handler would take a click on a removed element as one outside the menu. -->
+    <button
+      type="button"
+      class="tools-load-more"
+      aria-describedby={`tools-${section}-label`}
+      onclick={(e) => {
+        e.stopPropagation();
+        void loadMoreTools(section, e.currentTarget);
+      }}
+    >
+      {$_("alerts.loadMore")}
+    </button>
+  {/if}
+{/snippet}
+
 {#snippet chevron(open: boolean)}
   <svg
     class="cx-chev"
@@ -2663,143 +2714,150 @@ SPDX-License-Identifier: Apache-2.0
             >
               <!-- Connectors first, then Skills, each a flat list divided by a
                    hairline, closing with one "+ Manage Skills & Connectors"
-                   link (design: grengin-tools-picker, "Default" variant). -->
-              <div class="tools-connectors">
-                <span class="tools-section-label"
-                  >{$_("chat.messageInput.connectorsSection")}</span
-                >
-                {#if loadingMcpServers}
-                  <span class="cx-state"
-                    >{$_("chat.messageInput.loadingConnectors")}</span
+                   link (design: grengin-tools-picker, "Default" variant).
+                   Both lists share one scroll area; the link sits outside it. -->
+              <div class="tools-menu__list">
+                <div class="tools-connectors">
+                  <span class="tools-section-label" id="tools-connectors-label"
+                    >{$_("chat.messageInput.connectorsSection")}</span
                   >
-                {:else if mcpServersError}
-                  <span class="cx-state cx-state--error">{mcpServersError}</span
-                  >
-                {:else if mcpServers.length === 0}
-                  <span class="cx-state cx-state--empty">
-                    {$_("chat.messageInput.noConnectors")}
-                    <button
-                      class="cx-link"
-                      type="button"
-                      onclick={(e) => {
-                        e.stopPropagation();
-                        closeMenus();
-                        navigate("/settings?tab=integrations");
-                      }}
+                  {#if loadingMcpServers}
+                    <span class="cx-state"
+                      >{$_("chat.messageInput.loadingConnectors")}</span
                     >
-                      {$_("chat.messageInput.connectApps")}
-                    </button>
-                  </span>
-                {:else}
-                  {#each mcpServers as server (server.id)}
-                    {@const chatSwitch = hasChatSwitch(server)}
-                    {@const on = chatSwitch
-                      ? !!server.enabled_in_chat
-                      : selectedMcpServers.includes(server.id)}
-                    {@const connected = isConnectorConnected(server)}
-                    {@const needs = needsReconnect(server)}
-                    <div class="connector-row">
-                      <span class="connector-tile">
-                        {#if server.icon}
-                          <img
-                            class="connector-tile__img"
-                            src={server.icon}
-                            alt=""
-                            aria-hidden="true"
-                          />
-                        {:else}
-                          <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M9 2v6" />
-                            <path d="M15 2v6" />
-                            <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
-                            <path d="M12 17v5" />
-                          </svg>
-                        {/if}
-                      </span>
-                      <span class="connector-text">
-                        <span class="connector-name" title={server.name}
-                          >{server.name}</span
-                        >
-                        {#if needs}
-                          <span class="connector-status connector-status--off">
-                            <span
-                              class="connector-dot"
+                  {:else if mcpServersError}
+                    <span class="cx-state cx-state--error">{mcpServersError}</span
+                    >
+                  {:else if mcpServers.length === 0}
+                    <span class="cx-state cx-state--empty">
+                      {$_("chat.messageInput.noConnectors")}
+                      <button
+                        class="cx-link"
+                        type="button"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          closeMenus();
+                          navigate("/settings?tab=integrations");
+                        }}
+                      >
+                        {$_("chat.messageInput.connectApps")}
+                      </button>
+                    </span>
+                  {:else}
+                    {#each visibleRows(mcpServers, toolRowLimits.connectors) as server (server.id)}
+                      {@const chatSwitch = hasChatSwitch(server)}
+                      {@const on = chatSwitch
+                        ? !!server.enabled_in_chat
+                        : selectedMcpServers.includes(server.id)}
+                      {@const connected = isConnectorConnected(server)}
+                      {@const needs = needsReconnect(server)}
+                      <div class="connector-row">
+                        <span class="connector-tile">
+                          {#if server.icon}
+                            <img
+                              class="connector-tile__img"
+                              src={server.icon}
+                              alt=""
                               aria-hidden="true"
-                            ></span>
-                            {reconnectingId === server.id
-                              ? $_("chat.messageInput.connectorReconnecting")
-                              : chatSwitch
-                                ? $_("chat.messageInput.connectorNeedsReconnect")
-                                : $_("chat.messageInput.connectorDisconnected")}
-                          </span>
-                        {/if}
-                      </span>
-                      {#if needs}
-                        <button
-                          type="button"
-                          class="connector-reconnect"
-                          disabled={reconnectingId === server.id}
-                          onclick={(e) => {
-                            e.stopPropagation();
-                            void handleReconnect(server);
-                          }}
-                        >
-                          {#if reconnectingId === server.id}
-                            <span
-                              class="connector-reconnect__spinner"
+                            />
+                          {:else}
+                            <svg
+                              width="18"
+                              height="18"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
                               aria-hidden="true"
-                            ></span>
+                            >
+                              <path d="M9 2v6" />
+                              <path d="M15 2v6" />
+                              <path d="M6 8h12v3a6 6 0 0 1-12 0V8z" />
+                              <path d="M12 17v5" />
+                            </svg>
                           {/if}
-                          {$_("chat.messageInput.connectorReconnect")}
-                        </button>
-                      {/if}
-                      <!-- The switch shows the user's chat preference. In the
-                           chat_tools feed it stays visible for needs-reconnect
-                           connectors too; in the legacy project feed it shows
-                           only for connected connectors (reconnect replaces it). -->
-                      {#if chatSwitch || connected}
-                        <button
-                          type="button"
-                          class="toggle"
-                          class:toggle--on={on}
-                          aria-pressed={on}
-                          aria-label={server.name}
-                          onclick={(e) => {
-                            e.stopPropagation();
-                            onMcpToggle?.(server.id);
-                          }}
-                        ></button>
-                      {/if}
-                    </div>
-                  {/each}
-                {/if}
-              </div>
+                        </span>
+                        <span class="connector-text">
+                          <span class="connector-name" title={server.name}
+                            >{server.name}</span
+                          >
+                          {#if needs}
+                            <span class="connector-status connector-status--off">
+                              <span
+                                class="connector-dot"
+                                aria-hidden="true"
+                              ></span>
+                              {reconnectingId === server.id
+                                ? $_("chat.messageInput.connectorReconnecting")
+                                : chatSwitch
+                                  ? $_("chat.messageInput.connectorNeedsReconnect")
+                                  : $_("chat.messageInput.connectorDisconnected")}
+                            </span>
+                          {/if}
+                        </span>
+                        {#if needs}
+                          <button
+                            type="button"
+                            class="connector-reconnect"
+                            disabled={reconnectingId === server.id}
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              void handleReconnect(server);
+                            }}
+                          >
+                            {#if reconnectingId === server.id}
+                              <span
+                                class="connector-reconnect__spinner"
+                                aria-hidden="true"
+                              ></span>
+                            {/if}
+                            {$_("chat.messageInput.connectorReconnect")}
+                          </button>
+                        {/if}
+                        <!-- The switch shows the user's chat preference. In the
+                             chat_tools feed it stays visible for needs-reconnect
+                             connectors too; in the legacy project feed it shows
+                             only for connected connectors (reconnect replaces it). -->
+                        {#if chatSwitch || connected}
+                          <button
+                            type="button"
+                            class="toggle"
+                            class:toggle--on={on}
+                            aria-pressed={on}
+                            aria-label={server.name}
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              onMcpToggle?.(server.id);
+                            }}
+                          ></button>
+                        {/if}
+                      </div>
+                    {/each}
+                    {@render loadMoreButton("connectors", mcpServers.length)}
+                  {/if}
+                </div>
 
-              <div class="tp-divider" aria-hidden="true"></div>
+                <div class="tp-divider" aria-hidden="true"></div>
 
-              <!-- Skills own their rows + inline empty state via SkillPicker,
-                   which keeps the Tools-chip badge count in sync. -->
-              <div class="tools-skills">
-                <span class="tools-section-label"
-                  >{$_("chat.skills.label")}</span
-                >
-                <SkillPicker
-                  bind:this={skillPicker}
-                  {conversationId}
-                  bind:pendingSkillIds
-                  bind:selectedCount={activeSkillCount}
-                  bind:catalog={skillCatalog}
-                />
+                <!-- Skills own their rows + inline empty state via SkillPicker,
+                     which keeps the Tools-chip badge count in sync. -->
+                <div class="tools-skills">
+                  <span class="tools-section-label" id="tools-skills-label"
+                    >{$_("chat.skills.label")}</span
+                  >
+                  <SkillPicker
+                    bind:this={skillPicker}
+                    {conversationId}
+                    bind:pendingSkillIds
+                    {pendingSkillLinks}
+                    bind:selectedCount={activeSkillCount}
+                    bind:catalog={skillCatalog}
+                    limit={toolRowLimits.skills}
+                  />
+                  {@render loadMoreButton("skills", skillCatalog.length)}
+                </div>
               </div>
 
               <div class="tp-divider" aria-hidden="true"></div>
@@ -3992,6 +4050,38 @@ SPDX-License-Identifier: Apache-2.0
     overscroll-behavior: contain;
   }
 
+  /* One slim scrollbar for every composer menu. Tools and the model picker scroll
+     a list inside the panel; the other menus scroll the panel itself. */
+  .dropdown-panel::-webkit-scrollbar,
+  .model-picker__list::-webkit-scrollbar,
+  .tools-menu__list::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .dropdown-panel::-webkit-scrollbar-track,
+  .model-picker__list::-webkit-scrollbar-track,
+  .tools-menu__list::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .dropdown-panel::-webkit-scrollbar-thumb,
+  .model-picker__list::-webkit-scrollbar-thumb,
+  .tools-menu__list::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: var(--gx-scroll-thumb);
+  }
+
+  /* Firefox has no ::-webkit-scrollbar. Chrome must not see these: they would
+     switch off the rules above. */
+  @supports not selector(::-webkit-scrollbar) {
+    .dropdown-panel,
+    .model-picker__list,
+    .tools-menu__list {
+      scrollbar-width: thin;
+      scrollbar-color: var(--gx-scroll-thumb) transparent;
+    }
+  }
+
   .dropdown-anchor.opens-down .dropdown-panel {
     bottom: auto;
     top: calc(100% + 8px);
@@ -4109,6 +4199,11 @@ SPDX-License-Identifier: Apache-2.0
     gap: 8px;
     overflow-y: auto;
     overscroll-behavior: contain;
+    /* The slim scrollbar runs in the panel's own padding; its reserved gutter
+       keeps the rows lined up with the search field, scrolling or not. */
+    scrollbar-gutter: stable;
+    margin-inline-end: -8px;
+    padding-inline-end: 4px;
   }
 
   .model-search {
@@ -4467,14 +4562,24 @@ SPDX-License-Identifier: Apache-2.0
   /* ---- tools menu ---- */
   /* Slim, flat layout (design: grengin-tools-picker): CONNECTORS and SKILLS
      sit directly in the panel, parted by hairlines, with a single centred
-     "+ Manage Skills & Connectors" link. No header, no filled box. The panel
-     never scrolls as a whole — the connectors list takes the leftover height
-     and scrolls alone, keeping the skills rows and footer always reachable. */
+     "+ Manage Skills & Connectors" link. No header, no filled box. Connectors
+     and skills scroll together in .tools-menu__list; the footer stays outside
+     it, so the link is reachable however long the lists get. */
   .tools-menu {
     width: 340px;
     max-height: min(560px, var(--dropdown-max-h, calc(100vh - 140px)));
     gap: 0;
     overflow: hidden;
+  }
+
+  .tools-menu__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* The slim scrollbar runs in the panel's own padding, clear of the switches. */
+    margin-inline-end: -8px;
+    padding-inline-end: 12px;
   }
 
   /* A single hairline divides the two sections and fences off the footer. */
@@ -4496,21 +4601,11 @@ SPDX-License-Identifier: Apache-2.0
     flex-shrink: 0;
   }
 
-  .tools-skills {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-
+  .tools-skills,
   .tools-connectors {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    flex: 1 1 auto;
-    min-height: 60px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   .connector-row {
@@ -4648,6 +4743,33 @@ SPDX-License-Identifier: Apache-2.0
   .toggle--on {
     background: var(--gx-cx-toggle-on);
     justify-content: flex-end;
+  }
+
+  .tools-load-more {
+    align-self: center;
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-family: var(--gx-font);
+    font-weight: 600;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--gx-cx-footer-link);
+    cursor: pointer;
+  }
+
+  .tools-load-more:hover {
+    background: var(--gx-cx-tile-bg);
+  }
+
+  .tools-load-more:focus-visible {
+    outline: 2px solid var(--gx-org-primary-500);
+    outline-offset: 1px;
   }
 
   /* One footer link, shared by the tools menu and the model picker, so

@@ -635,6 +635,16 @@ export interface AIEngineModel {
     function_calling?: boolean;
     streaming?: boolean;
   };
+  /** USD per million tokens; null when the registry has no price. */
+  input_token_rate?: number | null;
+  output_token_rate?: number | null;
+  image_output_token_rate?: number | null;
+  /**
+   * Badge codes, the same ones `ModelInfo` carries on GET /models. Absent until
+   * the API sends them for this endpoint — see `engineModelBadges`.
+   */
+  specialty?: string;
+  price_tier?: string;
 }
 
 export interface AIEngineModels {

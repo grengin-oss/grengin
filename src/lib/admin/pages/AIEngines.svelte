@@ -24,6 +24,7 @@ SPDX-License-Identifier: Apache-2.0
     specialtyLabel,
     priceTierLabel,
     shouldShowSpecialtyBadge,
+    engineModelBadges,
   } from "../../features/chat/modelCatalog.js";
   import { getLocalizedError } from "../../utils/errorLocalization.js";
   import {
@@ -272,29 +273,10 @@ SPDX-License-Identifier: Apache-2.0
    */
   let providerModelCounts = $state<Record<string, number>>({});
 
-  /**
-   * Per-model catalog metadata from GET /models (specialty + price tier), keyed
-   * by `<providerKeyOrName>::<modelId>` (both lower-cased). Lets the admin
-   * Configure screen show the same "fast / cheap" badges — with descriptions —
-   * that end users see, by joining the public catalog to the engine's models.
-   * The admin models endpoint itself doesn't carry these fields.
-   */
-  let modelCatalogMeta = $state<
-    Record<string, { specialty?: string; price_tier?: string }>
-  >({});
   /** Specialty catalog (codes → English label + description) from GET /models. */
   let catalogSpecialties = $state<SpecialtyInfo[]>([]);
   /** Price-tier catalog (codes → English label) from GET /models. */
   let catalogPriceTiers = $state<PriceTierInfo[]>([]);
-
-  /** Catalog metadata for one engine model, or undefined when the catalog omits it. */
-  function catalogMetaFor(
-    engineKey: string | undefined,
-    modelId: string | undefined,
-  ): { specialty?: string; price_tier?: string } | undefined {
-    if (!engineKey || !modelId) return undefined;
-    return modelCatalogMeta[`${engineKey.toLowerCase()}::${modelId.toLowerCase()}`];
-  }
 
   /** The human description for a specialty code, from the catalog (for tooltips). */
   function specialtyDescription(code: string | undefined): string | undefined {
@@ -596,15 +578,6 @@ SPDX-License-Identifier: Apache-2.0
       const providers = catalog.providers;
       const map: Record<string, { icon?: string; icon_dark?: string }> = {};
       const counts: Record<string, number> = {};
-      const meta: Record<string, { specialty?: string; price_tier?: string }> = {};
-      const recordMeta = (brandKey: string | undefined, model: { key?: string; name?: string; specialty?: string; price_tier?: string }) => {
-        if (!brandKey) return;
-        const entry = { specialty: model.specialty, price_tier: model.price_tier };
-        if (model.key) meta[`${brandKey.toLowerCase()}::${model.key.toLowerCase()}`] = entry;
-        // Also key by display name: the admin endpoint's model_id usually matches
-        // the catalog key, but some engines surface the name instead.
-        if (model.name) meta[`${brandKey.toLowerCase()}::${model.name.toLowerCase()}`] = entry;
-      };
       for (const provider of providers ?? []) {
         const mark = { icon: provider.icon, icon_dark: provider.icon_dark };
         const total = provider.models?.length ?? 0;
@@ -616,22 +589,16 @@ SPDX-License-Identifier: Apache-2.0
           map[provider.name.toLowerCase()] = mark;
           counts[provider.name.toLowerCase()] = total;
         }
-        for (const model of provider.models ?? []) {
-          recordMeta(provider.key, model);
-          recordMeta(provider.name, model);
-        }
       }
       providerIcons = map;
       providerModelCounts = counts;
-      modelCatalogMeta = meta;
       catalogSpecialties = catalog.specialties ?? [];
       catalogPriceTiers = catalog.price_tiers ?? [];
     } catch {
-      // Logos/metadata are decoration — fall back to the initial-letter tile and
-      // no badges.
+      // Logos and labels are decoration — fall back to the initial-letter tile and
+      // the badge labels the webapp translates itself.
       providerIcons = {};
       providerModelCounts = {};
-      modelCatalogMeta = {};
       catalogSpecialties = [];
       catalogPriceTiers = [];
     }
@@ -2692,11 +2659,8 @@ SPDX-License-Identifier: Apache-2.0
                 {@const isDefaultModel =
                   model.model_id === store.formData.default_model}
                 {@const modelLabelId = `model-name-${model.model_id}`}
-                {@const catalogMeta = catalogMetaFor(
-                  store.selectedEngine?.engine_key,
-                  model.model_id,
-                )}
-                {@const specialtyDesc = specialtyDescription(catalogMeta?.specialty)}
+                {@const badges = engineModelBadges(model)}
+                {@const specialtyDesc = specialtyDescription(badges.specialty)}
                 <div class="model-row" class:model-row--dim={!checked}>
                   <button
                     class="model-check"
@@ -2743,24 +2707,22 @@ SPDX-License-Identifier: Apache-2.0
                           {$_("aiEngines.modelWhitelist.defaultBadge")}
                         </span>
                       {/if}
-                      {#if catalogMeta}
-                        {#if shouldShowSpecialtyBadge(catalogMeta.specialty)}
-                          <span
-                            class="catalog-badge catalog-badge--specialty"
-                            style="--pill-h: {specialtyHue(catalogMeta.specialty)}"
-                            title={specialtyDesc ?? undefined}
-                          >
-                            {specialtyLabel(catalogMeta.specialty, catalogSpecialties, $_)}
-                          </span>
-                        {/if}
-                        {#if catalogMeta.price_tier}
-                          <span
-                            class="catalog-badge catalog-badge--price"
-                            style="--pill-h: {priceHue(catalogMeta.price_tier)}"
-                          >
-                            {priceTierLabel(catalogMeta.price_tier, catalogPriceTiers, $_)}
-                          </span>
-                        {/if}
+                      {#if shouldShowSpecialtyBadge(badges.specialty)}
+                        <span
+                          class="catalog-badge catalog-badge--specialty"
+                          style="--pill-h: {specialtyHue(badges.specialty)}"
+                          title={specialtyDesc ?? undefined}
+                        >
+                          {specialtyLabel(badges.specialty, catalogSpecialties, $_)}
+                        </span>
+                      {/if}
+                      {#if badges.price_tier}
+                        <span
+                          class="catalog-badge catalog-badge--price"
+                          style="--pill-h: {priceHue(badges.price_tier)}"
+                        >
+                          {priceTierLabel(badges.price_tier, catalogPriceTiers, $_)}
+                        </span>
                       {/if}
                     </span>
                     <span class="model-id">{model.model_id}</span>

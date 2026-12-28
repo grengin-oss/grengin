@@ -194,6 +194,14 @@ SPDX-License-Identifier: Apache-2.0
     background: color-mix(in oklab, var(--gx-org-danger) 88%, black);
   }
 
+  /* The danger ink turns pale in dark mode, too light under white text. */
+  @media (prefers-color-scheme: dark) {
+    .btn-danger,
+    .btn-danger:hover:not(:disabled) {
+      background: rgb(220, 38, 38);
+    }
+  }
+
   .btn-cancel:disabled,
   .btn-danger:disabled {
     opacity: 0.6;

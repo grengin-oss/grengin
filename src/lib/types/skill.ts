@@ -180,6 +180,14 @@ export interface SkillUpdateRequest {
 }
 
 /** POST /conversations/{id}/skills */
+/** Skills staged in a new chat, being linked to the conversation it became. */
+export interface PendingSkillLinks {
+  conversationId: string;
+  skillIds: string[];
+  /** Settles once every link request has finished, whether or not it succeeded. */
+  done: Promise<void>;
+}
+
 export interface LinkSkillRequest {
   skill_id: string;
 }

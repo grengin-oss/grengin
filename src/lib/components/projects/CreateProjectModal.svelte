@@ -10,17 +10,7 @@ SPDX-License-Identifier: Apache-2.0
   import type { Project, CreateProjectPayload, ProjectCategory } from '../../types/project';
   import { toast } from '../Toaster.svelte';
   import CategoryIcon from './CategoryIcon.svelte';
-
-  const categoryColors: Record<ProjectCategory, { bg: string, text: string, border: string }> = {
-    research: { bg: 'rgba(59, 130, 246, 0.12)', text: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)' },
-    planning: { bg: 'rgba(249, 115, 22, 0.12)', text: '#f97316', border: 'rgba(249, 115, 22, 0.3)' },
-    code: { bg: 'rgba(139, 92, 246, 0.12)', text: '#8b5cf6', border: 'rgba(139, 92, 246, 0.3)' },
-    meetings: { bg: 'rgba(16, 185, 129, 0.12)', text: '#10b981', border: 'rgba(16, 185, 129, 0.3)' },
-    onboarding: { bg: 'rgba(99, 102, 241, 0.12)', text: '#6366f1', border: 'rgba(99, 102, 241, 0.3)' },
-    brainstorms: { bg: 'rgba(236, 72, 153, 0.12)', text: '#ec4899', border: 'rgba(236, 72, 153, 0.3)' },
-    writing: { bg: 'rgba(234, 179, 8, 0.12)', text: '#eab308', border: 'rgba(234, 179, 8, 0.3)' },
-    design: { bg: 'rgba(6, 182, 212, 0.12)', text: '#06b6d4', border: 'rgba(6, 182, 212, 0.3)' },
-  };
+  import { categoryColors } from './categoryColors';
 
   interface Props {
     isOpen: boolean;
@@ -377,6 +367,20 @@ SPDX-License-Identifier: Apache-2.0
     color: var(--gx-tx-chip-icon-fg);
   }
 
+  /* The same slim scrollbar as the composer menus, for this dialog only. */
+  :global(.modal-body:has(> .project-form))::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  :global(.modal-body:has(> .project-form))::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :global(.modal-body:has(> .project-form))::-webkit-scrollbar-thumb {
+    border-radius: 2px;
+    background: var(--gx-scroll-thumb);
+  }
+
   /* The dialog body is a column flex container with `align-items: flex-start`,
      so a `width: auto` child is sized to its max-content rather than
      stretched — the form has to claim the width explicitly or its fields
@@ -517,9 +521,13 @@ SPDX-License-Identifier: Apache-2.0
     align-self: stretch;
   }
 
+  /* app.css centres every button and keeps its text on one line; these two read
+     as rows, so both start at the same edge and long descriptions wrap. */
   .visibility-option {
     display: flex;
     align-items: flex-start;
+    justify-content: flex-start;
+    white-space: normal;
     gap: 12px;
     align-self: stretch;
     padding: 12px 14px;
@@ -611,12 +619,12 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .btn-primary {
-    background: var(--gx-tx-chip-icon-fg);
+    background: var(--gx-cta);
     color: #fff;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: var(--gx-ac-cta-hover);
+    background: var(--gx-cta-hover);
   }
 
   .btn-cancel:focus-visible,
