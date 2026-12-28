@@ -993,6 +993,49 @@ router.get('/admin/ai-engines', requireAuth, (req, res) => {
   res.json(Array.from(aiEngines.values()))
 })
 
+// Grengin workspace status — backs the Overview "Credit balance" card
+// (ENGG-570). A connected workspace with a real balance so the card renders;
+// amounts are microdollars (1e-6 USD). Mirrors the design: $44.84 of $50.00.
+// Declared before the `/admin/ai-engines/:engineKey` routes so the literal path
+// is matched first.
+router.get('/admin/ai-engines/grengin/status', requireAuth, (_req, res) => {
+  res.json({
+    installed: true,
+    local_enabled: true,
+    connection_state: 'connected',
+    engine_state: 'on',
+    balance_microdollars: 50_000_000, // $50.00 purchased
+    available_microdollars: 44_840_000, // $44.84 spendable
+    low_balance_microdollars: 5_000_000, // $5.00 low-balance threshold
+    balance_url: 'https://grengin.com/workspace/billing',
+    top_up_url: 'https://grengin.com/workspace/billing/top-up',
+    observed_at: new Date().toISOString(),
+    stale: false,
+    error_code: null,
+  })
+})
+
+// Monthly department-budget summary — backs the Overview "This month's
+// department budget" card (ENGG-570). Monthly budgets only. Mirrors the design:
+// $5.16 used of $30.00 across 3 departments, resetting Jan 1.
+router.get('/admin/budgets/monthly-summary', requireAuth, (_req, res) => {
+  const now = new Date()
+  const periodStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+  )
+  const periodEnd = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+  )
+  res.json({
+    total_allocated: 30.0,
+    total_used: 5.16,
+    used_ratio: 0.172,
+    department_count: 3,
+    period_start: periodStart.toISOString(),
+    period_end: periodEnd.toISOString(),
+  })
+})
+
 // Create an engine. Two shapes hit this one endpoint:
 //   • Connect a known provider — { engine_key, api_key } from "Browse Providers".
 //   • Add a custom engine — { display_name, base_url, plugin_config, api_key? }.

@@ -12,6 +12,12 @@ SPDX-License-Identifier: Apache-2.0
   import ArtifactPanel from "./ArtifactPanel.svelte";
   import MessageScrollNavigator from "./MessageScrollNavigator.svelte";
   import UsageMeter from "./UsageMeter.svelte";
+  import BudgetBanner from "./BudgetBanner.svelte";
+  import {
+    getMyBudget,
+    requestBudgetRaise,
+    type MyBudgetStatus,
+  } from "../../../api/budget";
   import { streamedToItems, type ArtifactItem, type StreamedArtifact } from "../artifacts";
   import type {
     MergedToolResult,
@@ -74,6 +80,7 @@ SPDX-License-Identifier: Apache-2.0
     getProjectDetail,
   } from "../../../api/projectsApi";
   import { linkSkill } from "../../../api/skills.js";
+  import { navigate } from "svelte-routing";
   import { _, locale } from "svelte-i18n";
   import { get } from "svelte/store";
   import { ApiError } from "../../../api/client";
@@ -273,10 +280,42 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // Live usage meter: this conversation's running cost/tokens, refreshed after
-  // each turn. There is no per-user budget API, so the meter shows spend plus
-  // context-window usage (tokens vs. the model's window) rather than a budget.
+  // each turn, shown alongside context-window usage.
   let conversationCost = $state(0);
   let conversationTokens = $state(0);
+
+  // The signed-in user's department budget (GET /me/budget), when one is configured. Drives the
+  // meter's budget section/pill and the banner above the composer. Refreshed on open and after each
+  // turn finishes, since spend only changes at turn end (or when an admin edits the budget).
+  let budget = $state<MyBudgetStatus | null>(null);
+  let budgetRequesting = $state(false);
+
+  async function refreshBudget() {
+    try {
+      budget = await getMyBudget();
+    } catch {
+      // Non-fatal: the meter simply falls back to spend + context usage.
+    }
+  }
+
+  async function handleRequestBudgetRaise() {
+    if (budgetRequesting) return;
+    budgetRequesting = true;
+    try {
+      const result = await requestBudgetRaise();
+      toast.success(
+        $_(
+          result.already_requested
+            ? "chat.usage.raiseAlready"
+            : "chat.usage.raiseSent",
+        ),
+      );
+    } catch {
+      toast.error($_("chat.usage.raiseFailed"));
+    } finally {
+      budgetRequesting = false;
+    }
+  }
 
   // Seed the running per-conversation totals from a freshly fetched conversation.
   function applyConversationTotals(conv: { total_cost?: number; total_tokens?: number } | null) {
@@ -694,12 +733,38 @@ SPDX-License-Identifier: Apache-2.0
     isImageModel(findModel(providers, selectedModel, selectedProvider)?.model),
   );
 
-  // Context window of the selected model, from the registry. Lets the usage meter
-  // show a real progress bar (this chat's tokens vs. the window) without a budget
-  // API — the backend doesn't implement /me/budget, so this is the always-on bar.
-  let contextWindow = $derived(
-    findModel(providers, selectedModel, selectedProvider)?.model?.context_window ?? 0,
-  );
+  // Context window of the selected model, from the registry — the ceiling the
+  // usage meter draws this chat's context fill against. grengin-api reports this
+  // as `max_input_tokens`; other registries use `context_window`, so accept both.
+  let contextWindow = $derived.by(() => {
+    const m = findModel(providers, selectedModel, selectedProvider)?.model;
+    return m?.context_window ?? m?.max_input_tokens ?? 0;
+  });
+
+  // How full the context window is *right now*: the latest message's input +
+  // output tokens (the prompt the next turn carries plus its reply). This is the
+  // live occupancy the meter grades, distinct from `conversationTokens`, which is
+  // the session's cumulative spend. Falls back to the newest message that reports
+  // usage, and to 0 on a fresh chat.
+  let contextTokens = $derived.by(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const u = messages[i]?.usage;
+      if (u) {
+        const total = (u.input_tokens ?? 0) + (u.output_tokens ?? 0);
+        if (total > 0) return total;
+      }
+    }
+    return 0;
+  });
+
+  // "Start a new chat" from the usage meter's context guidance — mirrors the
+  // sidebar's New-chat action (drop ?chatId, then focus the composer).
+  function startNewChat() {
+    navigate("/");
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("focusChatInput"));
+    }, 50);
+  }
 
   // Browser-tab title. Reflects the open conversation's title, falling back to
   // the app name when no conversation is selected. Updates reactively on rename.
@@ -1542,6 +1607,9 @@ SPDX-License-Identifier: Apache-2.0
             const turnTokens = u?.usage?.total_tokens ?? u?.total_tokens;
             if (typeof turnCost === "number") conversationCost += turnCost;
             if (typeof turnTokens === "number") conversationTokens += turnTokens;
+            // This turn's spend changed the department budget; pull the fresh status so the meter
+            // and any banner reflect it (fire-and-forget — the running totals above already moved).
+            refreshBudget();
           }
 
           let updatedMergedWebSearch = null;
@@ -2442,6 +2510,7 @@ SPDX-License-Identifier: Apache-2.0
     loadConversationFromUrl();
     loadModels();
     loadMcpServers();
+    refreshBudget();
 
     // Focus the chat input if nothing else is focused
     if (!document.activeElement || document.activeElement === document.body) {
@@ -2537,6 +2606,11 @@ SPDX-License-Identifier: Apache-2.0
       <div class="spacer-40" aria-hidden="true"></div>
 
       <div class="input-section">
+        <BudgetBanner
+          {budget}
+          requesting={budgetRequesting}
+          onRequestMore={handleRequestBudgetRaise}
+        />
         <MessageInput
           bind:this={messageInput}
           onSend={handleSendMessage}
@@ -2575,7 +2649,25 @@ SPDX-License-Identifier: Apache-2.0
           {conversationId}
           bind:pendingSkillIds
         />
-        <span class="disclaimer">{$_("chat.emptyState.aiDisclaimer")}</span>
+        <!-- Mirror the composer meta bar so the usage/department-budget meter (its
+             popover) is reachable on the empty chat too, not only mid-conversation
+             (ENGG-570). On a fresh chat there is no spend yet, so the meter shows
+             only when a department budget is configured and leads with it. -->
+        <div class="composer-meta-bar">
+          <div class="meta-spacer" aria-hidden="true"></div>
+          <span class="disclaimer">{$_("chat.emptyState.aiDisclaimer")}</span>
+          <div class="usage-slot">
+            <UsageMeter
+              {conversationCost}
+              {conversationTokens}
+              {contextWindow}
+              {contextTokens}
+              {budget}
+              modelName={findModel(providers, selectedModel, selectedProvider)?.model?.name ?? selectedModel}
+              onNewChat={startNewChat}
+            />
+          </div>
+        </div>
       </div>
 
       <div class="spacer-32" aria-hidden="true"></div>
@@ -2866,6 +2958,11 @@ SPDX-License-Identifier: Apache-2.0
             </svg>
           </button>
         {/if}
+        <BudgetBanner
+          {budget}
+          requesting={budgetRequesting}
+          onRequestMore={handleRequestBudgetRaise}
+        />
         <MessageInput
           bind:this={messageInput}
           onSend={handleSendMessage}
@@ -2912,7 +3009,10 @@ SPDX-License-Identifier: Apache-2.0
               {conversationCost}
               {conversationTokens}
               {contextWindow}
+              {contextTokens}
+              {budget}
               modelName={findModel(providers, selectedModel, selectedProvider)?.model?.name ?? selectedModel}
+              onNewChat={startNewChat}
             />
           </div>
         </div>

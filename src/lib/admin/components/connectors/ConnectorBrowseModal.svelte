@@ -10,7 +10,6 @@ the full catalog is shown (from the MCP Servers page).
 <script lang="ts">
   import Modal from '$lib/admin/components/Modal.svelte';
   import ConnectorCard from '$lib/admin/components/connectors/ConnectorCard.svelte';
-  import { toast } from '$lib/components/Toaster.svelte';
   import { _ } from 'svelte-i18n';
   import {
     type ConnectorCatalogEntry,
@@ -214,7 +213,29 @@ the full catalog is shown (from the MCP Servers page).
       </span>
 
       {#if filtered.length === 0}
-        <p class="bp-empty">{$_("admin.connectors.noMatch", { values: { query: query.trim() } })}</p>
+        <div class="bp-noresults">
+          <span class="bp-noresults-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <circle cx="10" cy="10" r="6.5" stroke="currentColor" stroke-width="1.6" />
+              <path d="m19 19-4-4M7 13l6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <p class="bp-noresults-title">
+            {$_("admin.connectors.noMatch", { values: { query: query.trim() } })}
+          </p>
+          <p class="bp-noresults-sub">{$_("admin.connectors.noMatchHint")}</p>
+          <div class="bp-noresults-actions">
+            <button class="bp-noresults-add" type="button" onclick={() => onAddServer?.()}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+              {$_("admin.connectors.noMatchAddCustom", { values: { query: query.trim() } })}
+            </button>
+            <button class="bp-noresults-clear" type="button" onclick={() => (query = '')}>
+              {$_("admin.connectors.clearSearch")}
+            </button>
+          </div>
+        </div>
       {:else}
         <div class="bp-groups">
           {#if suites.length}
@@ -283,24 +304,19 @@ the full catalog is shown (from the MCP Servers page).
       {/if}
     {/if}
 
-    <section class="bp-else">
-      <div>
-        <div class="bp-else-title">{$_("admin.connectors.elseTitle")}</div>
-        <div class="bp-else-sub">{$_("admin.connectors.elseSub")}</div>
-      </div>
-      <div class="bp-else-actions">
-        <button
-          class="bp-link"
-          type="button"
-          onclick={() => toast.success($_("admin.connectors.requestThanks"))}
-        >
-          {$_("admin.connectors.requestTool")}
-        </button>
-        <button class="bp-add-own" type="button" onclick={() => onAddServer?.()}>
-          {$_("admin.connectors.addOwnServer")}
-        </button>
-      </div>
-    </section>
+  {/snippet}
+
+  {#snippet footer()}
+    <div class="bp-footer">
+      <span class="bp-footer-q">{$_("admin.connectors.elseTitle")}</span>
+      <button class="bp-footer-add" type="button" onclick={() => onAddServer?.()}>
+        <svg class="bp-footer-plus" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" />
+          <path d="M12 8.5v7M8.5 12h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        {$_("admin.connectors.addOwnServer")}
+      </button>
+    </div>
   {/snippet}
 </Modal>
 
@@ -426,32 +442,23 @@ the full catalog is shown (from the MCP Servers page).
   .bp-show-more:hover { text-decoration: underline; }
   .bp-show-more:focus-visible { outline: 2px solid var(--gx-org-primary-500); outline-offset: 2px; }
 
-  .bp-else {
-    border-radius: 14px;
-    background: var(--gx-card);
-    border: 1px dashed var(--gx-hair);
+  /* Pinned footer bar — "Can't find your server? ⊕ Add a custom MCP Server". */
+  .bp-footer {
     display: flex;
-    padding: 20px 24px;
-    justify-content: space-between;
     align-items: center;
-    gap: 24px;
+    gap: 10px;
+    flex-wrap: wrap;
   }
-  .bp-else-title {
-    font-weight: 700;
-    font-size: 14.5px;
-    line-height: 21px;
-    color: var(--gx-slate-900);
-  }
-  .bp-else-sub {
+  .bp-footer-q {
     font-weight: 400;
-    font-size: 13px;
-    line-height: 18.85px;
-    color: var(--gx-an-sub);
-    max-width: 620px;
-    margin-top: 2px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--gx-slate-500);
   }
-  .bp-else-actions { display: flex; gap: 14px; align-items: center; flex-shrink: 0; }
-  .bp-link {
+  .bp-footer-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font-weight: 600;
     font-size: 14px;
     line-height: 20px;
@@ -464,44 +471,98 @@ the full catalog is shown (from the MCP Servers page).
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  .bp-link:hover,
-  .bp-link:focus,
-  .bp-link:focus-visible,
-  .bp-link:active {
+  .bp-footer-add:hover,
+  .bp-footer-add:focus,
+  .bp-footer-add:focus-visible,
+  .bp-footer-add:active {
     background: none;
     box-shadow: none;
     transform: none;
   }
-  .bp-link:hover { text-decoration: underline; }
-  .bp-add-own {
-    height: 38px;
+  .bp-footer-add:hover { text-decoration: underline; }
+  .bp-footer-add:focus-visible { outline: 2px solid var(--gx-org-primary-500); outline-offset: 2px; border-radius: 4px; }
+  .bp-footer-plus { display: block; flex-shrink: 0; }
+
+  /* No search results — empty state. */
+  .bp-noresults {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 40px 24px 44px;
+  }
+  .bp-noresults-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gx-an-sub);
+    background: var(--gx-fill-soft);
+    margin-bottom: 16px;
+  }
+  .bp-noresults-icon svg { display: block; }
+  .bp-noresults-title {
+    margin: 0 0 6px;
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--gx-slate-900);
+  }
+  .bp-noresults-sub {
+    margin: 0 0 20px;
+    max-width: 340px;
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--gx-an-sub);
+  }
+  .bp-noresults-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .bp-noresults-add {
+    height: 40px;
     border-radius: 10px;
-    padding: 0 16px;
+    padding: 0 18px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 7px;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 100%;
     white-space: nowrap;
     cursor: pointer;
-    flex-shrink: 0;
-    background: color-mix(in oklch, var(--gx-org-primary-500) 8%, var(--gx-card));
-    border: 1px solid color-mix(in oklch, var(--gx-org-primary-500) 40%, var(--gx-card));
-    color: var(--gx-org-primary-500);
+    background: var(--gx-org-primary-500);
+    border: 1px solid var(--gx-org-primary-500);
+    color: #fff;
     transition: background-color 120ms ease;
   }
-  .bp-add-own:hover { background: color-mix(in oklch, var(--gx-org-primary-500) 14%, var(--gx-card)); }
-  .bp-link:focus-visible,
-  .bp-add-own:focus-visible { outline: 2px solid var(--gx-org-primary-500); outline-offset: 2px; }
+  .bp-noresults-add:hover { background: var(--gx-org-primary-500-hover); border-color: var(--gx-org-primary-500-hover); }
+  .bp-noresults-add svg { display: block; }
+  .bp-noresults-add:focus-visible { outline: 2px solid var(--gx-org-primary-500); outline-offset: 2px; }
+  .bp-noresults-clear {
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 100%;
+    color: var(--gx-an-sub);
+    background: none;
+    border: 0;
+    padding: 4px 8px;
+    cursor: pointer;
+    box-shadow: none;
+  }
+  .bp-noresults-clear:hover { color: var(--gx-slate-900); background: none; text-decoration: underline; }
+  .bp-noresults-clear:focus-visible { outline: 2px solid var(--gx-org-primary-500); outline-offset: 2px; }
 
   @media (max-width: 1000px) {
     .bp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 600px) {
     .bp-cards { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 768px) {
-    .bp-else { flex-direction: column; align-items: flex-start; }
   }
 </style>

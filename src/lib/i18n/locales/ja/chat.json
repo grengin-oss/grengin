@@ -20,7 +20,28 @@
       "optimalDesc": "コンテキストウィンドウはAIのアクティブな作業メモリです。このチャットには十分な空き容量があります。",
       "warningDesc": "コンテキストメモリが75%以上使用されています。制限内に収めるため過去のメッセージが要約される場合があります。",
       "criticalDesc": "コンテキストが上限に近づいています。回答品質を維持しメッセージの切り詰めを防ぐため、新しいチャットを開始してください。",
-      "unspecifiedDesc": "このモデルには固定のコンテキストウィンドウ上限が設定されていません。トークン数と費用は上記で追跡されます。"
+      "unspecifiedDesc": "このモデルには固定のコンテキストウィンドウ上限が設定されていません。トークン数と費用は上記で追跡されます。",
+      "deptBudget": "{department}の予算",
+      "onTrack": "順調",
+      "almostLimit": "上限間近",
+      "limitReached": "上限に到達",
+      "ofLimit": "上限の{percent}%",
+      "percentUsed": "{percent}% 使用",
+      "percentContext": "コンテキスト {percent}%",
+      "ofTokens": "/ {total} トークン",
+      "ofValue": "/ {value}",
+      "newChatStartsAt": "新しいチャットは0から始まります",
+      "startNewChat": "新しいチャットを開始",
+      "ofAmount": "{limit}中{spent}",
+      "leftThisPeriod": "残り{amount}",
+      "sharedBy": "{department}のメンバー全員で共有。管理者が設定します。",
+      "bannerAlmost": "{department}は上限に近づいています。今期の残りは{amount}です。",
+      "bannerBlocked": "{department}はクレジット上限に達しました。新しいメッセージは{date}まで、または管理者が上限を引き上げるまで停止されます。",
+      "bannerExhausted": "{department} は今期の予算に達しました。",
+      "requestMore": "増額を依頼",
+      "raiseSent": "予算管理者にリクエストを送信しました。",
+      "raiseAlready": "今期はすでに増額がリクエストされています。",
+      "raiseFailed": "リクエストを送信できませんでした。もう一度お試しください。"
     },
     "emptyState": {
       "title": "会話を開始",
@@ -205,7 +226,12 @@
     "toolCalls": {
       "searching": "ウェブを検索中",
       "searchedTheWeb": "ウェブを検索しました",
-      "results": "件の結果"
+      "results": "件の結果",
+      "filterPlaceholder": "サイトまたはアドレスでソースを絞り込む",
+      "showingOfResults": "{total} 件中 {shown} 件を表示",
+      "showMore": "さらに {count} 件を表示",
+      "remaining": "残り {count} 件",
+      "noMatches": "フィルターに一致するソースがありません"
     },
     "toolExecution": {
       "timeline": "ツール実行のタイムライン",

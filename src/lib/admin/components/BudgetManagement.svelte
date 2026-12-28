@@ -300,104 +300,128 @@ SPDX-License-Identifier: Apache-2.0
   <DepartmentAllowedModels {department} canEditModels={canEditBudget} />
 
   {#if isEditingBudget}
-    <Modal isOpen={isEditingBudget} onclose={cancelEditing} title={$_('admin.departments.editBudget')}>
-      <div class="budget-form">
+    <Modal
+      isOpen={isEditingBudget}
+      onclose={cancelEditing}
+      title={$_('admin.departments.editBudget')}
+      subtitle={department.name}
+      variant="organization"
+    >
+      {#snippet headerIcon()}
+        <span class="bm-hicon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 8a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2" />
+            <path d="M3 8v9a2 2 0 0 0 2 2h13a1.5 1.5 0 0 0 1.5-1.5V11A1.5 1.5 0 0 0 18 9.5H5A2 2 0 0 1 3 8Z" />
+            <circle cx="16.5" cy="13.5" r="1.1" fill="currentColor" stroke="none" />
+          </svg>
+        </span>
+      {/snippet}
+
+      <div class="bm-form">
         {#if !showSaveBudgetConfirmation}
-          <div class="form-row">
-            <div class="form-group">
-              <label for="budget-amount">{$_('admin.departments.budgetAmount')}</label>
+          <div class="bm-field">
+            <label class="bm-label" for="budget-amount">{$_('admin.departments.budgetAmount')}</label>
+            <div class="bm-amount">
+              <span class="bm-amount__sym" aria-hidden="true">$</span>
               <input
                 id="budget-amount"
+                class="bm-amount__input"
                 type="number"
                 step="0.01"
                 min="0"
+                inputmode="decimal"
                 bind:value={budgetAmount}
                 disabled={isSubmitting}
               />
+              <span class="bm-amount__suffix">/ {$_(`admin.departments.budgetPeriods.${budgetPeriod}`)}</span>
             </div>
-            
-            <div class="form-group">
-              <label for="budget-period">{$_('admin.departments.budgetPeriod')}</label>
-              <select
-                id="budget-period"
-                bind:value={budgetPeriod}
-                disabled={isSubmitting}
-              >
+          </div>
+
+          <div class="bm-field">
+            <label class="bm-label" for="budget-period">{$_('admin.departments.budgetPeriod')}</label>
+            <div class="bm-select">
+              <select id="budget-period" bind:value={budgetPeriod} disabled={isSubmitting}>
                 <option value="daily">{$_('admin.departments.budgetPeriods.daily')}</option>
                 <option value="weekly">{$_('admin.departments.budgetPeriods.weekly')}</option>
                 <option value="monthly">{$_('admin.departments.budgetPeriods.monthly')}</option>
                 <option value="quarterly">{$_('admin.departments.budgetPeriods.quarterly')}</option>
                 <option value="yearly">{$_('admin.departments.budgetPeriods.yearly')}</option>
               </select>
-            </div>
-            
-            <div class="form-group">
-              <label for="action-on-exceed">{$_('admin.departments.actionOnExceed')}</label>
-              <select
-                id="action-on-exceed"
-                bind:value={actionOnExceed}
-                disabled={isSubmitting}
-              >
-                <option value="warn">{$_('admin.departments.actionOnExceedWarn')}</option>
-                <option value="block">{$_('admin.departments.actionOnExceedBlock')}</option>
-              </select>
+              <span class="bm-select__chev" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+              </span>
             </div>
           </div>
-        {/if}
-        
-        {#if !showSaveBudgetConfirmation}
-          <div class="form-actions">
-            <button 
-              class="btn-secondary" 
-              onclick={cancelEditing}
-              disabled={isSubmitting}
-            >
+
+          <div class="bm-field">
+            <span class="bm-label">{$_('admin.departments.actionOnExceed')}</span>
+            <div class="bm-opts" role="group" aria-label={$_('admin.departments.actionOnExceed')}>
+              <button
+                type="button"
+                class="bm-opt bm-opt--warn"
+                class:bm-opt--active={actionOnExceed === 'warn'}
+                aria-pressed={actionOnExceed === 'warn'}
+                onclick={() => (actionOnExceed = 'warn')}
+                disabled={isSubmitting}
+              >
+                <span class="bm-opt__icon bm-opt__icon--warn" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                </span>
+                <span class="bm-opt__title">{$_('admin.departments.actionOnExceedWarn')}</span>
+                <span class="bm-opt__check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="bm-opt bm-opt--block"
+                class:bm-opt--active={actionOnExceed === 'block'}
+                aria-pressed={actionOnExceed === 'block'}
+                onclick={() => (actionOnExceed = 'block')}
+                disabled={isSubmitting}
+              >
+                <span class="bm-opt__icon bm-opt__icon--block" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><line x1="5.64" y1="5.64" x2="18.36" y2="18.36" /></svg>
+                </span>
+                <span class="bm-opt__title">{$_('admin.departments.actionOnExceedBlock')}</span>
+                <span class="bm-opt__check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bm-actions">
+            <button class="bm-btn bm-btn--ghost" onclick={cancelEditing} disabled={isSubmitting}>
               {$_('common.cancel')}
             </button>
-            <button 
-              class="btn-primary" 
-              onclick={saveBudget}
-              disabled={isSubmitting}
-            >
+            <button class="bm-btn bm-btn--primary" onclick={saveBudget} disabled={isSubmitting}>
               {$_('admin.departments.saveBudget')}
             </button>
           </div>
         {:else}
-          <div class="save-confirmation">
-            <div class="confirmation-message">
-              <h4>{$_('admin.departments.confirmBudgetUpdate')}</h4>
-              <p>{$_('admin.departments.confirmBudgetMessage')}</p>
-              <div class="confirmation-details">
-                <div class="detail-row">
-                  <span class="detail-label">{$_('admin.departments.budgetAmount')}:</span>
-                  <span class="detail-value">{formatCurrency(budgetAmount)}</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">{$_('admin.departments.budgetPeriod')}:</span>
-                  <span class="detail-value">{$_(`admin.departments.budgetPeriods.${budgetPeriod}`)}</span>
-                </div>
-                <div class="detail-row">
-                  <span class="detail-label">{$_('admin.departments.actionOnExceed')}:</span>
-                  <span class="detail-value">{actionOnExceed === 'warn' ? $_('admin.departments.actionOnExceedWarn') : $_('admin.departments.actionOnExceedBlock')}</span>
-                </div>
+          <div class="bm-confirm">
+            <h4 class="bm-confirm__title">{$_('admin.departments.confirmBudgetUpdate')}</h4>
+            <p class="bm-confirm__msg">{$_('admin.departments.confirmBudgetMessage')}</p>
+            <div class="bm-summary">
+              <div class="bm-summary__row">
+                <span class="bm-summary__k">{$_('admin.departments.budgetAmount')}</span>
+                <span class="bm-summary__v">{formatCurrency(budgetAmount)} / {$_(`admin.departments.budgetPeriods.${budgetPeriod}`)}</span>
+              </div>
+              <div class="bm-summary__row">
+                <span class="bm-summary__k">{$_('admin.departments.actionOnExceed')}</span>
+                <span class="bm-summary__v">{actionOnExceed === 'warn' ? $_('admin.departments.actionOnExceedWarn') : $_('admin.departments.actionOnExceedBlock')}</span>
               </div>
             </div>
-            <div class="confirmation-actions">
-              <button 
-                class="btn-secondary" 
-                onclick={cancelSaveConfirmation}
-                disabled={isSubmitting}
-              >
-                {$_('common.cancel')}
-              </button>
-              <button 
-                class="btn-primary danger" 
-                onclick={confirmSave}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? $_('admin.common.saving') : $_('admin.departments.confirmAndSave')}
-              </button>
-            </div>
+          </div>
+
+          <div class="bm-actions">
+            <button class="bm-btn bm-btn--ghost" onclick={cancelSaveConfirmation} disabled={isSubmitting}>
+              {$_('common.cancel')}
+            </button>
+            <button class="bm-btn bm-btn--danger" onclick={confirmSave} disabled={isSubmitting}>
+              {isSubmitting ? $_('admin.common.saving') : $_('admin.departments.confirmAndSave')}
+            </button>
           </div>
         {/if}
       </div>
@@ -713,118 +737,379 @@ SPDX-License-Identifier: Apache-2.0
     white-space: nowrap;
   }
 
-  /* ---------------- edit budget modal ---------------- */
-  .budget-form {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    font-family: var(--gx-font);
-  }
-
-  .form-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 16px;
-  }
-
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .form-group label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--gx-slate-500);
-  }
-
-  .form-actions,
-  .confirmation-actions {
-    display: flex;
-    gap: 12px;
-    justify-content: flex-end;
-  }
-
-  .btn-primary {
-    height: 33px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--gx-org-brand);
-    padding: 0 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-family: inherit;
-    font-weight: 600;
-    font-size: 13px;
-    color: #fff;
-    white-space: nowrap;
-    cursor: pointer;
-    box-shadow: none;
-    transition: background-color 120ms ease;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--gx-org-brand-hover);
-    transform: none;
-  }
-
-  .btn-primary:disabled,
+  /* ---------------- edit budget modal (redesigned) ---------------- */
   .btn-secondary:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
 
-  .btn-primary.danger {
-    background: var(--gx-org-danger);
+  /* header budget mark (sits in the organization-variant header) */
+  .bm-hicon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--gx-org-primary-100);
+    color: var(--gx-org-primary-500);
+    flex-shrink: 0;
   }
 
-  .btn-primary.danger:hover:not(:disabled) {
+  .bm-hicon svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .bm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    font-family: var(--gx-font);
+  }
+
+  .bm-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .bm-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--gx-slate-500);
+  }
+
+  /* amount field with $ prefix and /period suffix */
+  .bm-amount {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 50px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    transition: box-shadow 120ms ease;
+  }
+
+  .bm-amount:focus-within {
+    box-shadow:
+      inset 0 0 0 1.5px var(--gx-org-brand),
+      0 0 0 3px color-mix(in oklch, var(--gx-org-brand) 16%, transparent);
+  }
+
+  .bm-amount__sym {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--gx-slate-400);
+    flex-shrink: 0;
+  }
+
+  /* The field's shell owns the border and focus ring (see .bm-amount), so the
+     input itself is stripped of the global input chrome from app.css — its
+     padding, radius, glass background, backdrop blur and brand-ring box-shadow
+     — otherwise it paints a second box inside this one. */
+  .bm-amount__input {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gx-slate-900);
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  .bm-amount__input:focus {
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .bm-amount__input::-webkit-outer-spin-button,
+  .bm-amount__input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .bm-amount__suffix {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gx-slate-400);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* period select with custom chevron */
+  .bm-select {
+    position: relative;
+  }
+
+  .bm-select select {
+    width: 100%;
+    height: 44px;
+    padding: 0 40px 0 14px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--gx-slate-900);
+    appearance: none;
+    -webkit-appearance: none;
+    outline: 0;
+    cursor: pointer;
+  }
+
+  /* Override app.css `select:focus` (glass background + brand-ring) for both
+     mouse and keyboard focus, keeping the card flat with our own ring. */
+  .bm-select select:focus {
+    background: var(--gx-card);
+    box-shadow:
+      inset 0 0 0 1.5px var(--gx-org-brand),
+      0 0 0 3px color-mix(in oklch, var(--gx-org-brand) 16%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .bm-select__chev {
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    color: var(--gx-slate-400);
+    pointer-events: none;
+  }
+
+  .bm-select__chev svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* action-on-exceed toggle cards */
+  .bm-opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .bm-opt {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    text-align: left;
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+
+  .bm-opt:hover:not(:disabled) {
+    background: var(--gx-org-track);
+  }
+
+  .bm-opt:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .bm-opt__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .bm-opt__icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .bm-opt__icon--warn {
+    background: var(--gx-amber-soft);
+    color: var(--gx-amber);
+  }
+
+  .bm-opt__icon--block {
+    background: var(--gx-org-danger-bg);
+    color: var(--gx-org-danger);
+  }
+
+  .bm-opt__title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gx-slate-900);
+  }
+
+  .bm-opt__check {
+    margin-left: auto;
+    display: flex;
+    opacity: 0;
+    transform: scale(0.8);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
+
+  .bm-opt__check svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .bm-opt--active .bm-opt__check {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .bm-opt--warn.bm-opt--active {
+    background: color-mix(in oklch, var(--gx-amber) 8%, var(--gx-card));
+    box-shadow: inset 0 0 0 1.5px var(--gx-amber);
+  }
+
+  .bm-opt--warn.bm-opt--active .bm-opt__check {
+    color: var(--gx-amber);
+  }
+
+  .bm-opt--block.bm-opt--active {
+    background: var(--gx-org-danger-bg);
+    box-shadow: inset 0 0 0 1.5px var(--gx-org-danger);
+  }
+
+  .bm-opt--block.bm-opt--active .bm-opt__check {
+    color: var(--gx-org-danger);
+  }
+
+  /* footer actions — full-bleed divider inside the 24px org body */
+  .bm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 2px -24px 0;
+    padding: 18px 24px 0;
+    border-top: 1px solid var(--gx-hair);
+  }
+
+  .bm-btn {
+    height: 38px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
+  }
+
+  .bm-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .bm-btn--ghost {
+    background: var(--gx-card);
+    box-shadow: inset 0 0 0 1px var(--gx-hair);
+    color: var(--gx-slate-500);
+  }
+
+  .bm-btn--ghost:hover:not(:disabled) {
+    background: var(--gx-org-track);
+  }
+
+  .bm-btn--primary {
+    background: var(--gx-org-brand);
+    color: #fff;
+  }
+
+  .bm-btn--primary:hover:not(:disabled) {
+    background: var(--gx-org-brand-hover);
+  }
+
+  .bm-btn--danger {
+    background: var(--gx-org-danger);
+    color: #fff;
+  }
+
+  .bm-btn--danger:hover:not(:disabled) {
     background: var(--gx-org-danger-hover);
   }
 
-  .save-confirmation {
+  /* confirmation step */
+  .bm-confirm {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
   }
 
-  .confirmation-message h4 {
-    margin: 0 0 8px 0;
+  .bm-confirm__title {
+    margin: 0;
     font-size: 15px;
     font-weight: 700;
     color: var(--gx-slate-900);
   }
 
-  .confirmation-message p {
-    margin: 0 0 12px 0;
+  .bm-confirm__msg {
+    margin: 0;
     font-size: 13px;
+    line-height: 1.5;
     color: var(--gx-slate-500);
   }
 
-  .confirmation-details {
+  .bm-summary {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 16px;
-    border-radius: 8px;
+    padding: 4px 14px;
+    border-radius: 12px;
     background: var(--gx-org-track);
   }
 
-  .detail-row {
+  .bm-summary__row {
     display: flex;
     justify-content: space-between;
     gap: 12px;
+    padding: 10px 0;
     font-size: 13px;
   }
 
-  .detail-label {
+  .bm-summary__row + .bm-summary__row {
+    border-top: 1px solid var(--gx-hair);
+  }
+
+  .bm-summary__k {
     color: var(--gx-slate-500);
   }
 
-  .detail-value {
+  .bm-summary__v {
     font-weight: 600;
     color: var(--gx-slate-900);
   }

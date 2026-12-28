@@ -846,6 +846,16 @@ SPDX-License-Identifier: Apache-2.0
     min-height: 0;
   }
 
+  /* ai-browse pins a slim "Can't find your server?" bar below the scroll. */
+  .modal-content.modal-content--bp .modal-footer {
+    display: flex;
+    align-items: center;
+    padding: 16px 36px;
+    background: var(--gx-page);
+    border-top: 1px solid var(--gx-hair);
+    flex-shrink: 0;
+  }
+
   .modal-content.modal-content--ace .modal-body {
     display: flex;
     flex-direction: column;
@@ -1024,6 +1034,10 @@ SPDX-License-Identifier: Apache-2.0
 
     .modal-content.modal-content--bp .modal-body {
       padding: 20px;
+    }
+
+    .modal-content.modal-content--bp .modal-footer {
+      padding-inline: 20px;
     }
   }
 

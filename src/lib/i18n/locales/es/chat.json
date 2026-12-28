@@ -20,7 +20,28 @@
       "optimalDesc": "La ventana de contexto es la memoria de trabajo activa del modelo. Esta conversación tiene suficiente espacio.",
       "warningDesc": "La memoria de contexto está llena al 75%+. La IA puede comenzar a resumir mensajes anteriores.",
       "criticalDesc": "El contexto está casi lleno. Para mantener la mejor calidad y evitar que se trunquen mensajes, inicia un nuevo chat.",
-      "unspecifiedDesc": "Este modelo no indica un límite fijo de ventana de contexto. El gasto y los tokens se registran arriba."
+      "unspecifiedDesc": "Este modelo no indica un límite fijo de ventana de contexto. El gasto y los tokens se registran arriba.",
+      "deptBudget": "Presupuesto de {department}",
+      "onTrack": "En orden",
+      "almostLimit": "Casi en el límite",
+      "limitReached": "Límite alcanzado",
+      "ofLimit": "{percent} % del límite",
+      "percentUsed": "{percent} % usado",
+      "percentContext": "{percent} % contexto",
+      "ofTokens": "de {total} tokens",
+      "ofValue": "de {value}",
+      "newChatStartsAt": "Un nuevo chat empieza en 0",
+      "startNewChat": "Iniciar un nuevo chat",
+      "ofAmount": "{spent} de {limit}",
+      "leftThisPeriod": "Quedan {amount}",
+      "sharedBy": "Compartido por todo el equipo de {department}. Definido por tu administrador.",
+      "bannerAlmost": "{department} está casi en su límite. Quedan {amount} en este período.",
+      "bannerBlocked": "{department} alcanzó su límite de crédito. Los mensajes nuevos están en pausa hasta el {date} o hasta que tu administrador aumente el límite.",
+      "bannerExhausted": "{department} alcanzó su presupuesto de este período.",
+      "requestMore": "Solicitar más",
+      "raiseSent": "Tu solicitud se envió a los administradores del presupuesto.",
+      "raiseAlready": "Ya se solicitó un aumento en este período.",
+      "raiseFailed": "No se pudo enviar la solicitud. Inténtalo de nuevo."
     },
     "emptyState": {
       "title": "Iniciar una conversación",
@@ -205,7 +226,12 @@
     "toolCalls": {
       "searching": "Buscando en la web",
       "searchedTheWeb": "Buscó en la web",
-      "results": "resultados"
+      "results": "resultados",
+      "filterPlaceholder": "Filtrar fuentes por sitio o dirección",
+      "showingOfResults": "Mostrando {shown} de {total}",
+      "showMore": "Mostrar {count} más",
+      "remaining": "{count} restantes",
+      "noMatches": "Ninguna fuente coincide con tu filtro"
     },
     "toolExecution": {
       "timeline": "Línea de tiempo de ejecución de herramientas",

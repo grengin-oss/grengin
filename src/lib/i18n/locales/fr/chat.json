@@ -20,7 +20,28 @@
       "optimalDesc": "La fenêtre de contexte est la mémoire active du modèle. Cette conversation a amplement d'espace.",
       "warningDesc": "La mémoire de contexte est pleine à plus de 75 %. L'IA peut commencer à résumer les messages précédents.",
       "criticalDesc": "Le contexte est presque plein. Pour conserver une qualité de réponse optimale, démarrez une nouvelle conversation.",
-      "unspecifiedDesc": "Ce modèle n'indique pas de limite de contexte fixe. La dépense et les jetons sont suivis ci-dessus."
+      "unspecifiedDesc": "Ce modèle n'indique pas de limite de contexte fixe. La dépense et les jetons sont suivis ci-dessus.",
+      "deptBudget": "Budget {department}",
+      "onTrack": "Dans les limites",
+      "almostLimit": "Proche de la limite",
+      "limitReached": "Limite atteinte",
+      "ofLimit": "{percent} % de la limite",
+      "percentUsed": "{percent} % utilisé",
+      "percentContext": "{percent} % contexte",
+      "ofTokens": "sur {total} jetons",
+      "ofValue": "sur {value}",
+      "newChatStartsAt": "Une nouvelle conversation démarre à 0",
+      "startNewChat": "Démarrer une nouvelle conversation",
+      "ofAmount": "{spent} sur {limit}",
+      "leftThisPeriod": "{amount} restant",
+      "sharedBy": "Partagé par toute l'équipe {department}. Défini par votre administrateur.",
+      "bannerAlmost": "{department} est proche de sa limite. {amount} restant pour cette période.",
+      "bannerBlocked": "{department} a atteint sa limite de crédit. Les nouveaux messages sont suspendus jusqu'au {date} ou jusqu'à ce que votre administrateur augmente la limite.",
+      "bannerExhausted": "{department} a atteint son budget pour cette période.",
+      "requestMore": "Demander plus",
+      "raiseSent": "Votre demande a été envoyée aux administrateurs du budget.",
+      "raiseAlready": "Une augmentation a déjà été demandée pour cette période.",
+      "raiseFailed": "Échec de l'envoi de la demande. Veuillez réessayer."
     },
     "emptyState": {
       "title": "Démarrer une conversation",
@@ -205,7 +226,12 @@
     "toolCalls": {
       "searching": "Recherche sur le web",
       "searchedTheWeb": "Recherché sur le web",
-      "results": "résultats"
+      "results": "résultats",
+      "filterPlaceholder": "Filtrer les sources par site ou adresse",
+      "showingOfResults": "Affichage de {shown} sur {total}",
+      "showMore": "Afficher {count} de plus",
+      "remaining": "{count} restants",
+      "noMatches": "Aucune source ne correspond à votre filtre"
     },
     "toolExecution": {
       "timeline": "Chronologie d'exécution des outils",

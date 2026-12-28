@@ -20,6 +20,46 @@ export async function getAIEngines(): Promise<AIEngine[]> {
   return response;
 }
 
+/** Whether the workspace is connected to the Grengin service (grengin-api `GrenginConnectionState`). */
+export type GrenginConnectionState =
+  | 'setup_needed'
+  | 'connected'
+  | 'disconnected'
+  | 'unavailable';
+
+/**
+ * `GET /admin/ai-engines/grengin/status` — the Grengin workspace's connection and credit balance,
+ * used by the Overview "Credit balance" card (grengin-api `GrenginStatus`). Amounts are microdollars
+ * (1e-6 USD) and are `null`, never `0`, when the service does not report them, so the card never
+ * shows a false "$0.00". `balance_microdollars` is the total purchased credit; `available_microdollars`
+ * is the current spendable balance; `low_balance_microdollars` is the "Low" threshold.
+ */
+export interface GrenginStatus {
+  installed: boolean;
+  local_enabled: boolean;
+  connection_state: GrenginConnectionState;
+  engine_state: string | null;
+  balance_microdollars: number | null;
+  available_microdollars: number | null;
+  low_balance_microdollars: number | null;
+  balance_url: string | null;
+  top_up_url: string | null;
+  observed_at: string | null;
+  stale: boolean;
+  error_code: string | null;
+}
+
+/**
+ * Fetch the Grengin workspace status (connection + credit balance). Needs the AI-engines view
+ * permission; callers should gate on it and hide the credit card when it is absent or the workspace
+ * is not connected to the Grengin service.
+ */
+export async function getGrenginStatus(): Promise<GrenginStatus> {
+  return request<GrenginStatus>('/admin/ai-engines/grengin/status', {
+    method: 'GET',
+  });
+}
+
 export async function getAIProviderSuggestions(): Promise<{ providers: (AIEngine & { category?: string; model_count?: number })[]; categories: ProviderCategoryDef[] }> {
   const response = await request<{
     providers: Array<{ id: string; name: string; icon?: string | null; icon_dark?: string | null; category?: string; model_count?: number | null }>;
