@@ -303,6 +303,10 @@ SPDX-License-Identifier: Apache-2.0
     budgetRequesting = true;
     try {
       const result = await requestBudgetRaise();
+      if (!result.already_requested && result.notified === 0) {
+        toast.error($_("chat.usage.raiseNobody"));
+        return;
+      }
       toast.success(
         $_(
           result.already_requested

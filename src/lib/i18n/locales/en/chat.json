@@ -41,6 +41,7 @@
       "requestMore": "Request more",
       "raiseSent": "Your request was sent to the budget admins.",
       "raiseAlready": "A raise was already requested this period.",
+      "raiseNobody": "No one can approve this right now, so no request was sent. Please contact your admin.",
       "raiseFailed": "Couldn't send the request. Please try again."
     },
     "skills": {

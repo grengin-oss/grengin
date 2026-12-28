@@ -41,6 +41,7 @@
       "requestMore": "Solicitar más",
       "raiseSent": "Tu solicitud se envió a los administradores del presupuesto.",
       "raiseAlready": "Ya se solicitó un aumento en este período.",
+      "raiseNobody": "Nadie puede aprobarlo en este momento, así que no se envió ninguna solicitud. Contacta con tu administrador.",
       "raiseFailed": "No se pudo enviar la solicitud. Inténtalo de nuevo."
     },
     "emptyState": {
