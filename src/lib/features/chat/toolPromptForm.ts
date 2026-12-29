@@ -38,8 +38,15 @@ export type PromptFormError =
 
 type Json = Record<string, unknown>;
 
-const SECRET =
-  /pass ?(word|phrase|code)|passwd|secret(?!ar)|credential|(api|access|private) ?key|\b(pin|pwd|otp|cvv|cvc)\b|token(?!s? (count|limit|budget|usage)\b)/;
+const SECRET = new RegExp(
+  [
+    'pass ?(word|phrase|code)|passwd|secret(?!ar)|credential',
+    '(api|access|private) ?key',
+    '\\b(pin|pwd|t?otp|mfa|2fa|cvv2?|cvc2?)\\b',
+    '(one ?time|security|verification|auth|authentication|authorization|login|recovery|backup) ?code',
+    'token(?!s? (count|limit|budget|usage)\\b)',
+  ].join('|'),
+);
 /** Plural and numeric means a quantity, such as `max_tokens`; a numeric `token` is a one-time code. */
 const TOKEN_QUANTITY = /\btokens\b/g;
 /** The user picks these rather than typing them, so they can't carry a password or key. */

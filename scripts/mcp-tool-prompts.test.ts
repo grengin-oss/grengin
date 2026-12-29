@@ -51,7 +51,7 @@ assert.deepEqual(fields.map((f) => f.type), ['boolean', 'enum', 'multi-enum', 'e
 assert.deepEqual(fields[1].options, [{ value: 'P-1', label: 'Website' }, { value: 'P-2', label: 'Billing' }]);
 assert.equal(fields[3].options[0].label, 'High');
 
-const asked = (key: string, prop: Record<string, unknown>) =>
+const shown = (key: string, prop: Record<string, unknown>) =>
   readPromptForm({ type: 'object', properties: { [key]: prop } }).withheld.length === 0;
 for (const [key, prop] of [
   ['pin', { type: 'integer' }],
@@ -62,21 +62,33 @@ for (const [key, prop] of [
   ['apiKey', { type: 'string', format: 'email' }],
   ['APIKey', { type: 'string' }],
   ['access_tokens', { type: 'string' }],
+  ['one_time_code', { type: 'string' }],
+  ['oneTimeCode', { type: 'integer' }],
+  ['card_security_code', { type: 'string' }],
+  ['cardSecurityCode', { type: 'integer' }],
+  ['verification_code', { type: 'string' }],
+  ['cvv2', { type: 'integer' }],
+  ['field_3', { type: 'string', title: 'One-time code' }],
   ['field_1', { type: 'integer', title: 'Your PIN' }],
   ['field_2', { type: 'string', format: 'password' }],
 ] as const) {
-  assert.equal(asked(key, prop), false, `${key} is withheld whatever its type`);
+  assert.equal(shown(key, prop), false, `${key} is withheld whatever its type`);
 }
 for (const [key, prop] of [
   ['max_tokens', { type: 'integer' }],
   ['token_limit', { type: 'integer' }],
   ['shipping', { type: 'string' }],
   ['pinned_by', { type: 'string' }],
+  ['country_code', { type: 'string' }],
+  ['one_time_payment', { type: 'number' }],
+  ['security_level', { type: 'integer' }],
+  ['use_one_time_code', { type: 'boolean' }],
+  ['card_security_code', { type: 'string', enum: ['required', 'optional'] }],
   ['reset_password', { type: 'boolean' }],
   ['token_expiry', { type: 'string', format: 'date' }],
   ['secret_store', { type: 'string', enum: ['vault', 'file'] }],
 ] as const) {
-  assert.equal(asked(key, prop), true, `${key} can't carry a password or key`);
+  assert.equal(shown(key, prop), true, `${key} can't carry a password or key`);
 }
 
 const untouched = initialPromptValues(fields);
