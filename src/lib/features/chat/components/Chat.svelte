@@ -36,6 +36,8 @@ SPDX-License-Identifier: Apache-2.0
     regenerateMessageStream,
     switchBranch,
     cancelMessageStream,
+    respondToolDecision,
+    respondElicitation,
     getConversation,
     getChatToolsServers,
     setChatToolPreference,
@@ -43,6 +45,8 @@ SPDX-License-Identifier: Apache-2.0
     ReplayUnavailableError,
     type UploadedFile,
     type ChatStreamCallbacks,
+    type ToolDecision,
+    type ElicitationDecision,
   } from "../../../api/chatApi";
   import type {
     ProviderInfo,
@@ -1583,6 +1587,35 @@ SPDX-License-Identifier: Apache-2.0
             paint();
           }
         },
+        onToolApprovalRequired: (approval) => {
+          gen.visible = true;
+          const existing = pending.mcpApprovalRequests || [];
+          if (!existing.some((r) => r.tool_id === approval.tool_id)) {
+            pending = {
+              ...pending,
+              mcpApprovalRequests: [...existing, approval],
+            };
+            paint();
+          }
+        },
+        onToolElicitationRequired: (elicitation) => {
+          gen.visible = true;
+          const existing = pending.mcpElicitationRequests || [];
+          if (!existing.some((r) => r.tool_id === elicitation.tool_id)) {
+            pending = {
+              ...pending,
+              mcpElicitationRequests: [...existing, elicitation],
+            };
+            paint();
+          }
+        },
+        onToolProgress: (toolId, progress) => {
+          pending = {
+            ...pending,
+            toolProgress: { ...(pending.toolProgress || {}), [toolId]: progress },
+          };
+          paint();
+        },
         onCancelled: () => {
           pending = { ...pending, cancelled: true };
           paint();
@@ -2081,6 +2114,55 @@ SPDX-License-Identifier: Apache-2.0
         ),
       };
     });
+  }
+
+  // The user answered a waiting write step's approval card. Reflect the
+  // decision on the step straight away (so it stops waiting and keeps a record),
+  // then post it; the backend unblocks or declines the paused tool call on the
+  // live reply stream.
+  async function handleToolApprovalDecision(
+    messageId: string,
+    toolId: string,
+    decision: ToolDecision,
+  ) {
+    messages = messages.map((msg) => {
+      if (msg.id !== messageId || !msg.mcpApprovalRequests) return msg;
+      return {
+        ...msg,
+        mcpApprovalRequests: msg.mcpApprovalRequests.map((r) =>
+          r.tool_id === toolId ? { ...r, status: decision } : r,
+        ),
+      };
+    });
+    try {
+      await respondToolDecision(messageId, toolId, decision);
+    } catch (e) {
+      console.error("[chat] tool approval decision failed", e);
+    }
+  }
+
+  // The user answered an MCP elicitation prompt. On `accept`, `content` carries
+  // the filled-in form values. Mirror the step's record, then post the answer.
+  async function handleToolElicitationResponse(
+    messageId: string,
+    toolId: string,
+    decision: ElicitationDecision,
+    content?: Record<string, unknown>,
+  ) {
+    messages = messages.map((msg) => {
+      if (msg.id !== messageId || !msg.mcpElicitationRequests) return msg;
+      return {
+        ...msg,
+        mcpElicitationRequests: msg.mcpElicitationRequests.map((r) =>
+          r.tool_id === toolId ? { ...r, status: decision } : r,
+        ),
+      };
+    });
+    try {
+      await respondElicitation(messageId, toolId, decision, content);
+    } catch (e) {
+      console.error("[chat] elicitation response failed", e);
+    }
   }
 
   // Resume a turn that paused for an MCP OAuth connect (the user has now
@@ -2813,6 +2895,10 @@ SPDX-License-Identifier: Apache-2.0
                 handleMcpAuthError(message.id, serverId, err)}
               onMcpAuthStatusChange={(serverId, status) =>
                 handleMcpAuthStatusChange(message.id, serverId, status)}
+              onToolApprovalDecision={(toolId, decision) =>
+                handleToolApprovalDecision(message.id, toolId, decision)}
+              onToolElicitationResponse={(toolId, decision, content) =>
+                handleToolElicitationResponse(message.id, toolId, decision, content)}
               onShowArtifact={handleShowArtifact}
             />
           {/each}

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Perter Technology Solutions Private Limited
 // SPDX-License-Identifier: Apache-2.0
 
-import type { StreamEvent, ConversationDetail, ConversationList, BudgetWarningMessage, McpAuthRequest } from '../types/chat';
+import type { StreamEvent, ConversationDetail, ConversationList, BudgetWarningMessage, McpAuthRequest, McpApprovalRequest, McpElicitationRequest, ToolProgress } from '../types/chat';
 import type { ChatToolsResponse, ChatPreferenceResponse } from '../types/integrations';
 
 import { API_BASE, request, ApiError, parseErrorDetail, handleUnauthorized } from './client';
@@ -33,6 +33,12 @@ export interface ChatStreamCallbacks {
   onArtifact?: (artifact: { id: string; title: string; contentType: string; content: string; streaming?: boolean }) => void;
   onImageGenerated?: (image: ImageGeneratedEvent) => void;
   onMcpAuthRequired?: (authRequest: McpAuthRequest) => void;
+  /** A write step is waiting for the user's approval (`mcp_approval_required`). */
+  onToolApprovalRequired?: (approval: McpApprovalRequest) => void;
+  /** A tool paused to ask the user for structured input (`mcp_elicitation_required`). */
+  onToolElicitationRequired?: (elicitation: McpElicitationRequest) => void;
+  /** A running tool reported progress (`mcp_tool_progress`). */
+  onToolProgress?: (toolId: string, progress: ToolProgress) => void;
   /**
    * The generation was stopped before it finished — by the server after
    * `cancelMessageStream()` (`cancelled` event), or locally when `signal`
@@ -145,6 +151,43 @@ export async function cancelMessageStream(messageId: string): Promise<void> {
   });
 }
 
+/** The user's answer to a write step waiting for approval (`mcp_approval_required`). */
+export type ToolDecision = 'allow_once' | 'allow_always' | 'deny';
+
+/**
+ * Answer a waiting write step. Posts to the reply's decision endpoint; the
+ * backend unblocks the paused tool call (or declines it) on the live stream.
+ */
+export async function respondToolDecision(
+  messageId: string,
+  toolId: string,
+  decision: ToolDecision,
+): Promise<void> {
+  await request<void>(`/chat/stream/${encodeURIComponent(messageId)}/tool-decision`, {
+    method: 'POST',
+    body: JSON.stringify({ tool_id: toolId, decision }),
+  });
+}
+
+/** The user's answer to an MCP elicitation prompt (`mcp_elicitation_required`). */
+export type ElicitationDecision = 'accept' | 'decline' | 'cancel';
+
+/**
+ * Answer a waiting elicitation prompt. On `accept`, `content` carries the
+ * filled-in form values; the backend feeds the answer back to the paused tool.
+ */
+export async function respondElicitation(
+  messageId: string,
+  toolId: string,
+  decision: ElicitationDecision,
+  content?: Record<string, unknown>,
+): Promise<void> {
+  await request<void>(`/chat/stream/${encodeURIComponent(messageId)}/elicitation`, {
+    method: 'POST',
+    body: JSON.stringify({ tool_id: toolId, decision, content }),
+  });
+}
+
 /**
  * Open an SSE chat stream and dispatch its events to the given callbacks. This
  * is the one SSE parser; `sendMessage`, `editMessageStream` and
@@ -168,7 +211,7 @@ async function streamChat(
   options: ChatStreamCallbacks,
   httpExtras?: StreamHttpExtras,
 ): Promise<void> {
-  const { onResponseDelta, onBudgetWarning, onThinkingDelta, onStreamingStart, onConversationInitialized, onToolCall, onToolResult, onArtifact, onImageGenerated, onMcpAuthRequired, onCancelled, onResponseStopped, onDone, onError, signal } = options;
+  const { onResponseDelta, onBudgetWarning, onThinkingDelta, onStreamingStart, onConversationInitialized, onToolCall, onToolResult, onArtifact, onImageGenerated, onMcpAuthRequired, onToolApprovalRequired, onToolElicitationRequired, onToolProgress, onCancelled, onResponseStopped, onDone, onError, signal } = options;
 
   try {
     const token = getAccessToken();
@@ -472,6 +515,48 @@ async function streamChat(
                   tool_call_id: data.tool_call_id,
                   reconnect: true,
                   status: 'pending',
+                });
+              }
+              break;
+            // A write step is paused for the user's approval. Carries the action,
+            // a short access label, and the arguments the user is reviewing.
+            case 'mcp_approval_required':
+              if (data?.tool_id) {
+                onToolApprovalRequired?.({
+                  tool_id: data.tool_id,
+                  server_id: data.server_id,
+                  server_name: data.server_name,
+                  action: data.action,
+                  access: data.access,
+                  arguments: data.arguments ?? {},
+                  status: 'pending',
+                });
+              }
+              break;
+            // A tool paused to ask the user for input (MCP elicitation). `mode`
+            // is "form" (render requested_schema) or "url" (open url).
+            case 'mcp_elicitation_required':
+              if (data?.tool_id) {
+                onToolElicitationRequired?.({
+                  tool_id: data.tool_id,
+                  server_id: data.server_id,
+                  server_name: data.server_name,
+                  mode: data.mode === 'url' ? 'url' : 'form',
+                  message: data.message ?? '',
+                  requested_schema: data.requested_schema,
+                  url: data.url,
+                  status: 'pending',
+                });
+              }
+              break;
+            // A long-running tool reported progress; one-directional, nothing to
+            // answer. The step shows a progress bar until it completes.
+            case 'mcp_tool_progress':
+              if (data?.tool_id && typeof data.progress === 'number') {
+                onToolProgress?.(data.tool_id, {
+                  progress: data.progress,
+                  total: typeof data.total === 'number' ? data.total : undefined,
+                  message: typeof data.message === 'string' ? data.message : undefined,
                 });
               }
               break;
