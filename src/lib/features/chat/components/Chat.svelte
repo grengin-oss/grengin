@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
     type MyBudgetStatus,
   } from "../../../api/budget";
   import { streamedToItems, type ArtifactItem, type StreamedArtifact } from "../artifacts";
+  import { resolveToolPrompt } from "../toolPromptState";
   import type {
     MergedToolResult,
     ToolCall,
@@ -1509,6 +1510,14 @@ SPDX-License-Identifier: Apache-2.0
           };
           paint();
         },
+        onToolStatus: (toolId, state) => {
+          pending = {
+            ...pending,
+            toolCalls: pending.toolCalls?.map((call) =>
+              call.tool_id === toolId ? { ...call, state } : call),
+          };
+          paint();
+        },
         onToolResult: (toolResult) => {
           const updatedToolResults = [
             ...(pending.toolsResults || []),
@@ -1615,6 +1624,10 @@ SPDX-License-Identifier: Apache-2.0
             };
             paint();
           }
+        },
+        onToolPromptResolved: (resolution) => {
+          pending = resolveToolPrompt(pending, resolution);
+          paint();
         },
         onToolProgress: (toolId, progress) => {
           pending = {
@@ -2162,12 +2175,8 @@ SPDX-License-Identifier: Apache-2.0
     const generation = activeEntry;
     if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
     await respondToolDecision(messageId, toolId, promptId, decision);
-    updateAnsweredPrompt(generation, messageId, (message) => ({
-      ...message,
-      mcpApprovalRequests: message.mcpApprovalRequests?.map((r) =>
-        r.prompt_id === promptId ? { ...r, status: decision } : r,
-      ),
-    }));
+    updateAnsweredPrompt(generation, messageId, (message) =>
+      resolveToolPrompt(message, { prompt_id: promptId, decision }));
   }
 
   async function handleToolElicitationResponse(
@@ -2180,12 +2189,8 @@ SPDX-License-Identifier: Apache-2.0
     const generation = activeEntry;
     if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
     await respondElicitation(messageId, toolId, promptId, decision, content);
-    updateAnsweredPrompt(generation, messageId, (message) => ({
-      ...message,
-      mcpElicitationRequests: message.mcpElicitationRequests?.map((r) =>
-        r.prompt_id === promptId ? { ...r, status: decision } : r,
-      ),
-    }));
+    updateAnsweredPrompt(generation, messageId, (message) =>
+      resolveToolPrompt(message, { prompt_id: promptId, decision }));
   }
 
   // Resume a turn that paused for an MCP OAuth connect (the user has now

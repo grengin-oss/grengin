@@ -6,6 +6,8 @@ import type { ChatToolsResponse, ChatPreferenceResponse } from '../types/integra
 
 import { API_BASE, request, ApiError, parseErrorDetail, handleUnauthorized } from './client';
 import { getAccessToken } from '../features/auth/state.svelte';
+import { parseToolPromptResolution, type ToolPromptResolution } from '../features/chat/toolPromptState';
+import type { ToolCallState } from '../types/toolCall';
 import { buildChatInput, requireChatProvider, type ChatStreamInput } from './chatInput';
 export type { ChatStreamInput } from './chatInput';
 
@@ -30,6 +32,7 @@ export interface ChatStreamCallbacks {
   onBudgetWarning?: (data: BudgetWarningMessage) => void;
   onToolCall?: (toolCall: any) => void;
   onToolResult?: (toolResult: any) => void;
+  onToolStatus?: (toolId: string, state: ToolCallState) => void;
   onArtifact?: (artifact: { id: string; title: string; contentType: string; content: string; streaming?: boolean }) => void;
   onImageGenerated?: (image: ImageGeneratedEvent) => void;
   onMcpAuthRequired?: (authRequest: McpAuthRequest) => void;
@@ -37,6 +40,7 @@ export interface ChatStreamCallbacks {
   onToolApprovalRequired?: (approval: McpApprovalRequest) => void;
   /** A tool paused to ask the user for structured input (`mcp_elicitation_required`). */
   onToolElicitationRequired?: (elicitation: McpElicitationRequest) => void;
+  onToolPromptResolved?: (resolution: ToolPromptResolution) => void;
   /** A running tool reported progress (`mcp_tool_progress`). */
   onToolProgress?: (toolId: string, progress: ToolProgress) => void;
   /**
@@ -213,7 +217,7 @@ async function streamChat(
   options: ChatStreamCallbacks,
   httpExtras?: StreamHttpExtras,
 ): Promise<void> {
-  const { onResponseDelta, onBudgetWarning, onThinkingDelta, onStreamingStart, onConversationInitialized, onToolCall, onToolResult, onArtifact, onImageGenerated, onMcpAuthRequired, onToolApprovalRequired, onToolElicitationRequired, onToolProgress, onCancelled, onResponseStopped, onDone, onError, signal } = options;
+  const { onResponseDelta, onBudgetWarning, onThinkingDelta, onStreamingStart, onConversationInitialized, onToolCall, onToolResult, onToolStatus, onArtifact, onImageGenerated, onMcpAuthRequired, onToolApprovalRequired, onToolElicitationRequired, onToolPromptResolved, onToolProgress, onCancelled, onResponseStopped, onDone, onError, signal } = options;
 
   try {
     const token = getAccessToken();
@@ -422,6 +426,9 @@ async function streamChat(
                   existing.state = data.tool_status.state;
                   existing.status = 'running';
                   onToolCall?.({ ...existing });
+                } else {
+                  // On a resumed fetch, this parser may not have seen the original call.
+                  onToolStatus?.(data.tool_status.tool_id, data.tool_status.state);
                 }
               }
               break;
@@ -564,6 +571,11 @@ async function streamChat(
                 });
               }
               break;
+            case 'mcp_prompt_resolved': {
+              const resolution = parseToolPromptResolution(data);
+              if (resolution) onToolPromptResolved?.(resolution);
+              break;
+            }
             case 'message_end':
               // Handle tokens usage
               break;

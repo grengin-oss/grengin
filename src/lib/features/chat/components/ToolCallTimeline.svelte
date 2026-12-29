@@ -8,6 +8,7 @@ SPDX-License-Identifier: Apache-2.0
   import { _ } from 'svelte-i18n';
   import { copyToClipboard } from '../../../utils/markdown';
   import { renderMarkdown } from '../../../utils/markdown';
+  import { safeHttpsUrl } from '../toolPromptUrl';
 
   interface ToolProgress {
     progress: number;
@@ -364,6 +365,7 @@ SPDX-License-Identifier: Apache-2.0
 
   function deriveStatus(tc: ToolCall, result: ToolResult | undefined): StepStatus {
     if (result) {
+      if (result.state === 'declined') return 'declined';
       return result.status === 'error' || result.output?.isError
         ? 'error'
         : 'completed';
@@ -947,21 +949,23 @@ SPDX-License-Identifier: Apache-2.0
                             </div>
 
                           {:else if content.type === 'resource'}
+                            {@const resourceUrl = safeHttpsUrl(content.uri)}
                             <!-- File / Media view (design "Details" screen). -->
                             {#if content.mimeType?.startsWith('image/') && content.data}
                               <div class="img-wrap">
                                 <img src={`data:${content.mimeType};base64,${content.data}`} alt={content.name || 'Result'} />
                               </div>
-                            {:else if content.mimeType?.startsWith('audio/') && (content.data || content.uri)}
+                            {:else if content.mimeType?.startsWith('audio/') && (content.data || resourceUrl)}
                               <!-- svelte-ignore a11y_media_has_caption -->
-                              <audio class="media-audio" controls src={content.data ? `data:${content.mimeType};base64,${content.data}` : content.uri}></audio>
+                              <audio class="media-audio" controls preload="none" src={content.data ? `data:${content.mimeType};base64,${content.data}` : resourceUrl}></audio>
                             {:else}
-                              <a
+                              <svelte:element
+                                this={resourceUrl ? 'a' : 'span'}
                                 class="file-chip"
-                                href={content.uri || '#'}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class:file-chip--nolink={!content.uri}
+                                href={resourceUrl}
+                                target={resourceUrl ? '_blank' : undefined}
+                                rel={resourceUrl ? 'noopener noreferrer' : undefined}
+                                class:file-chip--nolink={!resourceUrl}
                               >
                                 <svg class="file-chip__ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                   <path d="M14 3v4a1 1 0 0 0 1 1h4"></path>
@@ -969,8 +973,8 @@ SPDX-License-Identifier: Apache-2.0
                                 </svg>
                                 <span class="file-chip__name">{content.name || content.uri || 'File'}</span>
                                 {#if content.mimeType}<span class="file-chip__type">{content.mimeType}</span>{/if}
-                                {#if content.uri}<span class="file-chip__open">Open ↗</span>{/if}
-                              </a>
+                                {#if resourceUrl}<span class="file-chip__open">Open ↗</span>{/if}
+                              </svelte:element>
                             {/if}
                           {/if}
                         {/each}

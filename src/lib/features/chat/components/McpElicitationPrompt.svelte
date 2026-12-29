@@ -13,8 +13,9 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
   import type { McpElicitationRequest } from "../../../types/chat";
-  import { safeElicitationUrl } from "../toolPromptUrl";
+  import { safeHttpsUrl } from "../toolPromptUrl";
   import type { ElicitationDecision } from "../../../api/chatApi";
+  import { ApiError } from "../../../api/client";
 
   interface Props {
     elicitation: McpElicitationRequest;
@@ -30,7 +31,7 @@ SPDX-License-Identifier: Apache-2.0
   let { elicitation, position, onResponse }: Props = $props();
 
   const answered = $derived(elicitation.status !== "pending");
-  const safeUrl = $derived(safeElicitationUrl(elicitation.url));
+  const safeUrl = $derived(safeHttpsUrl(elicitation.url));
   let sending = $state(false);
   let error = $state("");
 
@@ -46,6 +47,7 @@ SPDX-License-Identifier: Apache-2.0
     | "integer"
     | "boolean"
     | "date"
+    | "date-time"
     | "enum";
 
   interface Field {
@@ -71,7 +73,8 @@ SPDX-License-Identifier: Apache-2.0
     if (t === "number") return "number";
     if (fmt === "email") return "email";
     if (fmt === "uri" || fmt === "url") return "url";
-    if (fmt === "date" || fmt === "date-time" || /(^|_)date($|_)/i.test(key))
+    if (fmt === "date-time") return "date-time";
+    if (fmt === "date" || /(^|_)date($|_)/i.test(key))
       return "date";
     return "text";
   }
@@ -115,32 +118,46 @@ SPDX-License-Identifier: Apache-2.0
       .trim();
   }
 
-  // Local form values, keyed by field key. Booleans default to false.
+  // The parent keys the component by prompt ID. Stream updates can recreate
+  // the props, but must not reset values typed into the same prompt.
   let values = $state<Record<string, unknown>>({});
-
-  $effect(() => {
-    const seed: Record<string, unknown> = {};
-    for (const f of fields) seed[f.key] = f.type === "boolean" ? false : "";
-    values = seed;
-  });
 
   function setValue(key: string, v: unknown) {
     values = { ...values, [key]: v };
   }
 
-  function submit(e: Event) {
+  function submit(e: SubmitEvent) {
     e.preventDefault();
     if (answered || sending) return;
-    const content: Record<string, unknown> = {};
+    const content: Record<string, unknown> = Object.create(null);
     for (const f of fields) {
-      const raw = values[f.key];
-      if (f.type === "boolean") content[f.key] = Boolean(raw);
-      else if (f.type === "number" || f.type === "integer") {
-        if (raw !== "" && raw !== null && raw !== undefined)
-          content[f.key] = Number(raw);
-      } else if (raw !== "" && raw !== null && raw !== undefined) {
-        content[f.key] = raw;
+      const raw = Object.hasOwn(values, f.key) ? values[f.key] : undefined;
+      if (f.type === "boolean") {
+        content[f.key] = Boolean(raw);
+        continue;
       }
+      if (raw == null || (typeof raw === "string" && !raw.trim())) {
+        if (f.required) {
+          error = `Enter a value for ${f.title}.`;
+          return;
+        }
+        continue;
+      }
+      if (f.type === "date-time") {
+        const instant = new Date(String(raw));
+        if (!Number.isFinite(instant.getTime())) {
+          error = `Enter a valid date and time for ${f.title}.`;
+          return;
+        }
+        content[f.key] = instant.toISOString();
+      } else {
+        content[f.key] = f.type === "number" || f.type === "integer" ? Number(raw) : raw;
+      }
+    }
+    if (!(e.currentTarget as HTMLFormElement).checkValidity()) {
+      error = "Check the highlighted fields and try again.";
+      (e.currentTarget as HTMLFormElement).reportValidity();
+      return;
     }
     void answer("accept", content);
   }
@@ -151,8 +168,10 @@ SPDX-License-Identifier: Apache-2.0
     error = "";
     try {
       await onResponse(elicitation.tool_id, elicitation.prompt_id, decision, content);
-    } catch {
-      error = "Could not send your response. Try again if this prompt is still active.";
+    } catch (failure) {
+      error = failure instanceof ApiError && failure.status === 422
+        ? "The answer does not match the requested fields. Check your values and try again."
+        : "Could not send your response. Try again if this prompt is still active.";
     } finally {
       sending = false;
     }
@@ -208,7 +227,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
   </section>
 {:else}
-  <form class="elc" onsubmit={submit}>
+  <form class="elc" novalidate onsubmit={submit}>
     <header class="elc__head">
       <span class="elc__avatar" aria-hidden="true">{appInitial}</span>
       <div class="elc__ask">
@@ -254,6 +273,7 @@ SPDX-License-Identifier: Apache-2.0
                 id={`elc-${elicitation.prompt_id}-${field.key}`}
                 class="elc-input"
                 value={String(values[field.key] ?? "")}
+                required={field.required}
                 onchange={(e) => setValue(field.key, e.currentTarget.value)}
               >
                 <option value="" disabled>Choose…</option>
@@ -274,10 +294,13 @@ SPDX-License-Identifier: Apache-2.0
                     ? "url"
                     : field.type === "date"
                       ? "date"
-                      : "text"}
+                      : field.type === "date-time"
+                        ? "datetime-local"
+                        : "text"}
               min={field.min}
               max={field.max}
               step={field.type === "integer" ? "1" : undefined}
+              required={field.required}
               value={String(values[field.key] ?? "")}
               oninput={(e) => setValue(field.key, e.currentTarget.value)}
             />
