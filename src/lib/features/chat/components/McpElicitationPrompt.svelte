@@ -13,6 +13,7 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
   import type { McpElicitationRequest } from "../../../types/chat";
+  import { safeElicitationUrl } from "../toolPromptUrl";
   import type { ElicitationDecision } from "../../../api/chatApi";
 
   interface Props {
@@ -20,14 +21,18 @@ SPDX-License-Identifier: Apache-2.0
     position?: { index: number; total: number };
     onResponse: (
       toolId: string,
+      promptId: string,
       decision: ElicitationDecision,
       content?: Record<string, unknown>,
-    ) => void;
+    ) => Promise<void>;
   }
 
   let { elicitation, position, onResponse }: Props = $props();
 
   const answered = $derived(elicitation.status !== "pending");
+  const safeUrl = $derived(safeElicitationUrl(elicitation.url));
+  let sending = $state(false);
+  let error = $state("");
 
   const appInitial = $derived(
     (elicitation.server_name || "?").trim().charAt(0).toUpperCase() || "?",
@@ -125,7 +130,7 @@ SPDX-License-Identifier: Apache-2.0
 
   function submit(e: Event) {
     e.preventDefault();
-    if (answered) return;
+    if (answered || sending) return;
     const content: Record<string, unknown> = {};
     for (const f of fields) {
       const raw = values[f.key];
@@ -137,27 +142,30 @@ SPDX-License-Identifier: Apache-2.0
         content[f.key] = raw;
       }
     }
-    onResponse(elicitation.tool_id, "accept", content);
+    void answer("accept", content);
   }
 
-  function decline() {
-    if (answered) return;
-    onResponse(elicitation.tool_id, "decline");
-  }
-
-  function cancel() {
-    if (answered) return;
-    onResponse(elicitation.tool_id, "cancel");
+  async function answer(decision: ElicitationDecision, content?: Record<string, unknown>) {
+    if (answered || sending) return;
+    sending = true;
+    error = "";
+    try {
+      await onResponse(elicitation.tool_id, elicitation.prompt_id, decision, content);
+    } catch {
+      error = "Could not send your response. Try again if this prompt is still active.";
+    } finally {
+      sending = false;
+    }
   }
 
   const recordLabel = $derived(
     elicitation.status === "accept"
-      ? "You answered"
+      ? elicitation.mode === "url" ? "Link opened" : "You answered"
       : elicitation.status === "decline"
         ? "Not shared"
         : elicitation.status === "cancel"
           ? "Not run — you cancelled"
-          : "",
+          : "This prompt is no longer active.",
   );
 </script>
 
@@ -181,18 +189,22 @@ SPDX-License-Identifier: Apache-2.0
     <div class="elc-signin__body">
       <p class="elc__q">Continue in {elicitation.server_name}</p>
       <p class="elc__sub">{elicitation.message || "Open the link to finish this step."}</p>
+      {#if safeUrl}
+        <p class="elc__sub" style:overflow-wrap="anywhere">{safeUrl}</p>
+      {/if}
     </div>
+    {#if error}<p role="alert">{error}</p>{/if}
     <div class="elc-signin__actions">
-      <button type="button" class="elc__btn" onclick={decline}>Not now</button>
-      <a
+      <button type="button" class="elc__btn" disabled={sending} onclick={() => answer("decline")}>Not now</button>
+      {#if safeUrl && !sending}<a
         class="elc__btn elc__btn--primary"
-        href={elicitation.url}
+        href={safeUrl}
         target="_blank"
         rel="noopener noreferrer"
-        onclick={() => onResponse(elicitation.tool_id, "accept")}
+        onclick={() => answer("accept")}
       >
         Open {elicitation.server_name}
-      </a>
+      </a>{:else if !safeUrl}<span role="status">The connector did not provide a safe HTTPS link.</span>{/if}
     </div>
   </section>
 {:else}
@@ -222,7 +234,7 @@ SPDX-License-Identifier: Apache-2.0
             <span>{field.title}{field.required ? " *" : ""}</span>
           </label>
         {:else}
-          <label class="elc-field__label" for={`elc-${elicitation.tool_id}-${field.key}`}>
+          <label class="elc-field__label" for={`elc-${elicitation.prompt_id}-${field.key}`}>
             {field.title}{#if field.required}<span class="elc-req"> *</span>{:else}<span class="elc-opt"> (optional)</span>{/if}
           </label>
           {#if field.type === "enum" && field.options}
@@ -239,7 +251,7 @@ SPDX-License-Identifier: Apache-2.0
               </div>
             {:else}
               <select
-                id={`elc-${elicitation.tool_id}-${field.key}`}
+                id={`elc-${elicitation.prompt_id}-${field.key}`}
                 class="elc-input"
                 value={String(values[field.key] ?? "")}
                 onchange={(e) => setValue(field.key, e.currentTarget.value)}
@@ -252,7 +264,7 @@ SPDX-License-Identifier: Apache-2.0
             {/if}
           {:else}
             <input
-              id={`elc-${elicitation.tool_id}-${field.key}`}
+              id={`elc-${elicitation.prompt_id}-${field.key}`}
               class="elc-input"
               type={field.type === "number" || field.type === "integer"
                 ? "number"
@@ -277,10 +289,11 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     {/each}
 
+    {#if error}<p role="alert">{error}</p>{/if}
     <footer class="elc__actions">
-      <button type="button" class="elc__link" onclick={cancel}>Cancel step</button>
-      <button type="button" class="elc__btn" onclick={decline}>Don't share</button>
-      <button type="submit" class="elc__btn elc__btn--primary">Send</button>
+      <button type="button" class="elc__link" disabled={sending} onclick={() => answer("cancel")}>Cancel step</button>
+      <button type="button" class="elc__btn" disabled={sending} onclick={() => answer("decline")}>Don't share</button>
+      <button type="submit" class="elc__btn elc__btn--primary" disabled={sending}>{sending ? "Sending…" : "Send"}</button>
     </footer>
   </form>
 {/if}

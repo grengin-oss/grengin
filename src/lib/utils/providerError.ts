@@ -76,7 +76,7 @@ const DEFAULT_MESSAGE_KEY = 'provider_error';
  * generically. Gated on the backend's provider-plugin signature so errors that
  * already carry meaningful text are never rewritten.
  */
-export function isProviderPluginError(error: unknown): error is ApiError {
+export function isProviderPluginError(error: unknown): boolean {
   if (!(error instanceof ApiError) || !error.isRichError()) return false;
   if (error.descriptionKey === STREAM_PROVIDER_ERROR_KEY) return true;
   const probe = `${error.description || ''} ${error.params?.message || ''}`;

@@ -161,11 +161,12 @@ export type ToolDecision = 'allow_once' | 'allow_always' | 'deny';
 export async function respondToolDecision(
   messageId: string,
   toolId: string,
+  promptId: string,
   decision: ToolDecision,
 ): Promise<void> {
   await request<void>(`/chat/stream/${encodeURIComponent(messageId)}/tool-decision`, {
     method: 'POST',
-    body: JSON.stringify({ tool_id: toolId, decision }),
+    body: JSON.stringify({ tool_id: toolId, prompt_id: promptId, decision }),
   });
 }
 
@@ -179,12 +180,13 @@ export type ElicitationDecision = 'accept' | 'decline' | 'cancel';
 export async function respondElicitation(
   messageId: string,
   toolId: string,
+  promptId: string,
   decision: ElicitationDecision,
   content?: Record<string, unknown>,
 ): Promise<void> {
   await request<void>(`/chat/stream/${encodeURIComponent(messageId)}/elicitation`, {
     method: 'POST',
-    body: JSON.stringify({ tool_id: toolId, decision, content }),
+    body: JSON.stringify({ tool_id: toolId, prompt_id: promptId, decision, content }),
   });
 }
 
@@ -521,8 +523,9 @@ async function streamChat(
             // A write step is paused for the user's approval. Carries the action,
             // a short access label, and the arguments the user is reviewing.
             case 'mcp_approval_required':
-              if (data?.tool_id) {
+              if (data?.tool_id && typeof data.prompt_id === 'string') {
                 onToolApprovalRequired?.({
+                  prompt_id: data.prompt_id,
                   tool_id: data.tool_id,
                   server_id: data.server_id,
                   server_name: data.server_name,
@@ -536,8 +539,9 @@ async function streamChat(
             // A tool paused to ask the user for input (MCP elicitation). `mode`
             // is "form" (render requested_schema) or "url" (open url).
             case 'mcp_elicitation_required':
-              if (data?.tool_id) {
+              if (data?.tool_id && typeof data.prompt_id === 'string') {
                 onToolElicitationRequired?.({
+                  prompt_id: data.prompt_id,
                   tool_id: data.tool_id,
                   server_id: data.server_id,
                   server_name: data.server_name,

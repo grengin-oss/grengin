@@ -48,6 +48,7 @@ export interface McpAuthRequest {
  * POST /chat/stream/{messageId}/tool-decision.
  */
 export interface McpApprovalRequest {
+  prompt_id: string;
   tool_id: string;
   server_id: string;
   server_name: string;
@@ -57,7 +58,7 @@ export interface McpApprovalRequest {
   access: string;
   arguments: Record<string, unknown>;
   /** UI state: `pending` until the user answers, then the decision taken. */
-  status: 'pending' | 'allow_once' | 'allow_always' | 'deny';
+  status: 'pending' | 'allow_once' | 'allow_always' | 'deny' | 'closed';
 }
 
 /**
@@ -67,6 +68,7 @@ export interface McpApprovalRequest {
  * with POST /chat/stream/{messageId}/elicitation.
  */
 export interface McpElicitationRequest {
+  prompt_id: string;
   tool_id: string;
   server_id: string;
   server_name: string;
@@ -77,7 +79,7 @@ export interface McpElicitationRequest {
   /** For a url prompt: where the user completes the input. */
   url?: string;
   /** UI state: `pending` until the user answers, then the decision taken. */
-  status: 'pending' | 'accept' | 'decline' | 'cancel';
+  status: 'pending' | 'accept' | 'decline' | 'cancel' | 'closed';
 }
 
 /** Live progress for a running MCP tool, from the `mcp_tool_progress` event. */

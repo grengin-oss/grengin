@@ -7,7 +7,7 @@ SPDX-License-Identifier: Apache-2.0
   Approval card for a write step waiting on the user (design "Prompts" screen,
   Template 1). Sits at the end of the reply, left-aligned with the reply text.
   The user reviews the pending action and its arguments, then chooses:
-  Deny · Always allow in this chat · Allow once. Enter allows once, Esc denies.
+  Deny · Always allow in this chat · Allow once. Enter activates the focused button.
   After an answer, the card collapses to a one-line record.
 -->
 <script lang="ts">
@@ -18,24 +18,21 @@ SPDX-License-Identifier: Apache-2.0
     approval: McpApprovalRequest;
     /** Serial position among the message's waiting prompts, e.g. 1 of 2. */
     position?: { index: number; total: number };
-    onDecision: (toolId: string, decision: ToolDecision) => void;
+    onDecision: (toolId: string, promptId: string, decision: ToolDecision) => Promise<void>;
   }
 
   let { approval, position, onDecision }: Props = $props();
 
   const answered = $derived(approval.status !== "pending");
+  let sending = $state(false);
+  let error = $state("");
 
   const appInitial = $derived(
     (approval.server_name || "?").trim().charAt(0).toUpperCase() || "?",
   );
 
-  // First few arguments the model wants to send, as readable key/value rows.
-  // The user is reviewing their own pending action, so values are shown in full
-  // (truncated only when very long); secrets never reach this event server-side.
   const argRows = $derived(
-    Object.entries(approval.arguments ?? {})
-      .slice(0, 6)
-      .map(([k, v]) => ({ k, v: formatArgValue(v) })),
+    Object.entries(approval.arguments ?? {}).map(([k, v]) => ({ k, v: formatArgValue(v) })),
   );
 
   function formatArgValue(value: unknown): string {
@@ -50,19 +47,23 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
-  function decide(decision: ToolDecision) {
-    if (answered) return;
-    onDecision(approval.tool_id, decision);
+  async function decide(decision: ToolDecision) {
+    if (answered || sending) return;
+    sending = true;
+    error = "";
+    try {
+      await onDecision(approval.tool_id, approval.prompt_id, decision);
+    } catch {
+      error = "Could not send your response. Try again if this prompt is still active.";
+    } finally {
+      sending = false;
+    }
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (answered) return;
-    if (e.key === "Enter") {
+    if (e.key === "Escape" && !answered && !sending) {
       e.preventDefault();
-      decide("allow_once");
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      decide("deny");
+      void decide("deny");
     }
   }
 
@@ -73,7 +74,7 @@ SPDX-License-Identifier: Apache-2.0
         ? "Allowed · always in this chat"
         : approval.status === "deny"
           ? "Not run — you declined"
-          : "",
+          : "This prompt is no longer active.",
   );
 </script>
 
@@ -89,7 +90,7 @@ SPDX-License-Identifier: Apache-2.0
     <span class="appr-record__note">{recordLabel}</span>
   </div>
 {:else}
-  <!-- Enter/Esc are convenience shortcuts; the buttons are the accessible path. -->
+  <!-- Enter uses the button’s native action; Escape denies. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <section
     class="approval"
@@ -105,7 +106,7 @@ SPDX-License-Identifier: Apache-2.0
           Allow Grengin to <strong>{approval.action}</strong> in
           <strong>{approval.server_name}</strong>?
         </p>
-        <p class="approval__sub">This will change data in {approval.server_name}.</p>
+        <p class="approval__sub">This tool may change data in {approval.server_name}.</p>
       </div>
       {#if position && position.total > 1}
         <span class="approval__count">{position.index} of {position.total}</span>
@@ -114,7 +115,9 @@ SPDX-License-Identifier: Apache-2.0
     </header>
 
     {#if argRows.length > 0}
-      <div class="approval__args">
+      <p class="approval__hint">{argRows.length} {argRows.length === 1 ? "argument" : "arguments"} to review</p>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard users must be able to scroll the argument list) -->
+      <div class="approval__args" tabindex="0" role="region" aria-label="Arguments to review">
         {#each argRows as row (row.k)}
           <div class="approval__arg">
             <span class="approval__arg-k">{row.k}</span>
@@ -124,11 +127,12 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     {/if}
 
+    {#if error}<p role="alert">{error}</p>{/if}
     <footer class="approval__actions">
-      <span class="approval__hint">Enter to allow once · Esc to deny</span>
-      <button type="button" class="approval__btn" onclick={() => decide("deny")}>Deny</button>
-      <button type="button" class="approval__btn" onclick={() => decide("allow_always")}>Always allow in this chat</button>
-      <button type="button" class="approval__btn approval__btn--primary" onclick={() => decide("allow_once")}>Allow once</button>
+      <span class="approval__hint">{sending ? "Sending…" : "Esc to deny"}</span>
+      <button type="button" class="approval__btn" disabled={sending} onclick={() => decide("deny")}>Deny</button>
+      <button type="button" class="approval__btn" disabled={sending} onclick={() => decide("allow_always")}>Always allow in this chat</button>
+      <button type="button" class="approval__btn approval__btn--primary" disabled={sending} onclick={() => decide("allow_once")}>Allow once</button>
     </footer>
   </section>
 {/if}
@@ -208,6 +212,8 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .approval__args {
+    max-height: 18rem;
+    overflow: auto;
     background: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 8px;
@@ -229,9 +235,7 @@ SPDX-License-Identifier: Apache-2.0
     color: #64748b;
     font-family: "JetBrains Mono", ui-monospace, monospace;
     font-size: 12px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .approval__arg-v {

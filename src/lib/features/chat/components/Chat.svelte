@@ -1390,6 +1390,11 @@ SPDX-License-Identifier: Apache-2.0
       if (isCurrentGeneration(gen)) scrollToStreamingMessageTop(pending.id);
     };
 
+    gen.updateStreamingMessage = (update) => {
+      pending = update(pending);
+      paint();
+    };
+
     let didReload = false;
     // A reconnect whose `/events` returned 404 (nothing to replay) ends cleanly
     // and hands the turn back to the polling fallback — no error banner, and the
@@ -1532,6 +1537,8 @@ SPDX-License-Identifier: Apache-2.0
             ...pending,
             toolCalls: updatedToolCalls,
             toolsResults: updatedToolResults,
+            mcpApprovalRequests: closeToolPrompts(pending.mcpApprovalRequests, toolResult.tool_id),
+            mcpElicitationRequests: closeToolPrompts(pending.mcpElicitationRequests, toolResult.tool_id),
             mergedWebSearch,
           };
           paint();
@@ -1590,7 +1597,7 @@ SPDX-License-Identifier: Apache-2.0
         onToolApprovalRequired: (approval) => {
           gen.visible = true;
           const existing = pending.mcpApprovalRequests || [];
-          if (!existing.some((r) => r.tool_id === approval.tool_id)) {
+          if (!existing.some((r) => r.prompt_id === approval.prompt_id)) {
             pending = {
               ...pending,
               mcpApprovalRequests: [...existing, approval],
@@ -1601,7 +1608,7 @@ SPDX-License-Identifier: Apache-2.0
         onToolElicitationRequired: (elicitation) => {
           gen.visible = true;
           const existing = pending.mcpElicitationRequests || [];
-          if (!existing.some((r) => r.tool_id === elicitation.tool_id)) {
+          if (!existing.some((r) => r.prompt_id === elicitation.prompt_id)) {
             pending = {
               ...pending,
               mcpElicitationRequests: [...existing, elicitation],
@@ -1762,6 +1769,13 @@ SPDX-License-Identifier: Apache-2.0
               );
       }
     } finally {
+      pending = {
+        ...pending,
+        mcpApprovalRequests: closeToolPrompts(pending.mcpApprovalRequests),
+        mcpElicitationRequests: closeToolPrompts(pending.mcpElicitationRequests),
+      };
+      if (gen.streamingMessage) gen.streamingMessage = pending;
+      gen.updateStreamingMessage = undefined;
       finishArtifactStream(artifactStream);
       gen.isLoading = false;
       gen.isTyping = false;
@@ -2116,53 +2130,62 @@ SPDX-License-Identifier: Apache-2.0
     });
   }
 
-  // The user answered a waiting write step's approval card. Reflect the
-  // decision on the step straight away (so it stops waiting and keeps a record),
-  // then post it; the backend unblocks or declines the paused tool call on the
-  // live reply stream.
-  async function handleToolApprovalDecision(
+  function closeToolPrompts<T extends { tool_id: string; status: string }>(
+    prompts: T[] | undefined,
+    toolId?: string,
+  ): T[] | undefined {
+    return prompts?.map((prompt) =>
+      prompt.status === "pending" && (!toolId || prompt.tool_id === toolId)
+        ? { ...prompt, status: "closed" }
+        : prompt,
+    );
+  }
+
+  function updateAnsweredPrompt(
+    generation: ChatGeneration,
     messageId: string,
-    toolId: string,
-    decision: ToolDecision,
+    update: (message: ChatMessageType) => ChatMessageType,
   ) {
-    messages = messages.map((msg) => {
-      if (msg.id !== messageId || !msg.mcpApprovalRequests) return msg;
-      return {
-        ...msg,
-        mcpApprovalRequests: msg.mcpApprovalRequests.map((r) =>
-          r.tool_id === toolId ? { ...r, status: decision } : r,
-        ),
-      };
-    });
-    try {
-      await respondToolDecision(messageId, toolId, decision);
-    } catch (e) {
-      console.error("[chat] tool approval decision failed", e);
+    if (generation.updateStreamingMessage && generation.messageId === messageId) {
+      generation.updateStreamingMessage(update);
+    } else if (isCurrentGeneration(generation)) {
+      messages = messages.map((message) => message.id === messageId ? update(message) : message);
     }
   }
 
-  // The user answered an MCP elicitation prompt. On `accept`, `content` carries
-  // the filled-in form values. Mirror the step's record, then post the answer.
+  async function handleToolApprovalDecision(
+    messageId: string,
+    toolId: string,
+    promptId: string,
+    decision: ToolDecision,
+  ) {
+    const generation = activeEntry;
+    if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
+    await respondToolDecision(messageId, toolId, promptId, decision);
+    updateAnsweredPrompt(generation, messageId, (message) => ({
+      ...message,
+      mcpApprovalRequests: message.mcpApprovalRequests?.map((r) =>
+        r.prompt_id === promptId ? { ...r, status: decision } : r,
+      ),
+    }));
+  }
+
   async function handleToolElicitationResponse(
     messageId: string,
     toolId: string,
+    promptId: string,
     decision: ElicitationDecision,
     content?: Record<string, unknown>,
   ) {
-    messages = messages.map((msg) => {
-      if (msg.id !== messageId || !msg.mcpElicitationRequests) return msg;
-      return {
-        ...msg,
-        mcpElicitationRequests: msg.mcpElicitationRequests.map((r) =>
-          r.tool_id === toolId ? { ...r, status: decision } : r,
-        ),
-      };
-    });
-    try {
-      await respondElicitation(messageId, toolId, decision, content);
-    } catch (e) {
-      console.error("[chat] elicitation response failed", e);
-    }
+    const generation = activeEntry;
+    if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
+    await respondElicitation(messageId, toolId, promptId, decision, content);
+    updateAnsweredPrompt(generation, messageId, (message) => ({
+      ...message,
+      mcpElicitationRequests: message.mcpElicitationRequests?.map((r) =>
+        r.prompt_id === promptId ? { ...r, status: decision } : r,
+      ),
+    }));
   }
 
   // Resume a turn that paused for an MCP OAuth connect (the user has now
@@ -2895,10 +2918,10 @@ SPDX-License-Identifier: Apache-2.0
                 handleMcpAuthError(message.id, serverId, err)}
               onMcpAuthStatusChange={(serverId, status) =>
                 handleMcpAuthStatusChange(message.id, serverId, status)}
-              onToolApprovalDecision={(toolId, decision) =>
-                handleToolApprovalDecision(message.id, toolId, decision)}
-              onToolElicitationResponse={(toolId, decision, content) =>
-                handleToolElicitationResponse(message.id, toolId, decision, content)}
+              onToolApprovalDecision={(toolId, promptId, decision) =>
+                handleToolApprovalDecision(message.id, toolId, promptId, decision)}
+              onToolElicitationResponse={(toolId, promptId, decision, content) =>
+                handleToolElicitationResponse(message.id, toolId, promptId, decision, content)}
               onShowArtifact={handleShowArtifact}
             />
           {/each}

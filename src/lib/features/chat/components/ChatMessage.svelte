@@ -104,13 +104,14 @@ SPDX-License-Identifier: Apache-2.0
       status: McpAuthRequest["status"],
     ) => void;
     /** The user answered a write step's approval card. */
-    onToolApprovalDecision?: (toolId: string, decision: ToolDecision) => void;
+    onToolApprovalDecision?: (toolId: string, promptId: string, decision: ToolDecision) => Promise<void>;
     /** The user answered an MCP elicitation prompt. */
     onToolElicitationResponse?: (
       toolId: string,
+      promptId: string,
       decision: ElicitationDecision,
       content?: Record<string, unknown>,
-    ) => void;
+    ) => Promise<void>;
     onShowArtifact?: (artifacts: ArtifactItem[], index: number) => void;
   }
 
@@ -1955,11 +1956,11 @@ SPDX-License-Identifier: Apache-2.0
 
     {#if message.mcpApprovalRequests && message.mcpApprovalRequests.length > 0}
       <div class="mcp-prompt-container">
-        {#each message.mcpApprovalRequests as approval (approval.tool_id)}
+        {#each message.mcpApprovalRequests as approval (approval.prompt_id)}
           <McpApprovalPrompt
             {approval}
-            onDecision={(toolId, decision) =>
-              onToolApprovalDecision?.(toolId, decision)}
+            onDecision={async (toolId, promptId, decision) =>
+              onToolApprovalDecision?.(toolId, promptId, decision)}
           />
         {/each}
       </div>
@@ -1967,11 +1968,11 @@ SPDX-License-Identifier: Apache-2.0
 
     {#if message.mcpElicitationRequests && message.mcpElicitationRequests.length > 0}
       <div class="mcp-prompt-container">
-        {#each message.mcpElicitationRequests as elicitation (elicitation.tool_id)}
+        {#each message.mcpElicitationRequests as elicitation (elicitation.prompt_id)}
           <McpElicitationPrompt
             {elicitation}
-            onResponse={(toolId, decision, content) =>
-              onToolElicitationResponse?.(toolId, decision, content)}
+            onResponse={async (toolId, promptId, decision, content) =>
+              onToolElicitationResponse?.(toolId, promptId, decision, content)}
           />
         {/each}
       </div>

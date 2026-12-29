@@ -50,6 +50,7 @@ export class ChatGeneration {
   userMessage = $state<ChatMessageType | null>(null);
   /** The live assistant bubble, overlaid onto this chat's transcript while it streams. */
   streamingMessage = $state<ChatMessageType | null>(null);
+  updateStreamingMessage?: (update: (message: ChatMessageType) => ChatMessageType) => void;
   /** Whether the assistant bubble should be shown yet (hidden until first content). */
   visible = $state(false);
 
