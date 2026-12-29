@@ -41,6 +41,7 @@
       "requestMore": "Demander plus",
       "raiseSent": "Votre demande a été envoyée aux administrateurs du budget.",
       "raiseAlready": "Une augmentation a déjà été demandée pour cette période.",
+      "raiseNobody": "Personne ne peut l'approuver pour le moment, aucune demande n'a donc été envoyée. Contactez votre administrateur.",
       "raiseFailed": "Échec de l'envoi de la demande. Veuillez réessayer."
     },
     "emptyState": {
