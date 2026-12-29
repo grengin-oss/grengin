@@ -13,7 +13,15 @@ SPDX-License-Identifier: Apache-2.0
 -->
 <script lang="ts">
   import type { McpElicitationRequest } from "../../../types/chat";
+  import { untrack } from "svelte";
   import { safeHttpsUrl } from "../toolPromptUrl";
+  import {
+    initialPromptValues,
+    readPromptAnswer,
+    readPromptForm,
+    type PromptField,
+    type PromptFormError,
+  } from "../toolPromptForm";
   import type { ElicitationDecision } from "../../../api/chatApi";
   import { ApiError } from "../../../api/client";
 
@@ -39,127 +47,57 @@ SPDX-License-Identifier: Apache-2.0
     (elicitation.server_name || "?").trim().charAt(0).toUpperCase() || "?",
   );
 
-  type FieldType =
-    | "text"
-    | "email"
-    | "url"
-    | "number"
-    | "integer"
-    | "boolean"
-    | "date"
-    | "date-time"
-    | "enum";
-
-  interface Field {
-    key: string;
-    title: string;
-    description?: string;
-    type: FieldType;
-    required: boolean;
-    options?: string[];
-    min?: number;
-    max?: number;
-  }
-
-  // Never render a control that collects a secret, whatever the schema says.
-  const SECRET = /pass(word|phrase)?|secret|token|api[_-]?key|credential|\bpin\b/i;
-
-  function fieldType(prop: Record<string, unknown>, key: string): FieldType {
-    const fmt = String(prop.format ?? "").toLowerCase();
-    const t = String(prop.type ?? "").toLowerCase();
-    if (Array.isArray(prop.enum)) return "enum";
-    if (t === "boolean") return "boolean";
-    if (t === "integer") return "integer";
-    if (t === "number") return "number";
-    if (fmt === "email") return "email";
-    if (fmt === "uri" || fmt === "url") return "url";
-    if (fmt === "date-time") return "date-time";
-    if (fmt === "date" || /(^|_)date($|_)/i.test(key))
-      return "date";
-    return "text";
-  }
-
-  const fields = $derived.by<Field[]>(() => {
-    const schema = elicitation.requested_schema;
-    if (!schema || typeof schema !== "object") return [];
-    const props = (schema as Record<string, unknown>).properties as
-      | Record<string, Record<string, unknown>>
-      | undefined;
-    if (!props) return [];
-    const required = new Set(
-      (Array.isArray((schema as Record<string, unknown>).required)
-        ? ((schema as Record<string, unknown>).required as unknown[])
-        : []
-      ).map(String),
-    );
-    const out: Field[] = [];
-    for (const [key, prop] of Object.entries(props)) {
-      const fmt = String(prop.format ?? "").toLowerCase();
-      if (SECRET.test(key) || fmt === "password") continue;
-      out.push({
-        key,
-        title: String(prop.title ?? humanize(key)),
-        description: prop.description ? String(prop.description) : undefined,
-        type: fieldType(prop, key),
-        required: required.has(key),
-        options: Array.isArray(prop.enum) ? prop.enum.map(String) : undefined,
-        min: typeof prop.minimum === "number" ? prop.minimum : undefined,
-        max: typeof prop.maximum === "number" ? prop.maximum : undefined,
-      });
-    }
-    return out;
-  });
-
-  function humanize(key: string): string {
-    return key
-      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-      .replace(/[_-]+/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase())
-      .trim();
-  }
+  const form = $derived(readPromptForm(elicitation.requested_schema));
+  const fields = $derived(form.fields);
+  // Without a required value the connector would refuse the answer, so Send can't help.
+  const blocked = $derived(form.withheld.some((field) => field.required));
+  const withheldTitles = $derived(form.withheld.map((field) => field.title).join(", "));
 
   // The parent keys the component by prompt ID. Stream updates can recreate
   // the props, but must not reset values typed into the same prompt.
-  let values = $state<Record<string, unknown>>({});
+  let values = $state<Record<string, unknown>>(
+    untrack(() => initialPromptValues(readPromptForm(elicitation.requested_schema).fields)),
+  );
 
   function setValue(key: string, v: unknown) {
     values = { ...values, [key]: v };
   }
 
+  function toggleOption(field: PromptField, option: string) {
+    const picked = Array.isArray(values[field.key]) ? (values[field.key] as string[]) : [];
+    setValue(
+      field.key,
+      picked.includes(option) ? picked.filter((value) => value !== option) : [...picked, option],
+    );
+  }
+
+  function describeError(problem: PromptFormError): string {
+    switch (problem.kind) {
+      case "missing":
+        return `Enter a value for ${problem.title}.`;
+      case "date-time":
+        return `Enter a valid date and time for ${problem.title}.`;
+      case "too-few":
+        return `Choose at least ${problem.limit} for ${problem.title}.`;
+      case "too-many":
+        return `Choose at most ${problem.limit} for ${problem.title}.`;
+    }
+  }
+
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (answered || sending) return;
-    const content: Record<string, unknown> = Object.create(null);
-    for (const f of fields) {
-      const raw = Object.hasOwn(values, f.key) ? values[f.key] : undefined;
-      if (f.type === "boolean") {
-        content[f.key] = Boolean(raw);
-        continue;
-      }
-      if (raw == null || (typeof raw === "string" && !raw.trim())) {
-        if (f.required) {
-          error = `Enter a value for ${f.title}.`;
-          return;
-        }
-        continue;
-      }
-      if (f.type === "date-time") {
-        const instant = new Date(String(raw));
-        if (!Number.isFinite(instant.getTime())) {
-          error = `Enter a valid date and time for ${f.title}.`;
-          return;
-        }
-        content[f.key] = instant.toISOString();
-      } else {
-        content[f.key] = f.type === "number" || f.type === "integer" ? Number(raw) : raw;
-      }
+    if (answered || sending || blocked) return;
+    const result = readPromptAnswer(fields, values);
+    if ("error" in result) {
+      error = describeError(result.error);
+      return;
     }
     if (!(e.currentTarget as HTMLFormElement).checkValidity()) {
       error = "Check the highlighted fields and try again.";
       (e.currentTarget as HTMLFormElement).reportValidity();
       return;
     }
-    void answer("accept", content);
+    void answer("accept", result.content);
   }
 
   async function answer(decision: ElicitationDecision, content?: Record<string, unknown>) {
@@ -256,16 +194,30 @@ SPDX-License-Identifier: Apache-2.0
           <label class="elc-field__label" for={`elc-${elicitation.prompt_id}-${field.key}`}>
             {field.title}{#if field.required}<span class="elc-req"> *</span>{:else}<span class="elc-opt"> (optional)</span>{/if}
           </label>
-          {#if field.type === "enum" && field.options}
+          {#if field.type === "multi-enum"}
+            <div class="elc-choice" role="group" aria-label={field.title}>
+              {#each field.options as opt (opt.value)}
+                {@const on = Array.isArray(values[field.key]) && (values[field.key] as string[]).includes(opt.value)}
+                <button
+                  type="button"
+                  class="elc-choice__btn"
+                  class:elc-choice__btn--on={on}
+                  aria-pressed={on}
+                  onclick={() => toggleOption(field, opt.value)}
+                >{opt.label}</button>
+              {/each}
+            </div>
+          {:else if field.type === "enum"}
             {#if field.options.length <= 4}
-              <div class="elc-choice">
-                {#each field.options as opt (opt)}
+              <div class="elc-choice" role="group" aria-label={field.title}>
+                {#each field.options as opt (opt.value)}
                   <button
                     type="button"
                     class="elc-choice__btn"
-                    class:elc-choice__btn--on={values[field.key] === opt}
-                    onclick={() => setValue(field.key, opt)}
-                  >{opt}</button>
+                    class:elc-choice__btn--on={values[field.key] === opt.value}
+                    aria-pressed={values[field.key] === opt.value}
+                    onclick={() => setValue(field.key, opt.value)}
+                  >{opt.label}</button>
                 {/each}
               </div>
             {:else}
@@ -276,9 +228,9 @@ SPDX-License-Identifier: Apache-2.0
                 required={field.required}
                 onchange={(e) => setValue(field.key, e.currentTarget.value)}
               >
-                <option value="" disabled>Choose…</option>
-                {#each field.options as opt (opt)}
-                  <option value={opt}>{opt}</option>
+                <option value="" disabled={field.required}>Choose…</option>
+                {#each field.options as opt (opt.value)}
+                  <option value={opt.value}>{opt.label}</option>
                 {/each}
               </select>
             {/if}
@@ -299,7 +251,8 @@ SPDX-License-Identifier: Apache-2.0
                         : "text"}
               min={field.min}
               max={field.max}
-              step={field.type === "integer" ? "1" : undefined}
+              maxlength={field.maxLength}
+              step={field.type === "integer" ? "1" : field.type === "number" || field.type === "date-time" ? "any" : undefined}
               required={field.required}
               value={String(values[field.key] ?? "")}
               oninput={(e) => setValue(field.key, e.currentTarget.value)}
@@ -312,11 +265,18 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     {/each}
 
+    {#if form.withheld.length > 0}
+      <p class="elc__sub" role="note">
+        {elicitation.server_name} also asked for {withheldTitles}. Grengin doesn't collect passwords or keys in chat{blocked
+          ? ", so this step can't be completed here."
+          : ", so it won't be sent."}
+      </p>
+    {/if}
     {#if error}<p role="alert">{error}</p>{/if}
     <footer class="elc__actions">
       <button type="button" class="elc__link" disabled={sending} onclick={() => answer("cancel")}>Cancel step</button>
       <button type="button" class="elc__btn" disabled={sending} onclick={() => answer("decline")}>Don't share</button>
-      <button type="submit" class="elc__btn elc__btn--primary" disabled={sending}>{sending ? "Sending…" : "Send"}</button>
+      <button type="submit" class="elc__btn elc__btn--primary" disabled={sending || blocked}>{sending ? "Sending…" : "Send"}</button>
     </footer>
   </form>
 {/if}

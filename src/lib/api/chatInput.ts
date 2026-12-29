@@ -31,6 +31,8 @@ export function buildChatInput(input: ChatStreamInput) {
     selected_tools: [] as string[],
     selected_mcp_servers: input.selectedMcpServers || [],
     messages: [{ role: 'user', content: input.message, files: input.uploadedFiles || [] }],
+    // This webapp shows connector approvals and questions; without the flag the API doesn't ask.
+    tool_prompts: true,
     ...(input.projectId ? { project_id: input.projectId } : {}),
   };
 }

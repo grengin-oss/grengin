@@ -172,7 +172,7 @@ export interface ChatMessage {
 }
 
 export interface StreamEvent {
-  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_status' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'mcp_reconnect_required' | 'mcp_approval_required' | 'mcp_elicitation_required' | 'mcp_tool_progress' | 'cancelled' | 'error';
+  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_status' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'mcp_reconnect_required' | 'mcp_approval_required' | 'mcp_elicitation_required' | 'mcp_prompt_resolved' | 'mcp_tool_progress' | 'cancelled' | 'error';
   data: any;
 }
 

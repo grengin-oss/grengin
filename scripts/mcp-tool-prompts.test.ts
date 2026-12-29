@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { parseToolPromptResolution, resolveToolPrompt } from '../src/lib/features/chat/toolPromptState';
 import { safeHttpsUrl } from '../src/lib/features/chat/toolPromptUrl';
+import { buildChatInput } from '../src/lib/api/chatInput';
+import { initialPromptValues, readPromptAnswer, readPromptForm } from '../src/lib/features/chat/toolPromptForm';
 import type { ChatMessage, McpElicitationRequest } from '../src/lib/types/chat';
 
 const question: McpElicitationRequest = {
@@ -26,4 +28,39 @@ for (const invalid of ['javascript:', 'http://example.test', '//example.test', '
   assert.equal(safeHttpsUrl(invalid), undefined);
 }
 assert.equal(safeHttpsUrl('https://example.test/file'), 'https://example.test/file');
-console.log('MCP prompt replay and HTTPS resource URL checks passed');
+
+// Without the flag the API runs writes without asking, so the cards would never appear.
+assert.equal(buildChatInput({ message: 'hi', provider: 'openai', modelName: 'gpt' }).tool_prompts, true);
+
+const { fields, withheld } = readPromptForm({
+  type: 'object',
+  required: ['project', 'labels', 'api_key'],
+  properties: {
+    notify: { type: 'boolean', default: true },
+    project: { type: 'string', oneOf: [{ const: 'P-1', title: 'Website' }, { const: 'P-2', title: 'Billing' }] },
+    labels: { type: 'array', minItems: 1, maxItems: 2, items: { anyOf: [{ const: 'b', title: 'Bug' }, { const: 'f', title: 'Feature' }, { const: 'd', title: 'Docs' }] } },
+    priority: { type: 'string', enum: ['1', '2'], enumNames: ['High', 'Low'], default: '2' },
+    due: { type: 'string', format: 'date-time', default: '2027-01-05T10:00:00.000Z' },
+    max_tokens: { type: 'integer' },
+    secretary: { type: 'string' },
+    api_key: { type: 'string' },
+  },
+});
+assert.deepEqual(withheld, [{ title: 'Api Key', required: true }], 'only the key is withheld, and it is reported');
+assert.deepEqual(fields.map((f) => f.type), ['boolean', 'enum', 'multi-enum', 'enum', 'date-time', 'integer', 'text']);
+assert.deepEqual(fields[1].options, [{ value: 'P-1', label: 'Website' }, { value: 'P-2', label: 'Billing' }]);
+assert.equal(fields[3].options[0].label, 'High');
+
+const untouched = initialPromptValues(fields);
+assert.deepEqual(readPromptAnswer(fields, untouched), { error: { kind: 'missing', title: 'Project' } });
+assert.deepEqual(readPromptAnswer(fields, { ...untouched, project: 'P-2' }), { error: { kind: 'too-few', title: 'Labels', limit: 1 } });
+assert.deepEqual(
+  readPromptAnswer(fields, { ...untouched, project: 'P-2', labels: ['b', 'f', 'd'] }),
+  { error: { kind: 'too-many', title: 'Labels', limit: 2 } },
+);
+const answer = readPromptAnswer(fields, { ...untouched, project: 'P-2', labels: ['b', 'd'] });
+assert.deepEqual({ ...('content' in answer ? answer.content : {}) }, {
+  notify: true, project: 'P-2', labels: ['b', 'd'], priority: '2', due: '2027-01-05T10:00:00.000Z',
+}, 'defaults are kept, untouched optional fields are left out');
+
+console.log('MCP prompt replay, form and HTTPS resource URL checks passed');
