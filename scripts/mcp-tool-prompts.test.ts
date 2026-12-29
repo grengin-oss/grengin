@@ -51,6 +51,34 @@ assert.deepEqual(fields.map((f) => f.type), ['boolean', 'enum', 'multi-enum', 'e
 assert.deepEqual(fields[1].options, [{ value: 'P-1', label: 'Website' }, { value: 'P-2', label: 'Billing' }]);
 assert.equal(fields[3].options[0].label, 'High');
 
+const asked = (key: string, prop: Record<string, unknown>) =>
+  readPromptForm({ type: 'object', properties: { [key]: prop } }).withheld.length === 0;
+for (const [key, prop] of [
+  ['pin', { type: 'integer' }],
+  ['card_pin', { type: 'integer' }],
+  ['cardPin', { type: 'number' }],
+  ['token', { type: 'integer' }],
+  ['api_key', { type: 'string', format: 'uri' }],
+  ['apiKey', { type: 'string', format: 'email' }],
+  ['APIKey', { type: 'string' }],
+  ['access_tokens', { type: 'string' }],
+  ['field_1', { type: 'integer', title: 'Your PIN' }],
+  ['field_2', { type: 'string', format: 'password' }],
+] as const) {
+  assert.equal(asked(key, prop), false, `${key} is withheld whatever its type`);
+}
+for (const [key, prop] of [
+  ['max_tokens', { type: 'integer' }],
+  ['token_limit', { type: 'integer' }],
+  ['shipping', { type: 'string' }],
+  ['pinned_by', { type: 'string' }],
+  ['reset_password', { type: 'boolean' }],
+  ['token_expiry', { type: 'string', format: 'date' }],
+  ['secret_store', { type: 'string', enum: ['vault', 'file'] }],
+] as const) {
+  assert.equal(asked(key, prop), true, `${key} can't carry a password or key`);
+}
+
 const untouched = initialPromptValues(fields);
 assert.deepEqual(readPromptAnswer(fields, untouched), { error: { kind: 'missing', title: 'Project' } });
 assert.deepEqual(readPromptAnswer(fields, { ...untouched, project: 'P-2' }), { error: { kind: 'too-few', title: 'Labels', limit: 1 } });

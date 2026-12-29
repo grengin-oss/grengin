@@ -38,7 +38,12 @@ export type PromptFormError =
 
 type Json = Record<string, unknown>;
 
-const SECRET = /pass(word|phrase)|passwd|secret(?!ar)|token|api[_\s-]?key|credential|\bpin\b/i;
+const SECRET =
+  /pass ?(word|phrase|code)|passwd|secret(?!ar)|credential|(api|access|private) ?key|\b(pin|pwd|otp|cvv|cvc)\b|token(?!s? (count|limit|budget|usage)\b)/;
+/** Plural and numeric means a quantity, such as `max_tokens`; a numeric `token` is a one-time code. */
+const TOKEN_QUANTITY = /\btokens\b/g;
+/** The user picks these rather than typing them, so they can't carry a password or key. */
+const PICKED: PromptFieldType[] = ['boolean', 'enum', 'multi-enum', 'date', 'date-time'];
 
 const isObject = (value: unknown): value is Json =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -50,6 +55,16 @@ function humanize(key: string): string {
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
     .trim();
+}
+
+function asksForSecret(type: PromptFieldType, prop: Json, names: string[]): boolean {
+  if (PICKED.includes(type)) return false;
+  if (prop.format === 'password') return true;
+  const numeric = type === 'number' || type === 'integer';
+  return names.some((name) => {
+    const words = humanize(name).toLowerCase();
+    return SECRET.test(numeric ? words.replace(TOKEN_QUANTITY, '') : words);
+  });
 }
 
 /** Choices come as `enum` (optionally with `enumNames`), or as titled `oneOf` / `anyOf` constants. */
@@ -89,7 +104,7 @@ export function readPromptForm(schema: unknown): PromptForm {
     const title = String(prop.title ?? humanize(key));
     const options = choices(prop.type === 'array' ? prop.items : prop);
     const type = fieldType(prop, options);
-    if (type === 'text' && (SECRET.test(key) || SECRET.test(title) || prop.format === 'password')) {
+    if (asksForSecret(type, prop, [key, title])) {
       form.withheld.push({ title, required: required.has(key) });
       continue;
     }
