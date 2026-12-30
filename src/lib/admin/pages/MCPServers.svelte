@@ -31,6 +31,7 @@ SPDX-License-Identifier: Apache-2.0
     McpOAuthProvider,
   } from "../types.js";
   import { startMcpAuthorization } from "../../api/mcpAuthorize.js";
+  import { signInHere } from "../../api/signInTab.js";
   import {
     createMcpServer,
     getMcpServers,
@@ -922,7 +923,7 @@ SPDX-License-Identifier: Apache-2.0
       );
 
       if (!oauthPopup) {
-        window.location.href = response.authorization_url;
+        signInHere(response.authorization_url, "admin");
         return;
       }
 

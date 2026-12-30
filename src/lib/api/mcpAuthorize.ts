@@ -4,6 +4,7 @@
 import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { authorizeMcpConnection } from './integrations.js';
+import { forgetSignInTab } from './signInTab.js';
 import { listConnections, rememberConnectorTransaction } from './admin/connectors.js';
 
 /** The user's account is already connected to this connector through another installed server. */
@@ -22,6 +23,7 @@ export async function startMcpAuthorization(
   serverId: string,
   options: { reconnect?: boolean; connectorKey?: string } = {},
 ): Promise<McpAuthorization | null> {
+  forgetSignInTab();
   // A user holds one connection per connector. Another installation's connection must be
   // disconnected there on purpose, never replaced or disconnected as a side effect of this one.
   if (options.connectorKey) {

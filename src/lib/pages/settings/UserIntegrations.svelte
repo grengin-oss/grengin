@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
   } from "../../api/integrations.js";
   import { disconnectConnectorInstallation, listConnections } from "../../api/admin/connectors.js";
   import { startMcpAuthorization } from "../../api/mcpAuthorize.js";
+  import { signInHere } from "../../api/signInTab.js";
   import { ApiError } from "../../api/client.js";
   import { toast } from "../../components/Toaster.svelte";
   import { permissionsStore } from "../../features/auth/permissionsStore.svelte.js";
@@ -192,12 +193,7 @@ SPDX-License-Identifier: Apache-2.0
         connectingId = null;
         await loadData();
       } else if (authorization) {
-        sessionStorage.setItem("mcp_oauth_origin", "user");
-        sessionStorage.setItem(
-          "mcp_oauth_redirect_url",
-          window.location.pathname + window.location.search,
-        );
-        window.location.href = authorization.authorizationUrl;
+        signInHere(authorization.authorizationUrl, "user");
       } else {
         toast.error($_("userIntegrations.failedToGetAuthUrl"));
         connectingId = null;

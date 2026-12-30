@@ -17,6 +17,7 @@ import { _ } from 'svelte-i18n';
 import { request } from '../client.js';
 import { getMcpServers, syncMcpServerTools, updateMcpServer } from './mcpServers.js';
 import { startMcpAuthorization } from '../mcpAuthorize.js';
+import { forgetSignInTab } from '../signInTab.js';
 import { ApiError } from '../client.js';
 import { getMcpServers as getUserMcpServers } from '../integrations.js';
 import type { MCPServer } from '../../admin/types.js';
@@ -244,6 +245,7 @@ export function clearConnectorTransaction(): void {
  * from the click, before any await, or browsers block it.
  */
 export function openBlankConsentPopup(): Window | null {
+  forgetSignInTab();
   const popup = window.open('', 'grengin-connector-oauth', 'width=520,height=680');
   if (popup) popup.opener = null;
   return popup;
