@@ -42,6 +42,57 @@ export interface McpAuthRequest {
 }
 
 /**
+ * One write step waiting for the user's approval, from the `mcp_approval_required`
+ * stream event. The user is reviewing their own pending action, so `arguments`
+ * is shown — it lets them see exactly what will be sent. Answered with
+ * POST /chat/stream/{messageId}/tool-decision.
+ */
+export interface McpApprovalRequest {
+  prompt_id: string;
+  tool_id: string;
+  server_id: string;
+  server_name: string;
+  /** The tool's readable action, e.g. "Send message". */
+  action: string;
+  /** Short access label from the tool's hints: "Changes data" or "Deletes data". */
+  access: string;
+  arguments: Record<string, unknown>;
+  /** UI state: `pending` until the user answers, then the decision taken. */
+  status: 'pending' | 'allow_once' | 'allow_always' | 'deny' | 'closed';
+}
+
+/**
+ * One MCP elicitation prompt, from the `mcp_elicitation_required` stream event:
+ * a tool paused to ask the user for structured input. `mode` is `form` (render
+ * `requested_schema` as fields) or `url` (open `url` to complete it). Answered
+ * with POST /chat/stream/{messageId}/elicitation.
+ */
+export interface McpElicitationRequest {
+  prompt_id: string;
+  tool_id: string;
+  server_id: string;
+  server_name: string;
+  mode: 'form' | 'url';
+  message: string;
+  /** For a form prompt: the JSON schema of the fields to collect. */
+  requested_schema?: Record<string, unknown>;
+  /** For a url prompt: where the user completes the input. */
+  url?: string;
+  /** UI state: `pending` until the user answers, then the decision taken. */
+  status: 'pending' | 'accept' | 'decline' | 'cancel' | 'closed';
+}
+
+/** Live progress for a running MCP tool, from the `mcp_tool_progress` event. */
+export interface ToolProgress {
+  /** Progress so far; rises over the call even when `total` is unknown. */
+  progress: number;
+  /** The total to reach, when the server knows it (gives a fraction/percent). */
+  total?: number;
+  /** An optional human-readable description of the current step. */
+  message?: string;
+}
+
+/**
  * Server-declared artifact reference, as returned in `parts.artifacts`. This is
  * metadata only — the actual content is fetched from the backend by `id`
  * (GET /artifacts/{id}). The client never derives artifacts by parsing text.
@@ -81,6 +132,12 @@ export interface ChatMessage {
   toolsResults?: ToolResult[];
   mergedWebSearch?: MergedToolResult | null;
   mcpAuthRequests?: McpAuthRequest[];
+  /** Write steps waiting for approval (from `mcp_approval_required`). */
+  mcpApprovalRequests?: McpApprovalRequest[];
+  /** MCP elicitation prompts waiting for input (from `mcp_elicitation_required`). */
+  mcpElicitationRequests?: McpElicitationRequest[];
+  /** Live progress by tool_id, from `mcp_tool_progress`. */
+  toolProgress?: Record<string, ToolProgress>;
   /** Server-declared artifacts attached to this message (from parts.artifacts). */
   artifacts?: MessageArtifact[];
   /**
@@ -115,7 +172,7 @@ export interface ChatMessage {
 }
 
 export interface StreamEvent {
-  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_status' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'mcp_reconnect_required' | 'cancelled' | 'error';
+  event: 'conversation' | 'delta' | 'done' | 'event' | 'message_end' | 'message_start' | 'tool_call' | 'tool_status' | 'tool_result' | 'artifact' | 'image_generated' | 'mcp_oauth_required' | 'mcp_reconnect_required' | 'mcp_approval_required' | 'mcp_elicitation_required' | 'mcp_prompt_resolved' | 'mcp_tool_progress' | 'cancelled' | 'error';
   data: any;
 }
 

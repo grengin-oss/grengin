@@ -59,6 +59,9 @@ SPDX-License-Identifier: Apache-2.0
   import RunJsStep from "./RunJsStep.svelte";
   import FlintChart from "./FlintChart.svelte";
   import McpOAuthPrompt from "./McpOAuthPrompt.svelte";
+  import McpApprovalPrompt from "./McpApprovalPrompt.svelte";
+  import McpElicitationPrompt from "./McpElicitationPrompt.svelte";
+  import type { ToolDecision, ElicitationDecision } from "../../../api/chatApi";
   import MessageVersions from "./MessageVersions.svelte";
   import {
     extractMessageArtifacts,
@@ -100,6 +103,15 @@ SPDX-License-Identifier: Apache-2.0
       serverId: string,
       status: McpAuthRequest["status"],
     ) => void;
+    /** The user answered a write step's approval card. */
+    onToolApprovalDecision?: (toolId: string, promptId: string, decision: ToolDecision) => Promise<void>;
+    /** The user answered an MCP elicitation prompt. */
+    onToolElicitationResponse?: (
+      toolId: string,
+      promptId: string,
+      decision: ElicitationDecision,
+      content?: Record<string, unknown>,
+    ) => Promise<void>;
     onShowArtifact?: (artifacts: ArtifactItem[], index: number) => void;
   }
 
@@ -118,6 +130,8 @@ SPDX-License-Identifier: Apache-2.0
     onMcpAuthConnected,
     onMcpAuthError,
     onMcpAuthStatusChange,
+    onToolApprovalDecision,
+    onToolElicitationResponse,
     onShowArtifact,
   }: Props = $props();
   let isEditing = $state(false);
@@ -1755,6 +1769,7 @@ SPDX-License-Identifier: Apache-2.0
           toolResults={((message.toolsResults as ToolResult[]) || []).filter(
             (tr) => tr.kind !== "code" && tr.tool_name !== "create_artifact",
           )}
+          toolProgress={message.toolProgress}
         />
       </div>
     {/if}
@@ -1934,6 +1949,30 @@ SPDX-License-Identifier: Apache-2.0
             onError={(serverId, err) => onMcpAuthError?.(serverId, err)}
             onStatusChange={(serverId, status) =>
               onMcpAuthStatusChange?.(serverId, status)}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if message.mcpApprovalRequests && message.mcpApprovalRequests.length > 0}
+      <div class="mcp-prompt-container">
+        {#each message.mcpApprovalRequests as approval (approval.prompt_id)}
+          <McpApprovalPrompt
+            {approval}
+            onDecision={async (toolId, promptId, decision) =>
+              onToolApprovalDecision?.(toolId, promptId, decision)}
+          />
+        {/each}
+      </div>
+    {/if}
+
+    {#if message.mcpElicitationRequests && message.mcpElicitationRequests.length > 0}
+      <div class="mcp-prompt-container">
+        {#each message.mcpElicitationRequests as elicitation (elicitation.prompt_id)}
+          <McpElicitationPrompt
+            {elicitation}
+            onResponse={async (toolId, promptId, decision, content) =>
+              onToolElicitationResponse?.(toolId, promptId, decision, content)}
           />
         {/each}
       </div>
@@ -3089,6 +3128,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .mcp-auth-container {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+  }
+
+  /* Approval / elicitation prompts: at the end of the reply, aligned with the
+     reply text (design "Prompts" screen). */
+  .mcp-prompt-container {
     display: flex;
     flex-direction: column;
     gap: var(--space-sm);

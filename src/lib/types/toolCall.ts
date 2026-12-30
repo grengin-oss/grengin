@@ -12,14 +12,27 @@ export type ToolCallStatus = 'pending' | 'running' | 'completed' | 'error';
  */
 export type ToolCallState =
     | 'preparing' | 'running' | 'done' | 'app_error' | 'unreachable'
-    | 'timed_out' | 'blocked' | 'needs_input' | 'stopped';
+    | 'timed_out' | 'blocked' | 'needs_approval' | 'needs_input'
+    | 'declined' | 'stopped';
 
 /** The app/title a tool step belongs to (code runs carry their own tool meta). */
 export interface ToolDetails {
     app: { name: string; icon?: string };
     title: string;
     description?: string;
+    /** Tool access hints (MCP annotations), driving the "Reads / Changes / Deletes data" pill. */
+    read_only?: boolean;
+    destructive?: boolean;
+    idempotent?: boolean;
+    open_world?: boolean;
 }
+
+/**
+ * The fixed set of result views the backend chooses from a result's shape
+ * (`tool_result.view`), never from which server produced it. Mirrors the five
+ * design views plus a raw fallback. Drives which renderer a step's output uses.
+ */
+export type ResultView = 'table' | 'record' | 'file' | 'media' | 'text' | 'raw';
 
 /** How a code run finished — `code_run.outcome`. */
 export type CodeRunOutcome =
@@ -67,6 +80,8 @@ export interface ToolCall {
     state?: ToolCallState;
     /** The tool's app/title metadata, kept from the `tool_call` event. */
     tool?: ToolDetails;
+    /** What a connector call did; its arguments are never sent to the browser. */
+    summary?: { connector: string; action: string; target?: string };
 }
 
 export interface ToolResultContent {
@@ -93,10 +108,18 @@ export interface ToolResult {
     web_search?: WebSearch;
     /** Final code-run lifecycle state (ENGG-569), e.g. `done`, `timed_out`. */
     state?: ToolCallState;
+    /**
+     * The view the backend picked for this result's shape (`tool_result.view`),
+     * so the step renders the right layout (table, record, file, …) without the
+     * client re-deriving it. Absent on errors and non-MCP results.
+     */
+    view?: ResultView;
     /** Seconds the run was allowed before it timed out (shown in the label). */
     timeout_s?: number;
     /** One-line summary with the produced file names, from `tool_result.summary`. */
     summary?: { text: string; item_count?: number; items?: string[] };
+    /** The stored call, for loading its full data on request. */
+    mcp?: { execution_id: string };
     /** The code run's full result payload (ENGG-569). */
     code_run?: CodeRun;
 }

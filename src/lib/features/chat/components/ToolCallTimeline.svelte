@@ -4,17 +4,29 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 <script lang="ts">
-  import type { ToolCall, ToolResult, ToolResultContent } from '../../../types/toolCall';
+  import type { ToolCall, ToolResult, ToolResultContent, ToolDetails, ResultView } from '../../../types/toolCall';
   import { _ } from 'svelte-i18n';
   import { copyToClipboard } from '../../../utils/markdown';
   import { renderMarkdown } from '../../../utils/markdown';
+  import { safeHttpsUrl } from '../toolPromptUrl';
+  import { getToolCallData } from '../../../api/chatApi';
+  import { ApiError } from '../../../api/client';
+  import { readable, resultParts, type ToolCallData } from '../toolCallData';
+
+  interface ToolProgress {
+    progress: number;
+    total?: number;
+    message?: string;
+  }
 
   interface Props {
     toolCalls: ToolCall[];
     toolResults: ToolResult[];
+    /** Live progress a running tool has reported, keyed by tool_id. */
+    toolProgress?: Record<string, ToolProgress>;
   }
 
-  let { toolCalls, toolResults }: Props = $props();
+  let { toolCalls, toolResults, toolProgress = {} }: Props = $props();
 
   const resultMap = $derived(
     new Map(toolResults.map(tr => [tr.tool_id, tr]))
@@ -301,7 +313,49 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   // ─── Step Derivations ───
-  type StepStatus = 'pending' | 'running' | 'completed' | 'error';
+  // Mirrors the design's state taxonomy. Running/pending are in-flight; the
+  // needs_* states wait on the user; declined/error are terminal failures.
+  type StepStatus =
+    | 'pending'
+    | 'running'
+    | 'needs_approval'
+    | 'needs_input'
+    | 'completed'
+    | 'declined'
+    | 'error';
+
+  const WAITING = new Set<StepStatus>(['needs_approval', 'needs_input']);
+
+  // Access pill (design "Main" screen): MCP annotations say whether a tool only
+  // reads, changes, or deletes data. Shown so a write is legible before it runs.
+  type AccessKind = 'reads' | 'changes' | 'deletes';
+  function accessInfo(
+    tool: ToolDetails | undefined,
+  ): { label: string; kind: AccessKind } | null {
+    if (!tool) return null;
+    if (tool.destructive) return { label: 'Deletes data', kind: 'deletes' };
+    if (tool.read_only) return { label: 'Reads data', kind: 'reads' };
+    return { label: 'Changes data', kind: 'changes' };
+  }
+
+  // The result layout the backend chose (design "Details" screen). Labels the
+  // "Got back … view" pill in the expanded tray.
+  function viewLabel(view: ResultView | undefined): string | null {
+    switch (view) {
+      case 'table':
+        return 'Table';
+      case 'record':
+        return 'Record';
+      case 'file':
+        return 'File';
+      case 'media':
+        return 'Media';
+      case 'text':
+        return 'Text';
+      default:
+        return null;
+    }
+  }
 
   interface StepItem {
     toolCall: ToolCall;
@@ -312,12 +366,51 @@ SPDX-License-Identifier: Apache-2.0
     service: string;
   }
 
+  function deriveStatus(tc: ToolCall, result: ToolResult | undefined): StepStatus {
+    if (result) {
+      if (result.state === 'declined') return 'declined';
+      return result.status === 'error' || result.output?.isError
+        ? 'error'
+        : 'completed';
+    }
+    // The fine-grained lifecycle state (set from `tool_status` events) carries
+    // the waiting/terminal states the coarse `status` cannot express.
+    switch (tc.state) {
+      case 'needs_approval':
+        return 'needs_approval';
+      case 'needs_input':
+        return 'needs_input';
+      case 'declined':
+        return 'declined';
+      case 'app_error':
+      case 'unreachable':
+      case 'timed_out':
+      case 'blocked':
+      case 'stopped':
+        return 'error';
+      case 'running':
+        return 'running';
+      case 'done':
+        return 'completed';
+      case 'preparing':
+        return 'pending';
+    }
+    switch (tc.status) {
+      case 'running':
+        return 'running';
+      case 'completed':
+        return 'completed';
+      case 'error':
+        return 'error';
+      default:
+        return 'pending';
+    }
+  }
+
   const steps = $derived(
     mcpToolCalls.map((tc, index): StepItem => {
       const result = resultMap.get(tc.tool_id);
-      const status: StepStatus = result
-        ? result.status === 'error' || result.output?.isError ? 'error' : 'completed'
-        : ((tc.status as StepStatus) || 'pending');
+      const status: StepStatus = deriveStatus(tc, result);
       return {
         toolCall: tc,
         result,
@@ -328,6 +421,39 @@ SPDX-License-Identifier: Apache-2.0
       };
     }),
   );
+
+  // Connector calls arrive as summaries; their full data is loaded only when the user asks.
+  function hasPayload(step: StepItem): boolean {
+    return !!step.toolCall.input?.value || !!step.result?.output;
+  }
+
+  function summaryLine(step: StepItem): string {
+    if (hasPayload(step)) return '';
+    const outcome = step.status === 'declined' ? undefined : step.result?.summary?.text;
+    return [step.toolCall.summary?.target, outcome].filter(Boolean).join(' → ');
+  }
+
+  type FullData = { state: 'loading' } | { state: 'failed'; message: string } | { state: 'ready'; data: ToolCallData };
+  let fullData = $state<Record<string, FullData>>({});
+
+  async function showFullData(executionId: string) {
+    fullData[executionId] = { state: 'loading' };
+    let next: FullData;
+    try {
+      next = { state: 'ready', data: await getToolCallData(executionId) };
+    } catch (error) {
+      const gone = error instanceof ApiError && error.status === 404;
+      next = {
+        state: 'failed',
+        message: gone ? "The full data isn't available for this call." : "Couldn't load the full data.",
+      };
+    }
+    fullData[executionId] = next;
+  }
+
+  function copyableData(data: ToolCallData): string {
+    return JSON.stringify({ sent: data.arguments, got_back: data.result }, null, 2);
+  }
 
   // Group consecutive identical tool calls
   interface StepGroup {
@@ -367,6 +493,11 @@ SPDX-License-Identifier: Apache-2.0
   });
 
   const anyActive = $derived(steps.some((s) => s.status === 'pending' || s.status === 'running'));
+  const anyWaiting = $derived(steps.some((s) => WAITING.has(s.status)));
+  // Distinct apps used, in first-seen order — the group header's avatar stack.
+  const uniqueServices = $derived([
+    ...new Set(steps.map((s) => s.service).filter(Boolean)),
+  ]);
   const errorCount = $derived(steps.filter((s) => s.status === 'error').length);
   const totalDurationMs = $derived(steps.reduce((sum, s) => sum + (s.result?.duration_ms || 0), 0));
 
@@ -378,6 +509,7 @@ SPDX-License-Identifier: Apache-2.0
 
   const summaryLabel = $derived.by(() => {
     if (steps.length === 0) return '';
+    if (anyWaiting && !anyActive) return 'Waiting for you';
     if (anyActive) return currentStep ? `${describeStep(currentStep.toolCall.tool_name, 'present')}…` : 'Executing tools…';
     const n = steps.length;
     const services = steps.map((s) => s.service).filter(Boolean);
@@ -415,6 +547,93 @@ SPDX-License-Identifier: Apache-2.0
     return totalDurationMs > 0 ? formatDuration(totalDurationMs) : '';
   });
 </script>
+
+{#snippet summaryTray(step: StepItem)}
+  {@const call = step.toolCall.summary}
+  {@const outcome = step.result?.summary}
+  {@const items = outcome?.items ?? []}
+  {@const hidden = (outcome?.item_count ?? 0) - items.length}
+  <div class="inspector-tray">
+    <div class="sheet summary-sheet">
+      <div class="sheet-row">
+        <span class="sheet-k">Action</span>
+        <span class="sheet-v">{step.toolCall.tool?.title ?? call?.action ?? step.cleanName}</span>
+      </div>
+      {#if step.toolCall.tool?.description}
+        <div class="sheet-row">
+          <span class="sheet-k">What it does</span>
+          <span class="sheet-v">{step.toolCall.tool.description}</span>
+        </div>
+      {/if}
+      {#if call?.target}
+        <div class="sheet-row">
+          <span class="sheet-k">Asked for</span>
+          <span class="sheet-v">{call.target}</span>
+        </div>
+      {/if}
+      {#if outcome?.text && step.status !== 'declined'}
+        <div class="sheet-row">
+          <span class="sheet-k">{step.status === 'error' ? 'Problem' : 'Got back'}</span>
+          <span class="sheet-v">
+            {outcome.text}
+            {#if items.length > 0}
+              <ul class="summary-items">
+                {#each items as item}<li>{item}</li>{/each}
+                {#if hidden > 0}
+                  <li class="summary-more">+{hidden} more</li>
+                {/if}
+              </ul>
+            {/if}
+          </span>
+        </div>
+      {/if}
+    </div>
+    {#if step.result?.mcp?.execution_id && step.status !== 'declined'}
+      {@render fullDataBlock(step.result.mcp.execution_id)}
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet fullDataBlock(id: string)}
+  {@const loaded = fullData[id]}
+  <div class="full-data">
+    {#if loaded?.state === 'ready'}
+      {@const sent = readable(loaded.data.arguments ?? {})}
+      <div class="tray-toolbar">
+        <span class="tray-title">Full data · only shown to you</span>
+        <div class="tray-actions">
+          <button type="button" class="mini-btn" onclick={() => handleCopy(id, copyableData(loaded.data))}>
+            {#if copyStates.get(id)}✓ Copied{:else}Copy{/if}
+          </button>
+          <button type="button" class="mini-btn" onclick={() => delete fullData[id]}>Hide</button>
+        </div>
+      </div>
+      <div class="sheet-title">SENT</div>
+      <pre class="code-box">{sent === '{}' ? 'Nothing' : sent}</pre>
+      <div class="sheet-title">GOT BACK</div>
+      {#if loaded.data.is_error}
+        <p class="summary-note">The call failed. The app's own error text isn't shown because it can contain private details.</p>
+      {:else}
+        {#each resultParts(loaded.data.result) as part}
+          {#if part.image}
+            <div class="img-wrap"><img src={part.image} alt="Result" /></div>
+          {:else}
+            <pre class="code-box">{part.text}</pre>
+          {/if}
+        {:else}
+          <p class="summary-note">Nothing</p>
+        {/each}
+      {/if}
+    {:else}
+      <button type="button" class="mini-btn" disabled={loaded?.state === 'loading'} onclick={() => showFullData(id)}>
+        {loaded?.state === 'loading' ? 'Loading…' : loaded ? 'Try again' : 'Show full data'}
+      </button>
+      {#if loaded?.state === 'failed'}
+        <span class="summary-note" role="alert">{loaded.message}</span>
+      {/if}
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet serviceGlyph(service: string)}
   {#if service === 'Slack'}
@@ -465,6 +684,15 @@ SPDX-License-Identifier: Apache-2.0
         {/if}
       </span>
 
+      <!-- App avatar stack (design group header) -->
+      {#if !anyActive && uniqueServices.length > 0}
+        <span class="pill-avatars">
+          {#each uniqueServices.slice(0, 4) as svc (svc)}
+            <span class="pill-avatar">{svc.charAt(0).toUpperCase()}</span>
+          {/each}
+        </span>
+      {/if}
+
       <!-- Narrative Text -->
       <span class="pill-text">{summaryLabel}</span>
 
@@ -509,6 +737,10 @@ SPDX-License-Identifier: Apache-2.0
                   <span class="count-tag">{group.items.length} calls</span>
                   {#if failedCount > 0}
                     <span class="count-tag count-tag--fail">{failedCount} failed</span>
+                  {/if}
+                  {#if accessInfo(group.items[0].toolCall.tool)}
+                    {@const access = accessInfo(group.items[0].toolCall.tool)}
+                    <span class="access-pill access-pill--{access?.kind}">{access?.label}</span>
                   {/if}
 
                   <div class="node-end">
@@ -557,13 +789,19 @@ SPDX-License-Identifier: Apache-2.0
                             </div>
                           {/if}
 
+                          {#if summaryLine(item)}
+                            <span class="summary-line">{summaryLine(item)}</span>
+                          {/if}
+
                           {#if item.result?.duration_ms}
                             <span class="node-time node-time--sub">{formatDuration(item.result.duration_ms)}</span>
                           {/if}
                         </button>
 
                         <!-- Sub-item Output Drawer -->
-                        {#if isItemExpanded && item.result}
+                        {#if isItemExpanded && item.result && !hasPayload(item)}
+                          {@render summaryTray(item)}
+                        {:else if isItemExpanded && item.result}
                           <div class="inspector-tray">
                             <div class="tray-toolbar">
                               <span class="tray-title">{item.cleanName}</span>
@@ -578,8 +816,8 @@ SPDX-License-Identifier: Apache-2.0
                             </div>
 
                             {#if showRaw}
-                              <pre class="code-box"><code>{JSON.stringify({ input: item.toolCall.input?.value, output: item.result.output }, null, 2)}</code></pre>
-                            {:else if item.result.output?.content}
+                              <pre class="code-box"><code>{JSON.stringify({ input: item.toolCall.input?.value, output: item.result?.output }, null, 2)}</code></pre>
+                            {:else if item.result?.output?.content}
                               {#each item.result.output.content as content}
                                 {#if content.type === 'text' && content.text}
                                   {@const parsed = tryParseJson(content.text)}
@@ -620,7 +858,13 @@ SPDX-License-Identifier: Apache-2.0
                   onclick={() => toggleBlock(step.toolCall.tool_id)}
                   aria-expanded={isExpanded}
                 >
-                  <span class="node-bullet" class:node-bullet--run={step.status === 'pending' || step.status === 'running'} class:node-bullet--err={step.status === 'error'}></span>
+                  <span
+                    class="node-bullet"
+                    class:node-bullet--run={step.status === 'pending' || step.status === 'running'}
+                    class:node-bullet--wait={WAITING.has(step.status)}
+                    class:node-bullet--declined={step.status === 'declined'}
+                    class:node-bullet--err={step.status === 'error'}
+                  ></span>
 
                   {#if step.service}
                     <span class="svc-tag">
@@ -646,6 +890,15 @@ SPDX-License-Identifier: Apache-2.0
                     </div>
                   {/if}
 
+                  {#if summaryLine(step)}
+                    <span class="summary-line">{summaryLine(step)}</span>
+                  {/if}
+
+                  {#if accessInfo(step.toolCall.tool)}
+                    {@const access = accessInfo(step.toolCall.tool)}
+                    <span class="access-pill access-pill--{access?.kind}">{access?.label}</span>
+                  {/if}
+
                   <div class="node-end">
                     {#if step.result?.duration_ms}
                       <span class="node-time">{formatDuration(step.result.duration_ms)}</span>
@@ -656,6 +909,41 @@ SPDX-License-Identifier: Apache-2.0
                   </div>
                 </button>
 
+                <!-- Live progress the running tool reports (design: bar only
+                     while the server sends progress). -->
+                {#if (step.status === 'running' || step.status === 'pending') && toolProgress[step.toolCall.tool_id]}
+                  {@const p = toolProgress[step.toolCall.tool_id]}
+                  {@const pct = p.total && p.total > 0
+                    ? Math.max(0, Math.min(100, Math.round((p.progress / p.total) * 100)))
+                    : null}
+                  <div class="progress-row">
+                    <div class="progress-track">
+                      <div
+                        class="progress-fill"
+                        class:progress-fill--indeterminate={pct === null}
+                        style={pct !== null ? `width:${pct}%` : undefined}
+                      ></div>
+                    </div>
+                    <span class="progress-meta">
+                      {#if pct !== null}{p.total && Number.isFinite(p.total)
+                          ? `${Math.round(p.progress)} of ${Math.round(p.total)}`
+                          : `${pct}%`}{/if}
+                      {#if p.message}<span class="progress-msg">{p.message}</span>{/if}
+                    </span>
+                  </div>
+                {/if}
+
+                <!-- Waiting / declined status word (color is never the only signal). -->
+                {#if WAITING.has(step.status)}
+                  <div class="status-note status-note--wait">
+                    {step.status === 'needs_approval'
+                      ? 'Needs approval · see below'
+                      : 'Needs your input · see below'}
+                  </div>
+                {:else if step.status === 'declined'}
+                  <div class="status-note status-note--declined">Not run — you declined</div>
+                {/if}
+
                 <!-- Streaming text -->
                 {#if (step.status === 'pending' || step.status === 'running') && step.toolCall.input_text}
                   <div class="streaming-row">
@@ -665,10 +953,15 @@ SPDX-License-Identifier: Apache-2.0
                 {/if}
 
                 <!-- Output Inspector Drawer -->
-                {#if isExpanded && step.result}
+                {#if isExpanded && step.result && !hasPayload(step)}
+                  {@render summaryTray(step)}
+                {:else if isExpanded && step.result}
                   <div class="inspector-tray">
                     <div class="tray-toolbar">
                       <span class="tray-title">{step.cleanName}</span>
+                      {#if !showRaw && viewLabel(step.result.view)}
+                        <span class="view-pill">Got back {viewLabel(step.result.view)} view</span>
+                      {/if}
                       <div class="tray-actions">
                         <button type="button" class="mini-btn" class:mini-btn--on={showRaw} onclick={() => toggleRawJson(step.toolCall.tool_id)}>
                           JSON
@@ -791,8 +1084,37 @@ SPDX-License-Identifier: Apache-2.0
 
                           {:else if content.type === 'image' && content.data}
                             <div class="img-wrap">
-                              <img src={`data:${content.mimeType || 'image/png'};base64,${content.data}`} alt="Result" />
+                              <img src={`data:${content.mimeType || 'image/png'};base64,${content.data}`} alt={content.name || 'Result'} />
                             </div>
+
+                          {:else if content.type === 'resource'}
+                            {@const resourceUrl = safeHttpsUrl(content.uri)}
+                            <!-- File / Media view (design "Details" screen). -->
+                            {#if content.mimeType?.startsWith('image/') && content.data}
+                              <div class="img-wrap">
+                                <img src={`data:${content.mimeType};base64,${content.data}`} alt={content.name || 'Result'} />
+                              </div>
+                            {:else if content.mimeType?.startsWith('audio/') && (content.data || resourceUrl)}
+                              <!-- svelte-ignore a11y_media_has_caption -->
+                              <audio class="media-audio" controls preload="none" src={content.data ? `data:${content.mimeType};base64,${content.data}` : resourceUrl}></audio>
+                            {:else}
+                              <svelte:element
+                                this={resourceUrl ? 'a' : 'span'}
+                                class="file-chip"
+                                href={resourceUrl}
+                                target={resourceUrl ? '_blank' : undefined}
+                                rel={resourceUrl ? 'noopener noreferrer' : undefined}
+                                class:file-chip--nolink={!resourceUrl}
+                              >
+                                <svg class="file-chip__ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                  <path d="M14 3v4a1 1 0 0 0 1 1h4"></path>
+                                  <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"></path>
+                                </svg>
+                                <span class="file-chip__name">{content.name || content.uri || 'File'}</span>
+                                {#if content.mimeType}<span class="file-chip__type">{content.mimeType}</span>{/if}
+                                {#if resourceUrl}<span class="file-chip__open">Open ↗</span>{/if}
+                              </svelte:element>
+                            {/if}
                           {/if}
                         {/each}
                       {/if}
@@ -1019,7 +1341,166 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .node-bullet--run { background: #3b82f6; }
+  .node-bullet--wait { background: #d97706; }
+  .node-bullet--declined { background: #94a3b8; }
   .node-bullet--err { background: #ef4444; }
+
+  /* Live progress bar (design: server-reported progress only) */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 2px 13px;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(45, 95, 164, 0.14);
+    overflow: hidden;
+    min-width: 80px;
+    max-width: 280px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #2d5fa4;
+    transition: width 0.25s ease;
+  }
+
+  .progress-fill--indeterminate {
+    width: 40%;
+    animation: progress-slide 1.1s ease-in-out infinite;
+  }
+
+  @keyframes progress-slide {
+    0% { margin-left: -40%; }
+    100% { margin-left: 100%; }
+  }
+
+  .progress-meta {
+    font-size: 11px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+
+  .progress-msg {
+    color: #475467;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Waiting / declined status word under a step */
+  .status-note {
+    font-size: 12px;
+    margin: 4px 0 2px 13px;
+    font-weight: 500;
+  }
+
+  .status-note--wait { color: #8a5a0b; }
+  .status-note--declined { color: #64748b; }
+
+  .summary-line {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    opacity: 0.75;
+  }
+  .summary-sheet .sheet-k { min-width: 90px; }
+  .summary-items { margin: 4px 0 0; padding-inline-start: 16px; list-style: disc; }
+  .summary-more { list-style: none; opacity: 0.7; }
+  .summary-note { margin: 4px 0 0; font-size: 11px; opacity: 0.75; }
+  .full-data { margin-top: 8px; }
+
+  /* Access pill (Reads / Changes / Deletes data) */
+  .access-pill {
+    flex-shrink: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  .access-pill--reads { background: #f1f5f9; color: #475467; }
+  .access-pill--changes { background: #fbf1de; color: #8a5a0b; }
+  .access-pill--deletes { background: #fdecec; color: #b91c1c; }
+
+  /* Stacked app avatars in the group header */
+  .pill-avatars {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .pill-avatar {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    background: #eff4fc;
+    color: #2d5fa4;
+    font-size: 9px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--timeline-avatar-ring, #ffffff);
+    margin-left: -5px;
+  }
+
+  .pill-avatar:first-child { margin-left: 0; }
+
+  /* "Got back … view" pill in the expanded tray */
+  .view-pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #2d5fa4;
+    background: #eff4fc;
+    border-radius: 999px;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+
+  /* File chip (File view) */
+  .file-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1c2938;
+    text-decoration: none;
+    font-size: 13px;
+    max-width: 100%;
+  }
+
+  .file-chip:hover { border-color: #c5d3ec; background: #f8fafc; }
+  .file-chip--nolink { cursor: default; pointer-events: none; }
+  .file-chip__ico { color: #2d5fa4; flex-shrink: 0; }
+  .file-chip__name {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .file-chip__type { color: #64748b; font-size: 11px; }
+  .file-chip__open { margin-left: 4px; color: #2d5fa4; font-weight: 600; font-size: 12px; }
+
+  .media-audio { margin-top: 8px; width: 100%; max-width: 360px; height: 36px; }
 
   /* Service Glyph */
   .svc-tag {
@@ -1443,4 +1924,50 @@ SPDX-License-Identifier: Apache-2.0
 
   .error-strip__badge { font-weight: 700; color: #ef4444; }
   .error-strip__msg { color: #64748b; }
+
+  /* Dark theme for progress + status notes */
+  @media (prefers-color-scheme: dark) {
+    .progress-track { background: rgba(255, 255, 255, 0.08); }
+    .progress-fill,
+    .progress-fill--indeterminate { background: #7fb0f0; }
+    .progress-meta { color: #a3aebd; }
+    .progress-msg { color: #b3bdb8; }
+    .status-note--wait { color: #e0b566; }
+    .status-note--declined { color: #a3aebd; }
+    .node-bullet--wait { background: #e0b566; }
+    .node-bullet--declined { background: #8a96a3; }
+  }
+
+  :root[data-theme='dark'] .progress-track { background: rgba(255, 255, 255, 0.08); }
+  :root[data-theme='dark'] .progress-fill,
+  :root[data-theme='dark'] .progress-fill--indeterminate { background: #7fb0f0; }
+  :root[data-theme='dark'] .progress-meta { color: #a3aebd; }
+  :root[data-theme='dark'] .progress-msg { color: #b3bdb8; }
+  :root[data-theme='dark'] .status-note--wait { color: #e0b566; }
+  :root[data-theme='dark'] .status-note--declined { color: #a3aebd; }
+  :root[data-theme='dark'] .node-bullet--wait { background: #e0b566; }
+  :root[data-theme='dark'] .node-bullet--declined { background: #8a96a3; }
+
+  @media (prefers-color-scheme: dark) {
+    .access-pill--reads { background: rgba(255, 255, 255, 0.08); color: #a3aebd; }
+    .access-pill--changes { background: rgba(199, 154, 46, 0.2); color: #e0b566; }
+    .access-pill--deletes { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+    .view-pill { color: #a9cbf6; background: rgba(127, 176, 240, 0.16); }
+    .file-chip { background: #14161c; border-color: rgba(255, 255, 255, 0.1); color: #f3f5f4; }
+    .file-chip:hover { border-color: rgba(127, 176, 240, 0.4); background: #1a1d24; }
+    .file-chip__ico, .file-chip__open { color: #7fb0f0; }
+    .file-chip__type { color: #a3aebd; }
+    .pill-avatar { background: rgba(127, 176, 240, 0.16); color: #a9cbf6; border-color: var(--timeline-avatar-ring, #14161c); }
+  }
+
+  :root[data-theme='dark'] .access-pill--reads { background: rgba(255, 255, 255, 0.08); color: #a3aebd; }
+  :root[data-theme='dark'] .access-pill--changes { background: rgba(199, 154, 46, 0.2); color: #e0b566; }
+  :root[data-theme='dark'] .access-pill--deletes { background: rgba(248, 113, 113, 0.16); color: #fca5a5; }
+  :root[data-theme='dark'] .view-pill { color: #a9cbf6; background: rgba(127, 176, 240, 0.16); }
+  :root[data-theme='dark'] .file-chip { background: #14161c; border-color: rgba(255, 255, 255, 0.1); color: #f3f5f4; }
+  :root[data-theme='dark'] .file-chip:hover { border-color: rgba(127, 176, 240, 0.4); background: #1a1d24; }
+  :root[data-theme='dark'] .file-chip__ico,
+  :root[data-theme='dark'] .file-chip__open { color: #7fb0f0; }
+  :root[data-theme='dark'] .file-chip__type { color: #a3aebd; }
+  :root[data-theme='dark'] .pill-avatar { background: rgba(127, 176, 240, 0.16); color: #a9cbf6; border-color: var(--timeline-avatar-ring, #14161c); }
 </style>

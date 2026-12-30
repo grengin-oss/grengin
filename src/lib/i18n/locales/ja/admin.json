@@ -837,14 +837,9 @@
       "sectionAccess": "アクセス",
       "advancedConnectionConfig": "詳細 — 接続設定",
       "formatJson": "JSON を整形",
-      "defaultAccessHelp": "部門のスコープを設定する前に、このサーバーが許可されているかどうかを指定します。",
       "addModalSubtitle": "モデルが使用する新しいツールサーバーを接続します",
       "editModalSubtitle": "このサーバーの接続とアクセスを更新します",
       "deleteSubtitle": "サーバーとそのツールが全員から削除されます",
-      "access": {
-        "allow": "許可",
-        "deny": "拒否"
-      },
       "relative": {
         "justNow": "たった今",
         "minutes": "{count} 分前",

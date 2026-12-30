@@ -375,7 +375,7 @@ export interface MCPServer {
   status: string;
   status_message: string | null;
   tool_count: number;
-  default_access: string | null;
+  default_access: McpDefaultAccess | null;
   last_connected_at: string | null;
   last_synced_at: string | null;
   created_at: string;

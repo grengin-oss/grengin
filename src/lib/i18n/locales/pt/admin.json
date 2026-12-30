@@ -837,14 +837,9 @@
       "sectionAccess": "Acesso",
       "advancedConnectionConfig": "Avançado — Configuração de conexão",
       "formatJson": "Formatar JSON",
-      "defaultAccessHelp": "Se este servidor é permitido antes de definir o escopo por departamento.",
       "addModalSubtitle": "Conecte um novo servidor de ferramentas para o modelo usar",
       "editModalSubtitle": "Atualize a conexão e o acesso deste servidor",
       "deleteSubtitle": "Isso remove o servidor e suas ferramentas para todos",
-      "access": {
-        "allow": "Permitir",
-        "deny": "Negar"
-      },
       "relative": {
         "justNow": "agora mesmo",
         "minutes": "há {count} min",

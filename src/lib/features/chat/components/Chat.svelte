@@ -19,6 +19,7 @@ SPDX-License-Identifier: Apache-2.0
     type MyBudgetStatus,
   } from "../../../api/budget";
   import { streamedToItems, type ArtifactItem, type StreamedArtifact } from "../artifacts";
+  import { resolveToolPrompt } from "../toolPromptState";
   import type {
     MergedToolResult,
     ToolCall,
@@ -36,6 +37,8 @@ SPDX-License-Identifier: Apache-2.0
     regenerateMessageStream,
     switchBranch,
     cancelMessageStream,
+    respondToolDecision,
+    respondElicitation,
     getConversation,
     getChatToolsServers,
     setChatToolPreference,
@@ -43,6 +46,8 @@ SPDX-License-Identifier: Apache-2.0
     ReplayUnavailableError,
     type UploadedFile,
     type ChatStreamCallbacks,
+    type ToolDecision,
+    type ElicitationDecision,
   } from "../../../api/chatApi";
   import type {
     ProviderInfo,
@@ -1386,6 +1391,11 @@ SPDX-License-Identifier: Apache-2.0
       if (isCurrentGeneration(gen)) scrollToStreamingMessageTop(pending.id);
     };
 
+    gen.updateStreamingMessage = (update) => {
+      pending = update(pending);
+      paint();
+    };
+
     let didReload = false;
     // A reconnect whose `/events` returned 404 (nothing to replay) ends cleanly
     // and hands the turn back to the polling fallback — no error banner, and the
@@ -1500,6 +1510,14 @@ SPDX-License-Identifier: Apache-2.0
           };
           paint();
         },
+        onToolStatus: (toolId, state) => {
+          pending = {
+            ...pending,
+            toolCalls: pending.toolCalls?.map((call) =>
+              call.tool_id === toolId ? { ...call, state } : call),
+          };
+          paint();
+        },
         onToolResult: (toolResult) => {
           const updatedToolResults = [
             ...(pending.toolsResults || []),
@@ -1528,6 +1546,8 @@ SPDX-License-Identifier: Apache-2.0
             ...pending,
             toolCalls: updatedToolCalls,
             toolsResults: updatedToolResults,
+            mcpApprovalRequests: closeToolPrompts(pending.mcpApprovalRequests, toolResult.tool_id),
+            mcpElicitationRequests: closeToolPrompts(pending.mcpElicitationRequests, toolResult.tool_id),
             mergedWebSearch,
           };
           paint();
@@ -1582,6 +1602,39 @@ SPDX-License-Identifier: Apache-2.0
             };
             paint();
           }
+        },
+        onToolApprovalRequired: (approval) => {
+          gen.visible = true;
+          const existing = pending.mcpApprovalRequests || [];
+          if (!existing.some((r) => r.prompt_id === approval.prompt_id)) {
+            pending = {
+              ...pending,
+              mcpApprovalRequests: [...existing, approval],
+            };
+            paint();
+          }
+        },
+        onToolElicitationRequired: (elicitation) => {
+          gen.visible = true;
+          const existing = pending.mcpElicitationRequests || [];
+          if (!existing.some((r) => r.prompt_id === elicitation.prompt_id)) {
+            pending = {
+              ...pending,
+              mcpElicitationRequests: [...existing, elicitation],
+            };
+            paint();
+          }
+        },
+        onToolPromptResolved: (resolution) => {
+          pending = resolveToolPrompt(pending, resolution);
+          paint();
+        },
+        onToolProgress: (toolId, progress) => {
+          pending = {
+            ...pending,
+            toolProgress: { ...(pending.toolProgress || {}), [toolId]: progress },
+          };
+          paint();
         },
         onCancelled: () => {
           pending = { ...pending, cancelled: true };
@@ -1729,6 +1782,13 @@ SPDX-License-Identifier: Apache-2.0
               );
       }
     } finally {
+      pending = {
+        ...pending,
+        mcpApprovalRequests: closeToolPrompts(pending.mcpApprovalRequests),
+        mcpElicitationRequests: closeToolPrompts(pending.mcpElicitationRequests),
+      };
+      if (gen.streamingMessage) gen.streamingMessage = pending;
+      gen.updateStreamingMessage = undefined;
       finishArtifactStream(artifactStream);
       gen.isLoading = false;
       gen.isTyping = false;
@@ -2081,6 +2141,56 @@ SPDX-License-Identifier: Apache-2.0
         ),
       };
     });
+  }
+
+  function closeToolPrompts<T extends { tool_id: string; status: string }>(
+    prompts: T[] | undefined,
+    toolId?: string,
+  ): T[] | undefined {
+    return prompts?.map((prompt) =>
+      prompt.status === "pending" && (!toolId || prompt.tool_id === toolId)
+        ? { ...prompt, status: "closed" }
+        : prompt,
+    );
+  }
+
+  function updateAnsweredPrompt(
+    generation: ChatGeneration,
+    messageId: string,
+    update: (message: ChatMessageType) => ChatMessageType,
+  ) {
+    if (generation.updateStreamingMessage && generation.messageId === messageId) {
+      generation.updateStreamingMessage(update);
+    } else if (isCurrentGeneration(generation)) {
+      messages = messages.map((message) => message.id === messageId ? update(message) : message);
+    }
+  }
+
+  async function handleToolApprovalDecision(
+    messageId: string,
+    toolId: string,
+    promptId: string,
+    decision: ToolDecision,
+  ) {
+    const generation = activeEntry;
+    if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
+    await respondToolDecision(messageId, toolId, promptId, decision);
+    updateAnsweredPrompt(generation, messageId, (message) =>
+      resolveToolPrompt(message, { prompt_id: promptId, decision }));
+  }
+
+  async function handleToolElicitationResponse(
+    messageId: string,
+    toolId: string,
+    promptId: string,
+    decision: ElicitationDecision,
+    content?: Record<string, unknown>,
+  ) {
+    const generation = activeEntry;
+    if (!generation || generation.messageId !== messageId) throw new Error("Prompt is no longer active.");
+    await respondElicitation(messageId, toolId, promptId, decision, content);
+    updateAnsweredPrompt(generation, messageId, (message) =>
+      resolveToolPrompt(message, { prompt_id: promptId, decision }));
   }
 
   // Resume a turn that paused for an MCP OAuth connect (the user has now
@@ -2813,6 +2923,10 @@ SPDX-License-Identifier: Apache-2.0
                 handleMcpAuthError(message.id, serverId, err)}
               onMcpAuthStatusChange={(serverId, status) =>
                 handleMcpAuthStatusChange(message.id, serverId, status)}
+              onToolApprovalDecision={(toolId, promptId, decision) =>
+                handleToolApprovalDecision(message.id, toolId, promptId, decision)}
+              onToolElicitationResponse={(toolId, promptId, decision, content) =>
+                handleToolElicitationResponse(message.id, toolId, promptId, decision, content)}
               onShowArtifact={handleShowArtifact}
             />
           {/each}
