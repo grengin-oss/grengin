@@ -18,12 +18,21 @@ SPDX-License-Identifier: Apache-2.0
     approval: McpApprovalRequest;
     /** Serial position among the message's waiting prompts, e.g. 1 of 2. */
     position?: { index: number; total: number };
+    /**
+     * The answer the user has given (by tool_id), if any. It overrides the
+     * request's own status, which can lag or reset while the reply is still
+     * streaming — so the card collapses to its record the instant it's clicked.
+     */
+    statusOverride?: string;
     onDecision: (toolId: string, decision: ToolDecision) => void;
   }
 
-  let { approval, position, onDecision }: Props = $props();
+  let { approval, position, statusOverride, onDecision }: Props = $props();
 
-  const answered = $derived(approval.status !== "pending");
+  const status = $derived(
+    (statusOverride ?? approval.status) as McpApprovalRequest["status"],
+  );
+  const answered = $derived(status !== "pending");
 
   const appInitial = $derived(
     (approval.server_name || "?").trim().charAt(0).toUpperCase() || "?",
@@ -67,11 +76,11 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   const recordLabel = $derived(
-    approval.status === "allow_once"
+    status === "allow_once"
       ? "Allowed once"
-      : approval.status === "allow_always"
+      : status === "allow_always"
         ? "Allowed · always in this chat"
-        : approval.status === "deny"
+        : status === "deny"
           ? "Not run — you declined"
           : "",
   );
@@ -79,8 +88,8 @@ SPDX-License-Identifier: Apache-2.0
 
 {#if answered}
   <!-- Compact record kept after the user answers. -->
-  <div class="appr-record" class:appr-record--deny={approval.status === "deny"}>
-    {#if approval.status === "deny"}
+  <div class="appr-record" class:appr-record--deny={status === "deny"}>
+    {#if status === "deny"}
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>
     {:else}
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>

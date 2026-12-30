@@ -18,6 +18,11 @@ SPDX-License-Identifier: Apache-2.0
   interface Props {
     elicitation: McpElicitationRequest;
     position?: { index: number; total: number };
+    /**
+     * The answer the user has given (by tool_id), if any. Overrides the
+     * request's own status, which can lag or reset while the reply streams.
+     */
+    statusOverride?: string;
     onResponse: (
       toolId: string,
       decision: ElicitationDecision,
@@ -25,9 +30,12 @@ SPDX-License-Identifier: Apache-2.0
     ) => void;
   }
 
-  let { elicitation, position, onResponse }: Props = $props();
+  let { elicitation, position, statusOverride, onResponse }: Props = $props();
 
-  const answered = $derived(elicitation.status !== "pending");
+  const status = $derived(
+    (statusOverride ?? elicitation.status) as McpElicitationRequest["status"],
+  );
+  const answered = $derived(status !== "pending");
 
   const appInitial = $derived(
     (elicitation.server_name || "?").trim().charAt(0).toUpperCase() || "?",
@@ -151,11 +159,11 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   const recordLabel = $derived(
-    elicitation.status === "accept"
+    status === "accept"
       ? "You answered"
-      : elicitation.status === "decline"
+      : status === "decline"
         ? "Not shared"
-        : elicitation.status === "cancel"
+        : status === "cancel"
           ? "Not run — you cancelled"
           : "",
   );
@@ -164,9 +172,9 @@ SPDX-License-Identifier: Apache-2.0
 {#if answered}
   <div
     class="elc-record"
-    class:elc-record--off={elicitation.status !== "accept"}
+    class:elc-record--off={status !== "accept"}
   >
-    {#if elicitation.status === "accept"}
+    {#if status === "accept"}
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg>
     {:else}
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>

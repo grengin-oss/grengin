@@ -2116,15 +2116,22 @@ SPDX-License-Identifier: Apache-2.0
     });
   }
 
-  // The user answered a waiting write step's approval card. Reflect the
-  // decision on the step straight away (so it stops waiting and keeps a record),
-  // then post it; the backend unblocks or declines the paused tool call on the
-  // live reply stream.
+  // Prompt answers the user has given, keyed by tool_id. This is the source of
+  // truth for whether a card is answered: the card it belongs to may live on the
+  // still-streaming reply (the generation overlay), which `messages` does not yet
+  // hold and whose `pending` snapshot each stream event would otherwise clobber.
+  // A plain reactive map survives all of that and persists after the turn commits.
+  let answeredPrompts = $state<Record<string, string>>({});
+
+  // The user answered a waiting write step's approval card. Record the decision
+  // straight away (so the card stops waiting and keeps a record), then post it;
+  // the backend unblocks or declines the paused tool call on the live stream.
   async function handleToolApprovalDecision(
     messageId: string,
     toolId: string,
     decision: ToolDecision,
   ) {
+    answeredPrompts = { ...answeredPrompts, [toolId]: decision };
     messages = messages.map((msg) => {
       if (msg.id !== messageId || !msg.mcpApprovalRequests) return msg;
       return {
@@ -2149,6 +2156,7 @@ SPDX-License-Identifier: Apache-2.0
     decision: ElicitationDecision,
     content?: Record<string, unknown>,
   ) {
+    answeredPrompts = { ...answeredPrompts, [toolId]: decision };
     messages = messages.map((msg) => {
       if (msg.id !== messageId || !msg.mcpElicitationRequests) return msg;
       return {
@@ -2899,6 +2907,7 @@ SPDX-License-Identifier: Apache-2.0
                 handleToolApprovalDecision(message.id, toolId, decision)}
               onToolElicitationResponse={(toolId, decision, content) =>
                 handleToolElicitationResponse(message.id, toolId, decision, content)}
+              {answeredPrompts}
               onShowArtifact={handleShowArtifact}
             />
           {/each}

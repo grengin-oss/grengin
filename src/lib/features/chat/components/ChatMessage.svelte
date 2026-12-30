@@ -111,6 +111,8 @@ SPDX-License-Identifier: Apache-2.0
       decision: ElicitationDecision,
       content?: Record<string, unknown>,
     ) => void;
+    /** Prompt answers by tool_id — the authority for whether a card is answered. */
+    answeredPrompts?: Record<string, string>;
     onShowArtifact?: (artifacts: ArtifactItem[], index: number) => void;
   }
 
@@ -131,6 +133,7 @@ SPDX-License-Identifier: Apache-2.0
     onMcpAuthStatusChange,
     onToolApprovalDecision,
     onToolElicitationResponse,
+    answeredPrompts,
     onShowArtifact,
   }: Props = $props();
   let isEditing = $state(false);
@@ -1958,6 +1961,7 @@ SPDX-License-Identifier: Apache-2.0
         {#each message.mcpApprovalRequests as approval (approval.tool_id)}
           <McpApprovalPrompt
             {approval}
+            statusOverride={answeredPrompts?.[approval.tool_id]}
             onDecision={(toolId, decision) =>
               onToolApprovalDecision?.(toolId, decision)}
           />
@@ -1970,6 +1974,7 @@ SPDX-License-Identifier: Apache-2.0
         {#each message.mcpElicitationRequests as elicitation (elicitation.tool_id)}
           <McpElicitationPrompt
             {elicitation}
+            statusOverride={answeredPrompts?.[elicitation.tool_id]}
             onResponse={(toolId, decision, content) =>
               onToolElicitationResponse?.(toolId, decision, content)}
           />
