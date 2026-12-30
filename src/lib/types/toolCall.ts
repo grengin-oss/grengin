@@ -118,6 +118,8 @@ export interface ToolResult {
     timeout_s?: number;
     /** One-line summary with the produced file names, from `tool_result.summary`. */
     summary?: { text: string; item_count?: number; items?: string[] };
+    /** The stored call, for loading its full data on request. */
+    mcp?: { execution_id: string };
     /** The code run's full result payload (ENGG-569). */
     code_run?: CodeRun;
 }

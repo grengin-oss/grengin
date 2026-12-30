@@ -6,6 +6,7 @@ import { parseToolPromptResolution, resolveToolPrompt } from '../src/lib/feature
 import { safeHttpsUrl } from '../src/lib/features/chat/toolPromptUrl';
 import { buildChatInput } from '../src/lib/api/chatInput';
 import { initialPromptValues, readPromptAnswer, readPromptForm } from '../src/lib/features/chat/toolPromptForm';
+import { readable, resultParts } from '../src/lib/features/chat/toolCallData';
 import type { ChatMessage, McpElicitationRequest } from '../src/lib/types/chat';
 
 const question: McpElicitationRequest = {
@@ -103,4 +104,17 @@ assert.deepEqual({ ...('content' in answer ? answer.content : {}) }, {
   notify: true, project: 'P-2', labels: ['b', 'd'], priority: '2', due: '2027-01-05T10:00:00.000Z',
 }, 'defaults are kept, untouched optional fields are left out');
 
-console.log('MCP prompt replay, form and HTTPS resource URL checks passed');
+assert.equal(readable('{"a":1}'), '{\n  "a": 1\n}');
+assert.equal(readable('12'), '12');
+assert.deepEqual(resultParts({ content: [{ type: 'text', text: '# Hi ![x](https://t.example/p.png)' }] }),
+  [{ text: '# Hi ![x](https://t.example/p.png)' }], 'markdown stays text');
+assert.deepEqual(resultParts({ content: [
+  { type: 'image', mimeType: 'image/png', data: 'AAAA' },
+  { type: 'image', mimeType: 'image/svg+xml', data: 'AAAA' },
+  { type: 'resource', resource: { uri: 'https://f.example/a.pdf', blob: 'AAAA' } },
+] }), [{ image: 'data:image/png;base64,AAAA' }, { text: '[image/svg+xml]' }, { text: '[https://f.example/a.pdf]' }]);
+assert.deepEqual(resultParts({ content: [], structuredContent: { n: 1 } }), [{ text: '{\n  "n": 1\n}' }]);
+assert.deepEqual(resultParts({ truncated: true, omitted_bytes: 5, text: '{"a' }), [{ text: '{"a' }, { text: '[5 bytes not kept]' }]);
+assert.deepEqual(resultParts(undefined), []);
+
+console.log('MCP prompt replay, form, full data and HTTPS resource URL checks passed');

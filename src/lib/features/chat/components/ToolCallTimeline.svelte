@@ -9,6 +9,9 @@ SPDX-License-Identifier: Apache-2.0
   import { copyToClipboard } from '../../../utils/markdown';
   import { renderMarkdown } from '../../../utils/markdown';
   import { safeHttpsUrl } from '../toolPromptUrl';
+  import { getToolCallData } from '../../../api/chatApi';
+  import { ApiError } from '../../../api/client';
+  import { readable, resultParts, type ToolCallData } from '../toolCallData';
 
   interface ToolProgress {
     progress: number;
@@ -419,7 +422,7 @@ SPDX-License-Identifier: Apache-2.0
     }),
   );
 
-  // Connector calls arrive as summaries; the API keeps their arguments and output private.
+  // Connector calls arrive as summaries; their full data is loaded only when the user asks.
   function hasPayload(step: StepItem): boolean {
     return !!step.toolCall.input?.value || !!step.result?.output;
   }
@@ -428,6 +431,28 @@ SPDX-License-Identifier: Apache-2.0
     if (hasPayload(step)) return '';
     const outcome = step.status === 'declined' ? undefined : step.result?.summary?.text;
     return [step.toolCall.summary?.target, outcome].filter(Boolean).join(' → ');
+  }
+
+  type FullData = { state: 'loading' } | { state: 'failed'; message: string } | { state: 'ready'; data: ToolCallData };
+  let fullData = $state<Record<string, FullData>>({});
+
+  async function showFullData(executionId: string) {
+    fullData[executionId] = { state: 'loading' };
+    let next: FullData;
+    try {
+      next = { state: 'ready', data: await getToolCallData(executionId) };
+    } catch (error) {
+      const gone = error instanceof ApiError && error.status === 404;
+      next = {
+        state: 'failed',
+        message: gone ? "The full data isn't available for this call." : "Couldn't load the full data.",
+      };
+    }
+    fullData[executionId] = next;
+  }
+
+  function copyableData(data: ToolCallData): string {
+    return JSON.stringify({ sent: data.arguments, got_back: data.result }, null, 2);
   }
 
   // Group consecutive identical tool calls
@@ -563,8 +588,49 @@ SPDX-License-Identifier: Apache-2.0
         </div>
       {/if}
     </div>
-    {#if step.status === 'completed'}
-      <p class="summary-note">Summary only. The full data went to the AI model and isn't shown here.</p>
+    {#if step.result?.mcp?.execution_id && step.status !== 'declined'}
+      {@render fullDataBlock(step.result.mcp.execution_id)}
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet fullDataBlock(id: string)}
+  {@const loaded = fullData[id]}
+  <div class="full-data">
+    {#if loaded?.state === 'ready'}
+      {@const sent = readable(loaded.data.arguments ?? {})}
+      <div class="tray-toolbar">
+        <span class="tray-title">Full data · only shown to you</span>
+        <div class="tray-actions">
+          <button type="button" class="mini-btn" onclick={() => handleCopy(id, copyableData(loaded.data))}>
+            {#if copyStates.get(id)}✓ Copied{:else}Copy{/if}
+          </button>
+          <button type="button" class="mini-btn" onclick={() => delete fullData[id]}>Hide</button>
+        </div>
+      </div>
+      <div class="sheet-title">SENT</div>
+      <pre class="code-box">{sent === '{}' ? 'Nothing' : sent}</pre>
+      <div class="sheet-title">GOT BACK</div>
+      {#if loaded.data.is_error}
+        <p class="summary-note">The call failed. The app's own error text isn't shown because it can contain private details.</p>
+      {:else}
+        {#each resultParts(loaded.data.result) as part}
+          {#if part.image}
+            <div class="img-wrap"><img src={part.image} alt="Result" /></div>
+          {:else}
+            <pre class="code-box">{part.text}</pre>
+          {/if}
+        {:else}
+          <p class="summary-note">Nothing</p>
+        {/each}
+      {/if}
+    {:else}
+      <button type="button" class="mini-btn" disabled={loaded?.state === 'loading'} onclick={() => showFullData(id)}>
+        {loaded?.state === 'loading' ? 'Loading…' : loaded ? 'Try again' : 'Show full data'}
+      </button>
+      {#if loaded?.state === 'failed'}
+        <span class="summary-note" role="alert">{loaded.message}</span>
+      {/if}
     {/if}
   </div>
 {/snippet}
@@ -1353,7 +1419,8 @@ SPDX-License-Identifier: Apache-2.0
   .summary-sheet .sheet-k { min-width: 90px; }
   .summary-items { margin: 4px 0 0; padding-inline-start: 16px; list-style: disc; }
   .summary-more { list-style: none; opacity: 0.7; }
-  .summary-note { margin: 8px 0 0; font-size: 11px; opacity: 0.65; }
+  .summary-note { margin: 4px 0 0; font-size: 11px; opacity: 0.75; }
+  .full-data { margin-top: 8px; }
 
   /* Access pill (Reads / Changes / Deletes data) */
   .access-pill {

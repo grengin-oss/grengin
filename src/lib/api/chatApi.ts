@@ -8,6 +8,7 @@ import { API_BASE, request, ApiError, parseErrorDetail, handleUnauthorized } fro
 import { getAccessToken } from '../features/auth/state.svelte';
 import { parseToolPromptResolution, type ToolPromptResolution } from '../features/chat/toolPromptState';
 import type { ToolCallState } from '../types/toolCall';
+import type { ToolCallData } from '../features/chat/toolCallData';
 import { buildChatInput, requireChatProvider, type ChatStreamInput } from './chatInput';
 export type { ChatStreamInput } from './chatInput';
 
@@ -172,6 +173,11 @@ export async function respondToolDecision(
     method: 'POST',
     body: JSON.stringify({ tool_id: toolId, prompt_id: promptId, decision }),
   });
+}
+
+/** What one of the user's own connector calls sent and got back; loaded only when they ask. */
+export function getToolCallData(executionId: string): Promise<ToolCallData> {
+  return request<ToolCallData>(`/mcp/executions/${encodeURIComponent(executionId)}`, { method: 'GET' });
 }
 
 /** The user's answer to an MCP elicitation prompt (`mcp_elicitation_required`). */
