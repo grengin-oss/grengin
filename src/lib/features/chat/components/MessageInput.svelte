@@ -36,6 +36,7 @@ SPDX-License-Identifier: Apache-2.0
   import { _ } from "svelte-i18n";
   import { navigate } from "svelte-routing";
   import { startMcpAuthorization, ConnectedElsewhere } from "../../../api/mcpAuthorize.js";
+  import { signInHere } from "../../../api/signInTab.js";
   import { saveMcpCredentials } from "../../../api/integrations.js";
   import { toast } from "../../../components/Toaster.svelte";
   import { permissionsStore } from "../../auth/index.js";
@@ -611,12 +612,7 @@ SPDX-License-Identifier: Apache-2.0
         reconnectingId = null;
         onReloadConnectors?.();
       } else if (authorization) {
-        sessionStorage.setItem("mcp_oauth_origin", "user");
-        sessionStorage.setItem(
-          "mcp_oauth_redirect_url",
-          window.location.pathname + window.location.search,
-        );
-        window.location.href = authorization.authorizationUrl;
+        signInHere(authorization.authorizationUrl, "user");
       } else {
         toast.error($_("chat.messageInput.connectorReconnectNoUrl"));
         reconnectingId = null;

@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
     readConnectorTransaction,
     clearConnectorTransaction,
   } from "../../api/admin/connectors.js";
+  import { closeSignInPopup } from "../../api/signInTab.js";
   import { getUser } from "../../features/auth/state.svelte.js";
 
   type CallbackStatus = "processing" | "success" | "error";
@@ -136,10 +137,7 @@ SPDX-License-Identifier: Apache-2.0
       }, window.location.origin);
     }
     
-    // Close the popup window after a short delay
-    setTimeout(() => {
-      window.close();
-    }, 100);
+    closeSignInPopup();
     
     const path = getRedirectPath();
     setTimeout(() => {
@@ -159,10 +157,7 @@ SPDX-License-Identifier: Apache-2.0
       }, window.location.origin);
     }
     
-    // Close the popup window after a short delay
-    setTimeout(() => {
-      window.close();
-    }, 100);
+    closeSignInPopup();
     
     const path = getRedirectPath();
     setTimeout(() => {

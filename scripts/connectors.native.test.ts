@@ -10,7 +10,7 @@ const { startMcpAuthorization, ConnectedElsewhere } = await import('../src/lib/a
 addMessages('en', en);
 await init({ fallbackLocale: 'en', initialLocale: 'en' });
 const storage = new Map<string, string>();
-(globalThis as any).sessionStorage = { setItem: (key: string, value: string) => storage.set(key, value), getItem: (key: string) => storage.get(key) ?? null };
+(globalThis as any).sessionStorage = { setItem: (key: string, value: string) => storage.set(key, value), getItem: (key: string) => storage.get(key) ?? null, removeItem: (key: string) => storage.delete(key) };
 const plugin = { id: 'atlassian', name: 'Atlassian', auth: 'oauth2', base_url: 'https://example.invalid', custom_field: { preserve: true } };
 const cloudId = '12345678-1234-4234-8234-123456789abc';
 const payload = { id: 'atlassian', version: '1.0.0', plugin, installation: { configuration_schema: { required: ['cloud_id'], properties: { cloud_id: { pattern: '^[0-9a-f-]{36}$' } } } } };
