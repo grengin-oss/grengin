@@ -379,6 +379,47 @@ router.post('/chat/stream/:messageId/cancel', requireAuth, (req, res) => {
   res.status(202).send()
 })
 
+// ── Interactive MCP prompts (approval / elicitation) ─────────────────────────
+// The real backend pauses a tool call that needs the user's approval or input
+// and resumes it when the client POSTs a decision. We mirror that here: the demo
+// stream parks a resolver keyed by message+prompt, and these POST routes wake it
+// with the user's answer so the demo can continue (run, decline, …).
+const pendingPrompts = new Map<string, (answer: any) => void>()
+const promptKey = (messageId: string, promptId: string) => `${messageId}:${promptId}`
+
+function waitForPrompt(messageId: string, promptId: string, timeoutMs = 180000): Promise<any> {
+  return new Promise((resolve) => {
+    const key = promptKey(messageId, promptId)
+    const timer = setTimeout(() => {
+      pendingPrompts.delete(key)
+      resolve(null)
+    }, timeoutMs)
+    pendingPrompts.set(key, (answer) => {
+      clearTimeout(timer)
+      pendingPrompts.delete(key)
+      resolve(answer)
+    })
+  })
+}
+
+// Write-step approval: body { tool_id, prompt_id, decision: allow_once | allow_always | deny }.
+router.post('/chat/stream/:messageId/tool-decision', requireAuth, (req, res) => {
+  const { prompt_id, decision } = req.body || {}
+  const resolver = pendingPrompts.get(promptKey(req.params.messageId, prompt_id))
+  if (!resolver) return res.status(404).json({ error: 'Prompt is no longer waiting.' })
+  resolver({ decision })
+  res.status(202).json({ accepted: true })
+})
+
+// Elicitation answer: body { tool_id, prompt_id, decision: accept | decline | cancel, content? }.
+router.post('/chat/stream/:messageId/elicitation', requireAuth, (req, res) => {
+  const { prompt_id, decision, content } = req.body || {}
+  const resolver = pendingPrompts.get(promptKey(req.params.messageId, prompt_id))
+  if (!resolver) return res.status(404).json({ error: 'Prompt is no longer waiting.' })
+  resolver({ decision, content })
+  res.status(202).json({ accepted: true })
+})
+
 // The frontend posts to /chat/stream for a brand-new conversation and to
 // /chat/stream/:conversationId to continue an existing one (see sendMessage in
 // src/lib/api/chatApi.ts). Both land on the same handler; the path id wins over
@@ -514,27 +555,35 @@ router.post(['/chat/stream', '/chat/stream/:conversationId'], requireAuth, async
   }
 
   // ── Tool-calling demo (ENGG-531) ──────────────────────────────────────
-  // Type "tools demo" to stream a realistic many-tools turn so the tool
-  // timeline UI can be exercised without a real MCP backend. Each tool goes
-  // pending → running (with input) → result, covering a table, a key-value
-  // object, a markdown blob and an error.
-  if (/tools?\s*demo/i.test(userMessageContent)) {
-    const emitCall = (tc: Record<string, unknown>) =>
-      res.write(`event: tool_call\ndata: ${JSON.stringify({ tool_call: tc })}\n\n`)
-    const emitResult = (tr: Record<string, unknown>) =>
-      res.write(`event: tool_result\ndata: ${JSON.stringify({ tool_result: tr })}\n\n`)
-    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  // Stream a realistic tools turn so the whole tool-calling UI can be exercised
+  // without a real MCP backend. Keywords:
+  //   "tools demo"      — a read/write showcase: access pills (Reads/Changes),
+  //                       a live progress bar, and every result view
+  //                       (table, record, text, file).
+  //   "approval demo"   — a destructive write that pauses for your approval
+  //                       (Deletes data) and resumes on your decision.
+  //   "form demo"       — an elicitation prompt whose form is built from a
+  //                       schema; resumes once you send / decline it.
+  const emitCall = (tc: Record<string, unknown>) =>
+    res.write(`event: tool_call\ndata: ${JSON.stringify({ tool_call: tc })}\n\n`)
+  const emitStatus = (toolId: string, state: string) =>
+    res.write(`event: tool_status\ndata: ${JSON.stringify({ tool_status: { tool_id: toolId, state } })}\n\n`)
+  const emitResult = (tr: Record<string, unknown>) =>
+    res.write(`event: tool_result\ndata: ${JSON.stringify({ tool_result: tr })}\n\n`)
+  const emitProgress = (toolId: string, p: { progress: number; total?: number; message?: string }) =>
+    res.write(`event: mcp_tool_progress\ndata: ${JSON.stringify({ tool_id: toolId, ...p })}\n\n`)
+  const emitResolved = (promptId: string, decision: string) =>
+    res.write(`event: mcp_prompt_resolved\ndata: ${JSON.stringify({ prompt_id: promptId, decision })}\n\n`)
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-    const demoTools: Array<{
-      tool_name: string
-      input: Record<string, unknown>
-      output: string
-      duration_ms: number
-      isError?: boolean
-    }> = [
+  // ── Read / write showcase ────────────────────────────────────────────
+  if (/tools?\s*demo/i.test(userMessageContent)) {
+    const demoTools: any[] = [
       {
         tool_name: 'mcp__jira__searchJiraIssuesUsingJql',
+        tool: { app: { name: 'Jira' }, title: 'Search issues', read_only: true },
         input: { jql: 'project = ENGG AND status = "To Do"', maxResults: 5 },
+        view: 'table',
         output: JSON.stringify([
           { key: 'ENGG-531', summary: 'Improve tool-calling UI', status: 'To Do', assignee: 'Manoj Kumar' },
           { key: 'ENGG-528', summary: 'Connector overview polish', status: 'To Do', assignee: 'Anurag Singh' },
@@ -543,8 +592,28 @@ router.post(['/chat/stream', '/chat/stream/:conversationId'], requireAuth, async
         duration_ms: 820,
       },
       {
+        tool_name: 'mcp__postgres__run_query',
+        tool: { app: { name: 'Postgres' }, title: 'Run query', read_only: true },
+        input: { sql: 'SELECT id, email, plan FROM customers ORDER BY created_at DESC' },
+        view: 'table',
+        // A long read that reports progress — exercises the live progress bar.
+        progress: [
+          { progress: 60, total: 240, message: 'Scanning rows…' },
+          { progress: 150, total: 240, message: 'Scanning rows…' },
+          { progress: 240, total: 240, message: 'Done' },
+        ],
+        output: JSON.stringify([
+          { id: 'C-2041', email: 'dana@acme.test', plan: 'Enterprise' },
+          { id: 'C-2039', email: 'lee@globex.test', plan: 'Team' },
+          { id: 'C-2036', email: 'sam@initech.test', plan: 'Team' },
+        ]),
+        duration_ms: 1480,
+      },
+      {
         tool_name: 'mcp__confluence__getConfluencePage',
+        tool: { app: { name: 'Confluence' }, title: 'Get page', read_only: true },
         input: { pageId: '884736', expand: 'body.storage' },
+        view: 'record',
         output: JSON.stringify({
           id: '884736',
           title: 'Tool Calling UX Spec',
@@ -557,13 +626,25 @@ router.post(['/chat/stream', '/chat/stream/:conversationId'], requireAuth, async
       },
       {
         tool_name: 'mcp__github__get_pull_request',
+        tool: { app: { name: 'GitHub' }, title: 'Get pull request', read_only: true },
         input: { owner: 'grengin', repo: 'webapp', pull_number: 106 },
+        view: 'text',
         output:
           '## PR #106 — Hide latency metric\n\n**State:** merged\n**Files changed:** 4\n**Additions:** +38 / **Deletions:** −72\n\nRemoved the latency column from analytics and simplified the trend chart.',
         duration_ms: 610,
       },
       {
+        tool_name: 'mcp__drive__export_file',
+        tool: { app: { name: 'Drive' }, title: 'Export file', read_only: true },
+        input: { fileId: '1a2b3c', format: 'pdf' },
+        view: 'file',
+        // A file result (resource content) → the File view.
+        resource: { uri: 'https://drive.example.com/f/1a2b3c.pdf', name: 'Q2-review.pdf', mimeType: 'application/pdf' },
+        duration_ms: 500,
+      },
+      {
         tool_name: 'mcp__slack__post_message',
+        tool: { app: { name: 'Slack' }, title: 'Post message', read_only: false },
         input: { channel: '#engineering', text: 'Deploying ENGG-531 UI changes to staging.' },
         output: 'channel_not_found: the bot is not a member of #engineering',
         duration_ms: 300,
@@ -574,20 +655,115 @@ router.post(['/chat/stream', '/chat/stream/:conversationId'], requireAuth, async
     for (const t of demoTools) {
       if (cancelledStreams.has(assistantMsgId)) break
       const toolId = faker.string.uuid()
-      emitCall({ tool_name: t.tool_name, tool_id: toolId, kind: 'mcp', input_text: '', status: 'pending' })
-      await wait(500)
-      emitCall({ tool_name: t.tool_name, tool_id: toolId, kind: 'mcp', input: { type: 'json', value: t.input }, status: 'running' })
-      await wait(650)
+      emitCall({ tool_name: t.tool_name, tool_id: toolId, kind: 'mcp', input_text: '', status: 'pending', tool: t.tool })
+      await wait(450)
+      emitCall({ tool_name: t.tool_name, tool_id: toolId, kind: 'mcp', input: { type: 'json', value: t.input }, status: 'running', tool: t.tool })
+      if (Array.isArray(t.progress)) {
+        for (const p of t.progress) {
+          if (cancelledStreams.has(assistantMsgId)) break
+          await wait(550)
+          emitProgress(toolId, p)
+        }
+      }
+      await wait(600)
+      const content = t.resource
+        ? [{ type: 'resource', uri: t.resource.uri, name: t.resource.name, mimeType: t.resource.mimeType }]
+        : [{ type: 'text', text: t.output }]
       emitResult({
         tool_name: t.tool_name,
         tool_id: toolId,
         kind: 'mcp',
         status: t.isError ? 'error' : 'success',
-        output: { content: [{ type: 'text', text: t.output }], isError: !!t.isError },
+        output: { content, isError: !!t.isError },
         duration_ms: t.duration_ms,
+        view: t.view,
       })
       await wait(250)
     }
+  }
+
+  // ── Approval flow (pauses for the user's decision) ────────────────────
+  if (/approval\s*demo/i.test(userMessageContent)) {
+    const toolId = faker.string.uuid()
+    const tool = { app: { name: 'GitHub' }, title: 'Delete branch', read_only: false, destructive: true }
+    const args = { owner: 'grengin', repo: 'webapp', branch: 'feat/old-experiment' }
+    emitCall({ tool_name: 'mcp__github__delete_branch', tool_id: toolId, kind: 'mcp', input: { type: 'json', value: args }, status: 'running', tool })
+    emitStatus(toolId, 'needs_approval')
+    const promptId = faker.string.uuid()
+    res.write(`event: mcp_approval_required\ndata: ${JSON.stringify({
+      tool_id: toolId,
+      prompt_id: promptId,
+      server_id: 'srv-006',
+      server_name: 'GitHub',
+      action: 'delete branch feat/old-experiment',
+      access: 'Deletes data',
+      arguments: args,
+    })}\n\n`)
+
+    const answer = await waitForPrompt(assistantMsgId, promptId)
+    if (answer) emitResolved(promptId, answer.decision)
+    if (!answer || answer.decision === 'deny') {
+      emitStatus(toolId, 'declined')
+    } else {
+      emitStatus(toolId, 'running')
+      await wait(600)
+      emitResult({
+        tool_name: 'mcp__github__delete_branch',
+        tool_id: toolId,
+        kind: 'mcp',
+        status: 'success',
+        output: { content: [{ type: 'text', text: JSON.stringify({ deleted: true, branch: 'feat/old-experiment' }) }], isError: false },
+        duration_ms: 430,
+        view: 'record',
+      })
+    }
+    await wait(200)
+  }
+
+  // ── Elicitation flow (pauses for a form answer) ───────────────────────
+  if (/(form|elicit\w*)\s*demo/i.test(userMessageContent)) {
+    const toolId = faker.string.uuid()
+    const tool = { app: { name: 'Stripe' }, title: 'Issue refund', read_only: false }
+    emitCall({ tool_name: 'mcp__stripe__create_refund', tool_id: toolId, kind: 'mcp', input: { type: 'json', value: { charge: 'ch_3Q1a' } }, status: 'running', tool })
+    emitStatus(toolId, 'needs_input')
+    const promptId = faker.string.uuid()
+    res.write(`event: mcp_elicitation_required\ndata: ${JSON.stringify({
+      tool_id: toolId,
+      prompt_id: promptId,
+      server_id: 'srv-007',
+      server_name: 'Stripe',
+      mode: 'form',
+      message: 'A few details are needed to issue this refund.',
+      requested_schema: {
+        type: 'object',
+        required: ['amount', 'reason'],
+        properties: {
+          amount: { type: 'number', title: 'Refund amount (USD)', minimum: 1, maximum: 500, description: 'Up to the original charge.' },
+          reason: { type: 'string', title: 'Reason', enum: ['Duplicate', 'Fraudulent', 'Requested by customer'] },
+          email: { type: 'string', format: 'email', title: 'Notify email' },
+          notify: { type: 'boolean', title: 'Email the customer' },
+        },
+      },
+    })}\n\n`)
+
+    const answer = await waitForPrompt(assistantMsgId, promptId)
+    if (answer) emitResolved(promptId, answer.decision)
+    if (!answer || answer.decision !== 'accept') {
+      emitStatus(toolId, answer?.decision === 'cancel' ? 'stopped' : 'declined')
+    } else {
+      emitStatus(toolId, 'running')
+      await wait(600)
+      emitResult({
+        tool_name: 'mcp__stripe__create_refund',
+        tool_id: toolId,
+        kind: 'mcp',
+        status: 'success',
+        output: { content: [{ type: 'text', text: JSON.stringify({ refund: 're_1A2b', status: 'succeeded', ...answer.content }) }], isError: false },
+        duration_ms: 510,
+        view: 'record',
+      })
+    }
+    await wait(200)
   }
 
   let sentText = ''
