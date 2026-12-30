@@ -837,14 +837,9 @@
       "sectionAccess": "الوصول",
       "advancedConnectionConfig": "متقدم — إعدادات الاتصال",
       "formatJson": "تنسيق JSON",
-      "defaultAccessHelp": "ما إذا كان هذا الخادم مسموحًا به قبل تحديد نطاق الأقسام.",
       "addModalSubtitle": "اربط خادم أدوات جديدًا ليستخدمه النموذج",
       "editModalSubtitle": "حدّث اتصال هذا الخادم وصلاحيات الوصول إليه",
       "deleteSubtitle": "سيؤدي هذا إلى إزالة الخادم وأدواته للجميع",
-      "access": {
-        "allow": "السماح",
-        "deny": "الرفض"
-      },
       "relative": {
         "justNow": "الآن",
         "minutes": "قبل {count} دقيقة",

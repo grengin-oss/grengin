@@ -42,7 +42,7 @@ export async function createMcpServer(payload: {
   client_id: string;
   client_secret: string;
   connection_config: Record<string, unknown>;
-  default_access: string | null;
+  default_access: McpDefaultAccess | null;
   description: string;
   enabled: boolean;
   name: string;
@@ -67,7 +67,7 @@ export async function updateMcpServer(
     client_id: string | null;
     client_secret: string | null;
     connection_config: Record<string, unknown>;
-    default_access: string | null;
+    default_access: McpDefaultAccess | null;
     description: string | null;
     enabled: boolean;
     name: string;

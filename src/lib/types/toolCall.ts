@@ -80,6 +80,8 @@ export interface ToolCall {
     state?: ToolCallState;
     /** The tool's app/title metadata, kept from the `tool_call` event. */
     tool?: ToolDetails;
+    /** What a connector call did; its arguments are never sent to the browser. */
+    summary?: { connector: string; action: string; target?: string };
 }
 
 export interface ToolResultContent {

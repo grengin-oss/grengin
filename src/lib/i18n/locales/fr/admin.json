@@ -837,14 +837,9 @@
       "sectionAccess": "Accès",
       "advancedConnectionConfig": "Avancé — Configuration de connexion",
       "formatJson": "Formater le JSON",
-      "defaultAccessHelp": "Indique si ce serveur est autorisé avant toute définition du périmètre par département.",
       "addModalSubtitle": "Connectez un nouveau serveur d'outils pour le modèle",
       "editModalSubtitle": "Mettez à jour la connexion et l'accès de ce serveur",
       "deleteSubtitle": "Le serveur et ses outils seront supprimés pour tout le monde",
-      "access": {
-        "allow": "Autoriser",
-        "deny": "Refuser"
-      },
       "relative": {
         "justNow": "à l'instant",
         "minutes": "il y a {count} min",

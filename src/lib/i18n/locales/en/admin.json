@@ -929,14 +929,9 @@
       "sectionAccess": "Access",
       "advancedConnectionConfig": "Advanced — Connection Config",
       "formatJson": "Format JSON",
-      "defaultAccessHelp": "Whether this server is allowed before any per-department scoping is set.",
       "addModalSubtitle": "Connect a new tool server for the model to use",
       "editModalSubtitle": "Update this server's connection and access",
       "deleteSubtitle": "This removes the server and its tools for everyone",
-      "access": {
-        "allow": "Allow",
-        "deny": "Deny"
-      },
       "relative": {
         "justNow": "just now",
         "minutes": "{count}m ago",

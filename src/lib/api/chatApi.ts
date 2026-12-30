@@ -300,7 +300,7 @@ async function streamChat(
     let buffer = '';
 
     // Accumulate tool call input_text chunks by tool_id
-    const toolCallAccumulator = new Map<string, { tool_name: string; tool_id: string; kind: string; input_text: string; input?: { type: string; value: Record<string, unknown> }; status: string; state?: string; tool?: unknown }>();
+    const toolCallAccumulator = new Map<string, { tool_name: string; tool_id: string; kind: string; input_text: string; input?: { type: string; value: Record<string, unknown> }; status: string; state?: string; tool?: unknown; summary?: unknown }>();
 
     // Accumulate streamed artifact content chunks by artifact id. The backend
     // streams artifacts as artifact_start -> artifact_delta* -> artifact_end
@@ -397,6 +397,7 @@ async function streamChat(
                   // `tool` metadata on the tool_call event; keep the latest.
                   if (tc.state !== undefined) existing.state = tc.state;
                   if (tc.tool !== undefined) existing.tool = tc.tool;
+                  if (tc.summary !== undefined) existing.summary = tc.summary;
                   onToolCall?.({ ...existing });
                 } else {
                   const newToolCall = {
@@ -408,6 +409,7 @@ async function streamChat(
                     status: tc.input ? 'running' : 'pending',
                     state: tc.state,
                     tool: tc.tool,
+                    summary: tc.summary,
                   };
                   toolCallAccumulator.set(tc.tool_id, newToolCall);
                   onToolCall?.(newToolCall);

@@ -26,6 +26,7 @@ SPDX-License-Identifier: Apache-2.0
   import { getLocalizedError } from "../../utils/errorLocalization.js";
   import type {
     MCPServer,
+    McpDefaultAccess,
     McpAuthType,
     McpAuthMode,
     McpOAuthProvider,
@@ -243,7 +244,7 @@ SPDX-License-Identifier: Apache-2.0
     url: "",
     client_id: "",
     client_secret: "",
-    default_access: "",
+    default_access: null as McpDefaultAccess | null,
     enabled: true,
     connection_config: "{}",
   });
@@ -259,8 +260,7 @@ SPDX-License-Identifier: Apache-2.0
 
   const TRANSPORT_OPTIONS = ["http", "stdio"] as const;
   const AUTH_TYPE_OPTIONS: McpAuthType[] = ["none", "api_key", "oauth2"];
-  /** The design's Allow/Deny segmented control writes these into default_access. */
-  const DEFAULT_ACCESS_OPTIONS = ["allow", "deny"] as const;
+  const DEFAULT_ACCESS_OPTIONS: McpDefaultAccess[] = ["all_users", "admin_only", "explicit_only"];
 
   /**
    * First-run onboarding (connectors-first-run.html), shown in place of the
@@ -462,12 +462,7 @@ SPDX-License-Identifier: Apache-2.0
       );
     }
     if (server.default_access) {
-      const knownAccess = ["all_users", "admin_only", "explicit_only"];
-      parts.push(
-        knownAccess.includes(server.default_access)
-          ? $_("admin.mcpServers.scope.accessValue." + server.default_access)
-          : server.default_access,
-      );
+      parts.push($_("admin.mcpServers.scope.accessValue." + server.default_access));
     }
     const synced = relativeTime(server.last_synced_at);
     if (synced) {
@@ -582,8 +577,7 @@ SPDX-License-Identifier: Apache-2.0
       url: "",
       client_id: "",
       client_secret: "",
-      // The design lands on Allow for a new server.
-      default_access: "allow",
+      default_access: "all_users",
       enabled: true,
       connection_config: "{}",
     };
@@ -615,7 +609,7 @@ SPDX-License-Identifier: Apache-2.0
       url: server.url ?? "",
       client_id: server.client_id ?? "",
       client_secret: server.client_secret_preview ?? "",
-      default_access: server.default_access ?? "",
+      default_access: server.default_access,
       enabled: server.enabled,
       connection_config: JSON.stringify(
         server.connection_config ?? {},
@@ -788,7 +782,7 @@ SPDX-License-Identifier: Apache-2.0
           url: formData.url.trim(),
           client_id: formData.client_id.trim(),
           client_secret: formData.client_secret.trim(),
-          default_access: formData.default_access.trim() || null,
+          default_access: formData.default_access,
           enabled: isRetiredSqlxServer(serverToEdit) ? false : formData.enabled,
           connection_config: JSON.parse(formData.connection_config),
           ...oauthPayload,
@@ -802,7 +796,7 @@ SPDX-License-Identifier: Apache-2.0
           url: formData.url.trim(),
           client_id: formData.client_id.trim(),
           client_secret: formData.client_secret.trim(),
-          default_access: formData.default_access.trim() || null,
+          default_access: formData.default_access,
           enabled: true,
           connection_config: JSON.parse(formData.connection_config),
           ...oauthPayload,
@@ -2164,54 +2158,16 @@ SPDX-License-Identifier: Apache-2.0
                 <button
                   class="seg-opt"
                   type="button"
-                  data-kind={option}
                   data-active={formData.default_access === option}
                   aria-pressed={formData.default_access === option}
                   onclick={() => (formData.default_access = option)}
                 >
-                  {#if option === "allow"}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="m1.5 7 4 4 7-8"
-                        stroke="currentColor"
-                        stroke-width="1.3"
-                        fill="none"
-                      />
-                    </svg>
-                  {:else}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        cx="7"
-                        cy="7"
-                        r="5.8"
-                        stroke="currentColor"
-                        stroke-width="1"
-                      />
-                      <path
-                        d="m4.5 4.5 5 5"
-                        stroke="currentColor"
-                        stroke-width="1"
-                      />
-                    </svg>
-                  {/if}
-                  <span>{$_("admin.mcpServers.access." + option)}</span>
+                  <span>{$_("admin.mcpServers.scope.accessValue." + option)}</span>
                 </button>
               {/each}
             </div>
             <span class="seg-help"
-              >{$_("admin.mcpServers.defaultAccessHelp")}</span
+              >{$_("admin.mcpAccess.defaultAccessDesc")}</span
             >
           </div>
         </div>
@@ -3966,32 +3922,22 @@ SPDX-License-Identifier: Apache-2.0
     gap: 6px;
     justify-content: center;
     align-items: center;
-    height: 34px;
+    min-height: 34px;
+    padding: 4px 8px;
+    text-align: center;
     font-weight: 600;
     font-size: 13px;
-    line-height: 100%;
+    line-height: 1.2;
     color: var(--gx-an-sub);
     transition:
       background-color 120ms ease,
       color 120ms ease;
   }
 
-  .seg-opt svg {
-    display: block;
-    flex-shrink: 0;
-  }
-
   .seg-opt[data-active="true"] {
+    color: var(--gx-mcp-allow);
     background: var(--gx-card);
     box-shadow: 0 1px 2px 0 rgba(19, 22, 30, 0.05);
-  }
-
-  .seg-opt[data-active="true"][data-kind="allow"] {
-    color: var(--gx-mcp-allow);
-  }
-
-  .seg-opt[data-active="true"][data-kind="deny"] {
-    color: var(--gx-mcp-deny);
   }
 
   .seg-opt:focus-visible {

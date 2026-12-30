@@ -419,6 +419,17 @@ SPDX-License-Identifier: Apache-2.0
     }),
   );
 
+  // Connector calls arrive as summaries; the API keeps their arguments and output private.
+  function hasPayload(step: StepItem): boolean {
+    return !!step.toolCall.input?.value || !!step.result?.output;
+  }
+
+  function summaryLine(step: StepItem): string {
+    if (hasPayload(step)) return '';
+    const outcome = step.status === 'declined' ? undefined : step.result?.summary?.text;
+    return [step.toolCall.summary?.target, outcome].filter(Boolean).join(' → ');
+  }
+
   // Group consecutive identical tool calls
   interface StepGroup {
     key: string;
@@ -511,6 +522,52 @@ SPDX-License-Identifier: Apache-2.0
     return totalDurationMs > 0 ? formatDuration(totalDurationMs) : '';
   });
 </script>
+
+{#snippet summaryTray(step: StepItem)}
+  {@const call = step.toolCall.summary}
+  {@const outcome = step.result?.summary}
+  {@const items = outcome?.items ?? []}
+  {@const hidden = (outcome?.item_count ?? 0) - items.length}
+  <div class="inspector-tray">
+    <div class="sheet summary-sheet">
+      <div class="sheet-row">
+        <span class="sheet-k">Action</span>
+        <span class="sheet-v">{step.toolCall.tool?.title ?? call?.action ?? step.cleanName}</span>
+      </div>
+      {#if step.toolCall.tool?.description}
+        <div class="sheet-row">
+          <span class="sheet-k">What it does</span>
+          <span class="sheet-v">{step.toolCall.tool.description}</span>
+        </div>
+      {/if}
+      {#if call?.target}
+        <div class="sheet-row">
+          <span class="sheet-k">Asked for</span>
+          <span class="sheet-v">{call.target}</span>
+        </div>
+      {/if}
+      {#if outcome?.text && step.status !== 'declined'}
+        <div class="sheet-row">
+          <span class="sheet-k">{step.status === 'error' ? 'Problem' : 'Got back'}</span>
+          <span class="sheet-v">
+            {outcome.text}
+            {#if items.length > 0}
+              <ul class="summary-items">
+                {#each items as item}<li>{item}</li>{/each}
+                {#if hidden > 0}
+                  <li class="summary-more">+{hidden} more</li>
+                {/if}
+              </ul>
+            {/if}
+          </span>
+        </div>
+      {/if}
+    </div>
+    {#if step.status === 'completed'}
+      <p class="summary-note">Summary only. The full data went to the AI model and isn't shown here.</p>
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet serviceGlyph(service: string)}
   {#if service === 'Slack'}
@@ -615,6 +672,10 @@ SPDX-License-Identifier: Apache-2.0
                   {#if failedCount > 0}
                     <span class="count-tag count-tag--fail">{failedCount} failed</span>
                   {/if}
+                  {#if accessInfo(group.items[0].toolCall.tool)}
+                    {@const access = accessInfo(group.items[0].toolCall.tool)}
+                    <span class="access-pill access-pill--{access?.kind}">{access?.label}</span>
+                  {/if}
 
                   <div class="node-end">
                     {#if group.totalDuration > 0}
@@ -662,13 +723,19 @@ SPDX-License-Identifier: Apache-2.0
                             </div>
                           {/if}
 
+                          {#if summaryLine(item)}
+                            <span class="summary-line">{summaryLine(item)}</span>
+                          {/if}
+
                           {#if item.result?.duration_ms}
                             <span class="node-time node-time--sub">{formatDuration(item.result.duration_ms)}</span>
                           {/if}
                         </button>
 
                         <!-- Sub-item Output Drawer -->
-                        {#if isItemExpanded && item.result}
+                        {#if isItemExpanded && item.result && !hasPayload(item)}
+                          {@render summaryTray(item)}
+                        {:else if isItemExpanded && item.result}
                           <div class="inspector-tray">
                             <div class="tray-toolbar">
                               <span class="tray-title">{item.cleanName}</span>
@@ -683,8 +750,8 @@ SPDX-License-Identifier: Apache-2.0
                             </div>
 
                             {#if showRaw}
-                              <pre class="code-box"><code>{JSON.stringify({ input: item.toolCall.input?.value, output: item.result.output }, null, 2)}</code></pre>
-                            {:else if item.result.output?.content}
+                              <pre class="code-box"><code>{JSON.stringify({ input: item.toolCall.input?.value, output: item.result?.output }, null, 2)}</code></pre>
+                            {:else if item.result?.output?.content}
                               {#each item.result.output.content as content}
                                 {#if content.type === 'text' && content.text}
                                   {@const parsed = tryParseJson(content.text)}
@@ -757,6 +824,10 @@ SPDX-License-Identifier: Apache-2.0
                     </div>
                   {/if}
 
+                  {#if summaryLine(step)}
+                    <span class="summary-line">{summaryLine(step)}</span>
+                  {/if}
+
                   {#if accessInfo(step.toolCall.tool)}
                     {@const access = accessInfo(step.toolCall.tool)}
                     <span class="access-pill access-pill--{access?.kind}">{access?.label}</span>
@@ -816,7 +887,9 @@ SPDX-License-Identifier: Apache-2.0
                 {/if}
 
                 <!-- Output Inspector Drawer -->
-                {#if isExpanded && step.result}
+                {#if isExpanded && step.result && !hasPayload(step)}
+                  {@render summaryTray(step)}
+                {:else if isExpanded && step.result}
                   <div class="inspector-tray">
                     <div class="tray-toolbar">
                       <span class="tray-title">{step.cleanName}</span>
@@ -1268,6 +1341,19 @@ SPDX-License-Identifier: Apache-2.0
 
   .status-note--wait { color: #8a5a0b; }
   .status-note--declined { color: #64748b; }
+
+  .summary-line {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    opacity: 0.75;
+  }
+  .summary-sheet .sheet-k { min-width: 90px; }
+  .summary-items { margin: 4px 0 0; padding-inline-start: 16px; list-style: disc; }
+  .summary-more { list-style: none; opacity: 0.7; }
+  .summary-note { margin: 8px 0 0; font-size: 11px; opacity: 0.65; }
 
   /* Access pill (Reads / Changes / Deletes data) */
   .access-pill {
