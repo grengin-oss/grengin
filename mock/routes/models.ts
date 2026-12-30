@@ -36,7 +36,7 @@ const SUMMARY: Record<string, { en: string; ja: string }> = {
   general: { en: 'A dependable all-rounder.', ja: '頼れるオールラウンダー。' },
 }
 
-function specialtyFor(model: any): string {
+export function specialtyFor(model: any): string {
   const name = `${model.key} ${model.name}`.toLowerCase()
   if (model.model_type === 'image_generator' || /image/.test(name)) return 'image-generation'
   if (/(mini|flash|haiku|lite|8b|9b|instant)/.test(name)) return 'fast-cheap'
@@ -46,7 +46,7 @@ function specialtyFor(model: any): string {
   return 'general'
 }
 
-const PRICE_FOR_SPECIALTY: Record<string, string> = {
+export const PRICE_FOR_SPECIALTY: Record<string, string> = {
   frontier: 'expensive',
   reasoning: 'moderate',
   coding: 'moderate',

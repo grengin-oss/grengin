@@ -80,6 +80,7 @@ SPDX-License-Identifier: Apache-2.0
     getProjectDetail,
   } from "../../../api/projectsApi";
   import { linkSkill } from "../../../api/skills.js";
+  import type { PendingSkillLinks } from "../../../types/skill.js";
   import { navigate } from "svelte-routing";
   import { _, locale } from "svelte-i18n";
   import { get } from "svelte/store";
@@ -540,8 +541,12 @@ SPDX-License-Identifier: Apache-2.0
   let mcpServersError = $state<string | null>(null);
   // Project to link once a new conversation is created (chat started from a project workspace).
   let pendingProjectId = $state<string | null>(null);
-  // Skills selected in the composer before the conversation exists; linked on first send.
+  // Skills selected in the composer before the conversation exists; sent with the
+  // first message and linked to the conversation for the ones after it.
   let pendingSkillIds = $state<string[]>([]);
+  // The links being created for a just-started conversation, so SkillPicker keeps
+  // showing those skills as on instead of reading the list back too early.
+  let pendingSkillLinks = $state.raw<PendingSkillLinks | null>(null);
 
   // Link a freshly-created conversation to the originating project (many-to-many). Runs once.
   async function linkPendingProject(newConversationId: string) {
@@ -560,18 +565,19 @@ SPDX-License-Identifier: Apache-2.0
     window.dispatchEvent(new CustomEvent("refreshChatHistory"));
   }
 
-  // Link skills chosen before the conversation existed. Runs once per new conversation.
-  async function linkPendingSkills(newConversationId: string) {
-    if (pendingSkillIds.length === 0) return;
-    const ids = pendingSkillIds;
-    pendingSkillIds = [];
-    await Promise.all(
-      ids.map((skillId) =>
+  // Link the skills a new chat was started with, so they stay on for its later
+  // messages. Runs once per new conversation.
+  function linkPendingSkills(newConversationId: string, skillIds: string[]) {
+    if (skillIds.length === 0) return;
+    pendingSkillIds = pendingSkillIds.filter((id) => !skillIds.includes(id));
+    const done = Promise.all(
+      skillIds.map((skillId) =>
         linkSkill(newConversationId, skillId).catch((err) =>
           console.error("Failed to link skill to conversation:", err),
         ),
       ),
-    );
+    ).then(() => {});
+    pendingSkillLinks = { conversationId: newConversationId, skillIds, done };
   }
 
   // Artifact panel state. Several artifacts can exist at once (a response may
@@ -1274,9 +1280,13 @@ SPDX-License-Identifier: Apache-2.0
     retryBudget = 0,
   ) {
     const key = targetConversationId ?? currentDraftKey;
+    // An existing conversation already has its skills linked; only a new chat
+    // carries the staged ones.
+    const newChatSkillIds = targetConversationId ? [] : [...pendingSkillIds];
     await runAssistantStream({
       key,
       conversationIdForGeneration: targetConversationId,
+      newChatSkillIds,
       promptText: content,
       userMessage,
       retryBudget,
@@ -1319,6 +1329,7 @@ SPDX-License-Identifier: Apache-2.0
           webSearch,
           selectedMcpServers,
           projectId: pendingProjectId,
+          selectedSkills: newChatSkillIds,
           ...callbacks,
         }),
     });
@@ -1340,6 +1351,8 @@ SPDX-License-Identifier: Apache-2.0
     invoke: (callbacks: ChatStreamCallbacks) => Promise<void>;
     reloadOnDone?: boolean;
     retryBudget?: number;
+    /** Skills a new chat was started with; linked once its conversation exists. */
+    newChatSkillIds?: string[];
     // Re-run this turn against its own conversation after a transport drop. The
     // context is taken from the generation at reconnect time (its id is known by
     // then), so the retry lands in the right chat — never the one on screen.
@@ -1400,7 +1413,7 @@ SPDX-License-Identifier: Apache-2.0
           gen.conversationId = newConversationId;
           artifactStream.conversationId = newConversationId;
           void linkPendingProject(newConversationId);
-          void linkPendingSkills(newConversationId);
+          linkPendingSkills(newConversationId, params.newChatSkillIds ?? []);
 
           // Navigate to the new conversation ONLY if the user is still on the
           // new chat that started it. If they've since opened another chat or
@@ -2445,6 +2458,12 @@ SPDX-License-Identifier: Apache-2.0
 
       // Check for an initial message in URL
       const initialMessage = urlParams.get("message");
+      // Skills switched on in the composer that sent us here (project page). A
+      // queued message replaces whatever an earlier draft had staged.
+      const skillsParam = urlParams.get("skills");
+      if (skillsParam || initialMessage) {
+        pendingSkillIds = skillsParam ? skillsParam.split(",").filter(Boolean) : [];
+      }
       if (initialMessage) {
         // Clear the message and configuration params from URL
         const url = new URL(window.location.href);
@@ -2453,6 +2472,7 @@ SPDX-License-Identifier: Apache-2.0
         url.searchParams.delete("provider");
         url.searchParams.delete("webSearch");
         url.searchParams.delete("mcpServers");
+        url.searchParams.delete("skills");
         window.history.replaceState({}, "", url.toString());
 
         // Queue the prompt and send it once a real model is resolved. If the
@@ -2652,6 +2672,7 @@ SPDX-License-Identifier: Apache-2.0
           onReloadModels={loadModels}
           {conversationId}
           bind:pendingSkillIds
+          {pendingSkillLinks}
         />
         <!-- Mirror the composer meta bar so the usage/department-budget meter (its
              popover) is reachable on the empty chat too, not only mid-conversation
@@ -3004,6 +3025,7 @@ SPDX-License-Identifier: Apache-2.0
           onReloadModels={loadModels}
           {conversationId}
           bind:pendingSkillIds
+          {pendingSkillLinks}
         />
         <div class="composer-meta-bar">
           <div class="meta-spacer" aria-hidden="true"></div>

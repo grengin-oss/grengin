@@ -16,6 +16,7 @@ SPDX-License-Identifier: Apache-2.0
   import CreateProjectModal from "./CreateProjectModal.svelte";
   import DeleteConfirmDialog from "../DeleteConfirmDialog.svelte";
   import CategoryIcon from "./CategoryIcon.svelte";
+  import { categoryColors } from "./categoryColors";
   import { setPageTitle } from "../../utils/pageTitle";
 
   $effect(() => {
@@ -109,23 +110,6 @@ SPDX-License-Identifier: Apache-2.0
     }
     return list;
   });
-
-  /* Solid pastel tints matching the Grengin "Projects" mock. The four mock
-     categories (design, writing, brainstorms, planning) use the exact Figma
-     values; the rest take harmonising pastels in the same family. */
-  const categoryColors: Record<
-    ProjectCategory,
-    { bg: string; text: string; border: string }
-  > = {
-    research: { bg: "#e4edfb", text: "#2f5aa6", border: "#cfe0f6" },
-    planning: { bg: "#fde6d6", text: "#9a4107", border: "#f6d3bd" },
-    code: { bg: "#ece7fb", text: "#5b3da6", border: "#ddd3f6" },
-    meetings: { bg: "#d9f1e7", text: "#0f6b45", border: "#c2e8d6" },
-    onboarding: { bg: "#e6e8fb", text: "#3f43a6", border: "#d6d9f6" },
-    brainstorms: { bg: "#fce4ef", text: "#a1204f", border: "#f6cfe0" },
-    writing: { bg: "#fdf1cc", text: "#7a5300", border: "#f6e6b0" },
-    design: { bg: "#ddf4f8", text: "#0b6477", border: "#c5ebf1" },
-  };
 
   function categoryLabel(category: ProjectCategory): string {
     return $_(
@@ -382,7 +366,7 @@ SPDX-License-Identifier: Apache-2.0
   {/if}
 {/snippet}
 
-<div class="projects-page">
+<div class="projects-page projects-theme">
   <!-- Title block -->
   <div class="title-block">
     <div class="grow">
@@ -825,23 +809,8 @@ SPDX-License-Identifier: Apache-2.0
 
 <style>
   /* ===== Grengin "Projects" mock — All Projects (grid + list) =====
-     Tokens scoped to this page so the design matches the Figma file exactly
-     without disturbing the rest of the app's theme. */
+     Colours and fonts come from .projects-theme in app.css (light and dark). */
   .projects-page {
-    --ink: #0f1e3f;
-    --ink-2: #1f2937;
-    --muted: #566380;
-    --grey-500: #6b7281;
-    --line: #dde4f1;
-    --primary: #427ac6;
-    --primary-ink: #3d66ad;
-    --tint: #eff4fc;
-    --tint-2: #eaf0fb;
-    --chip: #f0f4fb;
-    --page: #f8fafc;
-    --font-ui: "Inter", system-ui, sans-serif;
-    --font-display: "Figtree", "Inter", system-ui, sans-serif;
-
     display: flex;
     flex-direction: column;
     gap: 32px;
@@ -927,7 +896,7 @@ SPDX-License-Identifier: Apache-2.0
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--primary-ink);
+    background: var(--cta);
     color: #fff;
     border: 0;
     border-radius: 8px;
@@ -938,7 +907,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .btn-primary:hover {
-    background: #345a9b;
+    background: var(--cta-hover);
   }
 
   /* Toolbar */
@@ -958,7 +927,7 @@ SPDX-License-Identifier: Apache-2.0
     align-items: center;
     gap: 10px;
     padding: 0 16px;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
   }
@@ -1024,7 +993,7 @@ SPDX-License-Identifier: Apache-2.0
     height: 48px;
     box-sizing: border-box;
     padding: 0 40px 0 16px;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
     font: inherit;
@@ -1073,7 +1042,7 @@ SPDX-License-Identifier: Apache-2.0
     font-size: 12px;
     font-weight: 600;
     line-height: 1.2;
-    color: #5f6774;
+    color: var(--segment-ink);
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -1086,7 +1055,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .layout-opt[aria-current="page"] {
-    background: #fff;
+    background: var(--segment);
     color: var(--primary-ink);
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
   }
@@ -1124,7 +1093,7 @@ SPDX-License-Identifier: Apache-2.0
     gap: 12px;
     padding: 56px 24px;
     text-align: center;
-    background: #fff;
+    background: var(--surface);
     border: 1px dashed var(--line);
     border-radius: 20px;
   }
@@ -1182,7 +1151,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .card {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
     padding: 20px 20px 44px;
@@ -1193,7 +1162,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .card:hover {
-    border-color: #c6d2e8;
+    border-color: var(--line-hover);
   }
 
   .card-top {
@@ -1381,10 +1350,10 @@ SPDX-License-Identifier: Apache-2.0
     inset-inline-end: 0;
     min-width: 170px;
     padding: 6px;
-    background: #fff;
+    background: var(--surface-menu);
     border: 1px solid var(--line);
     border-radius: 12px;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    box-shadow: var(--menu-shadow);
     z-index: 30;
   }
 
@@ -1412,15 +1381,15 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .menu-item--danger {
-    color: #c0392b;
+    color: var(--danger);
   }
 
   .menu-item--danger svg {
-    color: #c0392b;
+    color: var(--danger);
   }
 
   .menu-item--danger:hover {
-    background: #fdecea;
+    background: var(--danger-bg);
   }
 
   /* New-project tile */
@@ -1442,8 +1411,8 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .new-card:hover {
-    border-color: #b9c7e2;
-    background: #fbfcfe;
+    border-color: var(--line-hover);
+    background: var(--surface-hover);
   }
 
   .new-card .plus {
@@ -1528,7 +1497,7 @@ SPDX-License-Identifier: Apache-2.0
   }
 
   .list-table tbody tr:hover td {
-    background: #f3f6fb;
+    background: var(--row-hover);
   }
 
   .row-name {

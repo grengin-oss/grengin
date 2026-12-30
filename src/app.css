@@ -1004,6 +1004,144 @@
   }
 }
 
+/* ---------- Projects (Grengin "Projects" mock) ----------
+   The category tints and the solid button sit on :root because the create, add
+   member and save-to-project pop-ups render outside the Projects pages. The
+   rest is scoped to .projects-theme, which both Projects pages carry. */
+:root {
+  /* Solid button under white text. The accent inks turn pale in dark mode, so
+     they can't double as this fill. */
+  --gx-cta: rgb(59, 103, 189);
+  --gx-cta-hover: rgb(53, 101, 168);
+
+  --cat-research-bg: #e4edfb;
+  --cat-research-text: #2f5aa6;
+  --cat-research-border: #cfe0f6;
+  --cat-planning-bg: #fde6d6;
+  --cat-planning-text: #9a4107;
+  --cat-planning-border: #f6d3bd;
+  --cat-code-bg: #ece7fb;
+  --cat-code-text: #5b3da6;
+  --cat-code-border: #ddd3f6;
+  --cat-meetings-bg: #d9f1e7;
+  --cat-meetings-text: #0f6b45;
+  --cat-meetings-border: #c2e8d6;
+  --cat-onboarding-bg: #e6e8fb;
+  --cat-onboarding-text: #3f43a6;
+  --cat-onboarding-border: #d6d9f6;
+  --cat-brainstorms-bg: #fce4ef;
+  --cat-brainstorms-text: #a1204f;
+  --cat-brainstorms-border: #f6cfe0;
+  --cat-writing-bg: #fdf1cc;
+  --cat-writing-text: #7a5300;
+  --cat-writing-border: #f6e6b0;
+  --cat-design-bg: #ddf4f8;
+  --cat-design-text: #0b6477;
+  --cat-design-border: #c5ebf1;
+}
+
+.projects-theme {
+  --ink: #0f1e3f;
+  --ink-2: #1f2937;
+  --muted: #566380;
+  --muted-2: #8a93a5;
+  --grey-500: #6b7281;
+  --line: #dde4f1;
+  --line-soft: #e7edf6;
+  --line-strong: #cdd6e8;
+  --line-hover: #c6d2e8;
+  --primary: #427ac6;
+  --primary-ink: #3d66ad;
+  --cta: #3d66ad;
+  --cta-hover: #345a9b;
+  --tint: #eff4fc;
+  --tint-2: #eaf0fb;
+  --chip: #f0f4fb;
+  --page: #f8fafc;
+  --surface: #ffffff;
+  --surface-hover: #f7f9fd;
+  --surface-band: #f6f8fd;
+  --surface-menu: #ffffff;
+  --row-hover: #f3f6fb;
+  --track: #e3e8f2;
+  --segment: #ffffff;
+  --segment-ink: #5f6774;
+  --danger: #c0392b;
+  --danger-bg: #fdecea;
+  --done-ink: #0b6477;
+  --done-line: #bfe6ee;
+  --done-bg: #eefafc;
+  --menu-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-display: "Figtree", "Inter", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gx-cta: rgb(61, 102, 173);
+    --gx-cta-hover: rgb(70, 114, 188);
+
+    --cat-research-bg: rgba(59, 130, 246, 0.18);
+    --cat-research-text: #93b8f5;
+    --cat-research-border: rgba(59, 130, 246, 0.36);
+    --cat-planning-bg: rgba(249, 115, 22, 0.18);
+    --cat-planning-text: #f7b27f;
+    --cat-planning-border: rgba(249, 115, 22, 0.36);
+    --cat-code-bg: rgba(139, 92, 246, 0.18);
+    --cat-code-text: #bda8fa;
+    --cat-code-border: rgba(139, 92, 246, 0.36);
+    --cat-meetings-bg: rgba(16, 185, 129, 0.18);
+    --cat-meetings-text: #6fd8ae;
+    --cat-meetings-border: rgba(16, 185, 129, 0.36);
+    --cat-onboarding-bg: rgba(99, 102, 241, 0.18);
+    --cat-onboarding-text: #a9acf8;
+    --cat-onboarding-border: rgba(99, 102, 241, 0.36);
+    --cat-brainstorms-bg: rgba(236, 72, 153, 0.18);
+    --cat-brainstorms-text: #f49ac4;
+    --cat-brainstorms-border: rgba(236, 72, 153, 0.36);
+    --cat-writing-bg: rgba(234, 179, 8, 0.18);
+    --cat-writing-text: #e9c75a;
+    --cat-writing-border: rgba(234, 179, 8, 0.36);
+    --cat-design-bg: rgba(6, 182, 212, 0.18);
+    --cat-design-text: #6fd3e3;
+    --cat-design-border: rgba(6, 182, 212, 0.36);
+  }
+
+  .projects-theme {
+    --ink: #f1f4f8;
+    --ink-2: #f1f4f8;
+    --muted: #a3aebd;
+    --muted-2: #8d9aab;
+    --grey-500: #a3aebd;
+    --line: rgba(255, 255, 255, 0.1);
+    --line-soft: rgba(255, 255, 255, 0.16);
+    --line-strong: rgba(255, 255, 255, 0.18);
+    --line-hover: rgba(255, 255, 255, 0.24);
+    --primary: #709bda;
+    --primary-ink: #93aeea;
+    --cta: rgb(61, 102, 173);
+    --cta-hover: rgb(70, 114, 188);
+    --tint: rgba(255, 255, 255, 0.06);
+    --tint-2: rgba(112, 155, 218, 0.18);
+    --chip: rgba(255, 255, 255, 0.08);
+    --page: #0d0f13;
+    --surface: #14161c;
+    --surface-hover: #1b1e26;
+    --surface-band: #111318;
+    --surface-menu: #1b1e26;
+    --row-hover: rgba(255, 255, 255, 0.05);
+    --track: rgba(255, 255, 255, 0.16);
+    --segment: rgba(255, 255, 255, 0.12);
+    --segment-ink: #a3aebd;
+    --danger: #f87171;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --done-ink: #6fd3e3;
+    --done-line: rgba(6, 182, 212, 0.36);
+    --done-bg: rgba(6, 182, 212, 0.14);
+    --menu-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
 /* ===========================================================================
  * Responsive foundation
  *

@@ -548,6 +548,18 @@ SPDX-License-Identifier: Apache-2.0
     outline-offset: 2px;
   }
 
+  /* The brand ink turns pale in dark mode, too light under white text. */
+  @media (prefers-color-scheme: dark) {
+    .am-btn--primary {
+      background: var(--gx-cta);
+      box-shadow: inset 0 0 0 1px var(--gx-cta);
+    }
+
+    .am-btn--primary:hover:not(:disabled) {
+      background: var(--gx-cta-hover);
+    }
+  }
+
   @media (max-width: 520px) {
     .am-col-email,
     .am-email {

@@ -12,6 +12,12 @@ export interface ChatStreamInput {
   selectedMcpServers?: string[];
   /** Project the chat was started from; the API links it before the first turn (API 1.0.3+). */
   projectId?: string | null;
+  /**
+   * Skills to apply to this turn on top of the ones linked to the conversation.
+   * Needed for a new chat's first message: there is no conversation to link to
+   * until the stream has started, so links alone only take effect from turn two.
+   */
+  selectedSkills?: string[];
 }
 
 export function requireChatProvider(provider: string): string {
@@ -32,5 +38,6 @@ export function buildChatInput(input: ChatStreamInput) {
     selected_mcp_servers: input.selectedMcpServers || [],
     messages: [{ role: 'user', content: input.message, files: input.uploadedFiles || [] }],
     ...(input.projectId ? { project_id: input.projectId } : {}),
+    ...(input.selectedSkills?.length ? { selected_skills: input.selectedSkills } : {}),
   };
 }

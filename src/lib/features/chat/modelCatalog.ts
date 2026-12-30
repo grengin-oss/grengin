@@ -70,6 +70,74 @@ export function priceTierLabel(
   return translateCode(code, KNOWN_PRICE_TIERS, 'chat.priceTier', priceTiers, translate);
 }
 
+/** The badge codes a model carries. */
+export interface ModelBadgeCodes {
+  specialty?: string;
+  price_tier?: string;
+}
+
+/** The rates a price tier is worked out from, in USD per million tokens. */
+export interface ModelRates {
+  model_type?: string;
+  input_token_rate?: number | null;
+  output_token_rate?: number | null;
+  image_output_token_rate?: number | null;
+}
+
+/** Upper price limit of each tier, cheapest first; anything above is premium. */
+type PriceBands = ReadonlyArray<readonly [tier: string, max: number]>;
+
+// Same rule as the API's default (grengin-api catalog_defaults/price-tiers.json).
+const TEXT_PRICE_BANDS: PriceBands = [
+  ['free', 0],
+  ['cheap', 1],
+  ['moderate', 5],
+  ['expensive', 15],
+];
+const IMAGE_PRICE_BANDS: PriceBands = [
+  ['free', 0],
+  ['cheap', 10],
+  ['moderate', 35],
+  ['expensive', 70],
+];
+
+/**
+ * Price tier for a model's rates: text models by a blend of three parts input to
+ * one part output, image models by their image output rate. Undefined when a rate
+ * it needs is missing.
+ */
+export function priceTierFromRates(model: ModelRates): string | undefined {
+  const known = (rate: number | null | undefined): rate is number =>
+    typeof rate === 'number' && Number.isFinite(rate) && rate >= 0;
+  const tierFor = (price: number, bands: PriceBands) =>
+    bands.find(([, max]) => price <= max)?.[0] ?? 'premium';
+
+  if (model.model_type === 'text_embedder') return undefined;
+  if (model.model_type === 'image_generator') {
+    // Some image models bill their image output as plain output tokens.
+    const rate = model.image_output_token_rate ?? model.output_token_rate;
+    return known(rate) ? tierFor(rate, IMAGE_PRICE_BANDS) : undefined;
+  }
+  const { input_token_rate: input, output_token_rate: output } = model;
+  if (!known(input) || !known(output)) return undefined;
+  return tierFor((input * 3 + output) / 4, TEXT_PRICE_BANDS);
+}
+
+/**
+ * Badge codes for one row of an engine's model list in the Control Hub, read only
+ * from the admin models endpoint. GET /models lists whitelisted models alone, so
+ * badges looked up there would vanish from every model an admin has yet to enable.
+ *
+ * API versions that don't send `price_tier` still send the rates, so the tier is
+ * worked out from those. `specialty` can't be derived: no badge until it is sent.
+ */
+export function engineModelBadges(model: ModelBadgeCodes & ModelRates): ModelBadgeCodes {
+  return {
+    specialty: model.specialty,
+    price_tier: model.price_tier ?? priceTierFromRates(model),
+  };
+}
+
 /**
  * The "general" / all-rounder specialty is the catalog's neutral default — most
  * models carry it, so a badge for it is noise. Hide it; badge everything else.

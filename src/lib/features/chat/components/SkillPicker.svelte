@@ -8,8 +8,8 @@ SPDX-License-Identifier: Apache-2.0
   ".tools-skills-box"). This owns the real skill wiring:
     - the catalog comes from GET /skills (active only)
     - with a conversation, toggling calls POST/DELETE /conversations/{id}/skills
-    - before the conversation exists, choices are staged in `pendingSkillIds`
-      and linked by Chat.svelte on first send
+    - before the conversation exists, choices are staged in `pendingSkillIds`;
+      Chat.svelte sends them with the first message and links them for later ones
   The component renders rows only — the panel, section label and surrounding
   chrome belong to MessageInput's tools menu.
 
@@ -31,8 +31,10 @@ SPDX-License-Identifier: Apache-2.0
     isArtifactsSkill,
     type SkillResponse,
     type SkillCatalogEntry,
+    type PendingSkillLinks,
   } from "../../../types/skill.js";
   import { ApiError } from "../../../api/client.js";
+  import { visibleRows } from "../toolRows";
   import { toast } from "../../../components/Toaster.svelte";
 
   interface Props {
@@ -40,17 +42,23 @@ SPDX-License-Identifier: Apache-2.0
     conversationId?: string | null;
     /** Skills selected before the conversation exists; linked on first send. Bindable. */
     pendingSkillIds?: string[];
+    /** Links being created for a just-started conversation; those skills show as on meanwhile. */
+    pendingSkillLinks?: PendingSkillLinks | null;
     /** How many skills are currently on — read by the Tools chip's badge. Bindable. */
     selectedCount?: number;
     /** Render-ready catalog (with on/off state) for the composer's inline "/" menu. Bindable. */
     catalog?: SkillCatalogEntry[];
+    /** How many rows to show; the published catalog and count still cover every skill. */
+    limit?: number;
   }
 
   let {
     conversationId = null,
     pendingSkillIds = $bindable([]),
+    pendingSkillLinks = null,
     selectedCount = $bindable(0),
     catalog = $bindable([]),
+    limit = Infinity,
   }: Props = $props();
 
   let loading = $state(false);
@@ -110,18 +118,32 @@ SPDX-License-Identifier: Apache-2.0
     }
   }
 
+  /** The links still being created for conversation `id`, if it was just started. */
+  function linksInProgress(id: string): PendingSkillLinks | null {
+    return pendingSkillLinks?.conversationId === id ? pendingSkillLinks : null;
+  }
+
   async function loadLinked() {
-    if (!conversationId) {
+    const id = conversationId;
+    if (!id) {
       linkedIds = [];
       return;
     }
+    // Reading the list back before the first message's skills are linked would
+    // show them as off, so show them as on and wait for the links first.
+    const linking = linksInProgress(id);
+    if (linking) {
+      linkedIds = [...linking.skillIds];
+      await linking.done;
+    }
     try {
-      const links = await listConversationSkills(conversationId);
+      const links = await listConversationSkills(id);
+      if (id !== conversationId) return;
       linkedIds = links
         .filter((l) => !l.skill.is_builtin && !isArtifactsSkill(l.skill))
         .map((l) => l.skill.id);
     } catch {
-      linkedIds = [];
+      if (id === conversationId) linkedIds = [];
     }
   }
 
@@ -150,6 +172,8 @@ SPDX-License-Identifier: Apache-2.0
 
     busyId = id;
     try {
+      // Never unlink a skill whose link request is still on its way.
+      await linksInProgress(conversationId)?.done;
       if (isSelected) {
         await unlinkSkill(conversationId, id);
         linkedIds = linkedIds.filter((s) => s !== id);
@@ -186,7 +210,7 @@ SPDX-License-Identifier: Apache-2.0
     </button>
   </span>
 {:else}
-  {#each available as skill (skill.id)}
+  {#each visibleRows(available, limit) as skill (skill.id)}
     {@const on = selectedIds.includes(skill.id)}
     <div class="tools-skill-row">
       <span class="skill-emoji" aria-hidden="true">{skill.avatar ?? "✨"}</span>

@@ -15,6 +15,7 @@ import {
   type DepartmentTree,
   type DepartmentBudgetStatus,
 } from '../lib/store.js'
+import { PRICE_FOR_SPECIALTY, specialtyFor } from './models.js'
 import dashboardExample from '../examples/admin/dashboard.response.json' with { type: 'json' }
 import usersListExample from '../examples/admin/users-list.response.json' with { type: 'json' }
 import rolesListExample from '../examples/admin/roles-list.response.json' with { type: 'json' }
@@ -1392,7 +1393,11 @@ router.get('/admin/ai-engines/:engineKey/models', requireAuth, (req, res) => {
   }
 
   res.json({
-    models: modelsByEngine[req.params.engineKey] || [],
+    // Every model carries its picker badges, whitelisted or not.
+    models: (modelsByEngine[req.params.engineKey] || []).map((model) => {
+      const specialty = specialtyFor({ ...model, key: model.model_id, name: model.display_name })
+      return { ...model, specialty, price_tier: PRICE_FOR_SPECIALTY[specialty] ?? 'moderate' }
+    }),
   })
 })
 
